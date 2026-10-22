@@ -1,15 +1,9 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { followUpsApi } from '../../../api/followUpsApi';
-import { accountKeys } from '../../accounts/hooks/useAccounts';
+import { contactsApi } from '../../../api/contactsApi';
 import type { PageResponse } from '../../../types/common';
-import type {
-  ContactOption,
-  FollowUpCounts,
-  FollowUpInput,
-  FollowUpListParams,
-  FollowUpRecord,
-  LogContactInput,
-} from '../../../types/followUp';
+import type { CreateFollowUpDTO, FollowUp, MarkFollowUpDoneDTO, UpdateFollowUpDTO } from '../../../types/contact';
+import type { ContactOption, FollowUpCounts, FollowUpListParams, FollowUpRecord } from '../../../types/followUp';
 
 export const followUpKeys = {
   all: ['follow-ups'] as const,
@@ -18,19 +12,21 @@ export const followUpKeys = {
   contactOptions: ['follow-ups', 'contact-options'] as const,
 };
 
+// staleTime 0: the contact page's Follow-ups tab changes the same data, so
+// refetch whenever this page is opened.
 export const useFollowUps = (params: FollowUpListParams) =>
   useQuery<PageResponse<FollowUpRecord>, Error>({
     queryKey: followUpKeys.list(params),
     queryFn: () => followUpsApi.getFollowUps(params),
     placeholderData: keepPreviousData,
-    staleTime: 30 * 1000,
+    staleTime: 0,
   });
 
 export const useFollowUpCounts = (ownerId?: string) =>
   useQuery<FollowUpCounts, Error>({
     queryKey: followUpKeys.counts(ownerId),
     queryFn: () => followUpsApi.getFollowUpCounts(ownerId),
-    staleTime: 30 * 1000,
+    staleTime: 0,
   });
 
 export const useContactOptions = () =>
@@ -40,29 +36,35 @@ export const useContactOptions = () =>
     staleTime: 60 * 1000,
   });
 
-// After any change: refresh follow-up lists and counts, and the Accounts pages
-// (next follow-up date in the list, "Next action" on the detail page).
+// After any change: refresh this page, the contact pages (Follow-ups tab,
+// next follow-up date) and the Accounts pages (next follow-up, "Next action").
+// ['follow-ups'] also covers Bside's per-contact key ['follow-ups', contactId].
 const useInvalidateFollowUpData = () => {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: followUpKeys.all }),
-      queryClient.invalidateQueries({ queryKey: accountKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ['contacts'] }),
+      queryClient.invalidateQueries({ queryKey: ['accounts'] }),
     ]);
 };
 
+// Create (POST /contacts/:id/follow-ups) or update (PUT /follow-ups/:id),
+// the same endpoints the contact page uses.
 export const useSaveFollowUp = () => {
   const invalidate = useInvalidateFollowUpData();
-  return useMutation<FollowUpRecord, Error, { id?: string; input: FollowUpInput }>({
-    mutationFn: ({ id, input }) => (id ? followUpsApi.updateFollowUp(id, input) : followUpsApi.createFollowUp(input)),
+  return useMutation<FollowUp, Error, { id?: string; contactId: string; input: CreateFollowUpDTO | UpdateFollowUpDTO }>({
+    mutationFn: ({ id, contactId, input }) =>
+      id ? contactsApi.updateFollowUp(id, input) : contactsApi.createFollowUp(contactId, input as CreateFollowUpDTO),
     onSuccess: invalidate,
   });
 };
 
-export const useLogContact = () => {
+// PATCH /follow-ups/:id/done with a result note and, optionally, the next follow-up.
+export const useMarkFollowUpDone = () => {
   const invalidate = useInvalidateFollowUpData();
-  return useMutation<FollowUpRecord, Error, { id: string; input: LogContactInput }>({
-    mutationFn: ({ id, input }) => followUpsApi.logContact(id, input),
+  return useMutation<FollowUp, Error, { id: string; input: MarkFollowUpDoneDTO }>({
+    mutationFn: ({ id, input }) => contactsApi.markFollowUpDone(id, input),
     onSuccess: invalidate,
   });
 };

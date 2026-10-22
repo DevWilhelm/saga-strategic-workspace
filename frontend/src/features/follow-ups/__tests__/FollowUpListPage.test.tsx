@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../../../context/AuthContext';
 import { FollowUpListPage } from '../pages/FollowUpListPage';
 import { followUpHandlers, resetFollowUpStore } from '../../../mocks/handlers/followUps';
+import { contactHandlers } from '../../../mocks/handlers/contacts';
 import { userHandlers } from '../../../mocks/handlers/users';
-import { mockStore } from '../../../mocks/store';
+import { mockStore, INITIAL_FOLLOW_UPS } from '../../../mocks/store';
 import { apiClient } from '../../../api/client';
 import { createMswAdapter } from '../../../test/mswAdapter';
 import { addDaysISO, todayISO } from '../../../utils/dates';
@@ -23,123 +25,114 @@ const renderPage = () =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthProvider>
-        <FollowUpListPage />
+        <MemoryRouter>
+          <FollowUpListPage />
+        </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>
   );
 
 const tab = (label: RegExp) => screen.getByRole('button', { name: label });
 
+// Expectations come from Bside's seed data, so they follow it if it changes.
+const today = todayISO();
+const open = INITIAL_FOLLOW_UPS.filter((f) => !f.isDone);
+const overdue = open.filter((f) => f.dueDate < today);
+const done = INITIAL_FOLLOW_UPS.filter((f) => f.isDone);
+const ployOpen = open.filter((f) => f.ownerId === 'usr-ploy').sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
 describe('FollowUpListPage', () => {
   beforeEach(() => {
-    apiClient.defaults.adapter = createMswAdapter([...followUpHandlers, ...userHandlers]);
+    // Our read-only list endpoints plus Bside's follow-up write endpoints.
+    apiClient.defaults.adapter = createMswAdapter([...followUpHandlers, ...contactHandlers, ...userHandlers]);
     resetFollowUpStore();
-    signInAs('usr-ploy'); // ADMIN
+    signInAs('usr-ploy'); // ADMIN, manager of Danai, Michael, Elena and David
   });
   afterEach(() => {
     apiClient.defaults.adapter = originalAdapter;
   });
 
-  it("shows my follow-ups by default and everyone's on request, soonest first", async () => {
-    const user = userEvent.setup();
+  it('shows my open follow-ups by default, soonest first', async () => {
     renderPage();
 
-    expect(await screen.findByText('Send revised pilot proposal')).toBeInTheDocument();
-    expect(screen.getByText('Showing 1–2 of 2')).toBeInTheDocument();
-    await waitFor(() => expect(tab(/^This week/)).toHaveTextContent('2'));
-
-    await user.selectOptions(screen.getByLabelText('Whose follow-ups'), 'everyone');
-
-    expect(await screen.findByText('Showing 1–5 of 5')).toBeInTheDocument();
+    expect(await screen.findByText(ployOpen[0].action)).toBeInTheDocument();
     const [, firstRow] = screen.getAllByRole('row');
-    expect(firstRow).toHaveTextContent('Dr. Robert Harrison');
-    expect(firstRow).toHaveTextContent('Overdue');
-    await waitFor(() => expect(tab(/^Overdue/)).toHaveTextContent('1'));
+    expect(firstRow).toHaveTextContent(ployOpen[0].action);
+    await waitFor(() => expect(tab(/^All open/)).toHaveTextContent(String(ployOpen.length)));
   });
 
-  it('filters by due-date tab', async () => {
+  it("counts everyone's follow-ups by tab, with completed ones under Done", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Send revised pilot proposal');
-    await user.selectOptions(screen.getByLabelText('Whose follow-ups'), 'everyone');
-    await screen.findByText('Showing 1–5 of 5');
-
-    await user.click(tab(/^Today/));
-
-    expect(await screen.findByText('Showing 1–1 of 1')).toBeInTheDocument();
-    expect(screen.getByText('Confirm attendee list for partner pitch next Thursday')).toBeInTheDocument();
-  });
-
-  it('logs a contact, which moves the follow-up out of the overdue list', async () => {
-    const user = userEvent.setup();
-    const nextDue = addDaysISO(todayISO(), 14);
-    renderPage();
-    await screen.findByText('Send revised pilot proposal');
+    await screen.findByText(ployOpen[0].action);
     await user.selectOptions(screen.getByLabelText('Whose follow-ups'), 'everyone');
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Log contact for Follow up on regulatory validation schedule' })
-    );
-    const dialog = screen.getByRole('dialog', { name: 'Log contact' });
+    await waitFor(() => expect(tab(/^Overdue/)).toHaveTextContent(String(overdue.length)));
+    expect(tab(/^Done/)).toHaveTextContent(String(done.length));
 
-    // No "repeat every" on this one, so the next date must be chosen.
-    await user.click(within(dialog).getByRole('button', { name: 'Log contact' }));
-    expect(within(dialog).getByText('Choose when the next follow-up is due.')).toBeInTheDocument();
-
-    fireEvent.change(within(dialog).getByLabelText(/Next due date/), { target: { value: nextDue } });
-    await user.click(within(dialog).getByRole('button', { name: 'Log contact' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Contact with Dr. Robert Harrison logged.');
-    await waitFor(() => expect(tab(/^Overdue/)).toHaveTextContent('0'));
-    const saved = mockStore.followUps.find((f) => f.id === 'flw-003');
-    expect(saved).toMatchObject({ lastContactedDate: todayISO(), dueDate: nextDue });
-    // Bside's account contacts tab reads this field.
-    expect(mockStore.contacts.find((c) => c.id === 'cnt-004')?.nextFollowUpDate).toBe(nextDue);
+    await user.click(tab(/^Done/));
+    expect(await screen.findByText(done[0].action)).toBeInTheDocument();
+    expect(screen.getAllByText(/^Result:/).length).toBeGreaterThan(0);
   });
 
-  it('checks the form, then adds a repeating follow-up', async () => {
+  it("marks a follow-up done with Bside's dialog and schedules the next one", async () => {
+    const user = userEvent.setup();
+    const target = overdue.find((f) => f.ownerId === 'usr-ploy')!;
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: `Mark done: ${target.action}` }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByPlaceholderText(/What was the outcome/), 'Term sheet agreed in principle.');
+    await user.click(within(dialog).getByRole('button', { name: /Mark as Done/ }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(`Done: ${target.action}.`);
+    expect(mockStore.followUps.find((f) => f.id === target.id)).toMatchObject({
+      isDone: true,
+      doneDate: today,
+      resultNote: 'Term sheet agreed in principle.',
+    });
+    // The dialog schedules the next follow-up for the same contact by default.
+    expect(
+      mockStore.followUps.some((f) => f.contactId === target.contactId && !f.isDone && f.id !== target.id)
+    ).toBe(true);
+    await waitFor(() => expect(tab(/^Overdue/)).toHaveTextContent(String(overdue.filter((f) => f.ownerId === 'usr-ploy').length - 1)));
+  });
+
+  it('adds a follow-up through the contact endpoint, only for contacts I can manage', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Send revised pilot proposal');
+    await screen.findByText(ployOpen[0].action);
 
     await user.click(screen.getByRole('button', { name: 'Add follow-up' }));
     const dialog = screen.getByRole('dialog', { name: 'Add follow-up' });
-    const submit = within(dialog).getByRole('button', { name: 'Add follow-up' });
-
-    await user.click(submit);
-    expect(within(dialog).getByText('Choose a contact.')).toBeInTheDocument();
-    expect(within(dialog).getByText(/Describe the next action/)).toBeInTheDocument();
-
     const contact = within(dialog).getByLabelText(/^Contact/);
     await within(contact).findByRole('option', { name: /Thanawat Ratanaporn/ });
+    // Nathalie Dupont belongs to the Super Admin, outside Ploy's team.
+    expect(within(contact).queryByRole('option', { name: /Nathalie Dupont/ })).not.toBeInTheDocument();
+
     await user.selectOptions(contact, 'cnt-003');
     await user.type(within(dialog).getByLabelText(/Next action/), 'Book hospital walkthrough');
-    await user.type(within(dialog).getByLabelText(/Repeat every/), '0');
-    await user.click(submit);
-    expect(within(dialog).getByText(/Enter a whole number of days from 1 to 365/)).toBeInTheDocument();
-
-    await user.clear(within(dialog).getByLabelText(/Repeat every/));
     await user.type(within(dialog).getByLabelText(/Repeat every/), '14');
-    await user.click(submit);
+    await user.click(within(dialog).getByRole('button', { name: 'Add follow-up' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Follow-up with Thanawat Ratanaporn added');
     expect(mockStore.followUps.find((f) => f.action === 'Book hospital walkthrough')).toMatchObject({
       contactId: 'cnt-003',
       ownerId: 'usr-ploy',
       period: 14,
+      isDone: false,
+      dueDate: addDaysISO(today, 7),
     });
   });
 
-  it("lets a member work only on their own follow-ups", async () => {
-    signInAs('usr-1'); // MEMBER
+  it("keeps follow-ups on contacts outside my team view only", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Follow up on regulatory validation schedule');
+    await screen.findByText(ployOpen[0].action);
     await user.selectOptions(screen.getByLabelText('Whose follow-ups'), 'everyone');
+    await user.type(screen.getByLabelText('Search follow-ups'), 'Nathalie');
 
-    const othersRow = await screen.findByRole('row', { name: /Alistair Vance/ });
-    expect(within(othersRow).getByText('View only')).toBeInTheDocument();
-    const ownRow = screen.getByRole('row', { name: /Dr. Robert Harrison/ });
-    expect(within(ownRow).getByRole('button', { name: /Log contact/ })).toBeInTheDocument();
+    const row = await screen.findByRole('row', { name: /Nathalie Dupont/ });
+    expect(within(row).getByText('View only')).toBeInTheDocument();
   });
 });

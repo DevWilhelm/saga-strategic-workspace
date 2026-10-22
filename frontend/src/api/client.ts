@@ -32,7 +32,8 @@ apiClient.interceptors.response.use(
     }
 
     const data = error.response?.data;
-    const message = data?.message || error.message || 'Request failed';
+    // Spring's { message } or the contract's { error: { message } } (used by some mocks).
+    const message = data?.message || data?.error?.message || error.message || 'Request failed';
     const enhancedError = new Error(message) as Error & {
       code?: string;
       response?: typeof error.response;

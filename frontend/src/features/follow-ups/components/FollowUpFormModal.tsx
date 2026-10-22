@@ -6,6 +6,7 @@ import { FieldShell } from '../../../components/common/FormField';
 import { fieldClass } from '../../../components/common/fieldClass';
 import { getApiErrorInfo } from '../../../api/errors';
 import { useAuth } from '../../../context/AuthContext';
+import { canManageFollowUp } from '../../../lib/permissions';
 import { useUserOptions } from '../../users/hooks/useUsers';
 import { useContactOptions, useSaveFollowUp } from '../hooks/useFollowUps';
 import { addDaysISO, isISODate, todayISO } from '../../../utils/dates';
@@ -15,12 +16,13 @@ import {
   FOLLOW_UP_REMARK_MAX,
   type FollowUpRecord,
 } from '../../../types/followUp';
+import type { FollowUp } from '../../../types/contact';
 
 interface FollowUpFormModalProps {
   // Edit this follow-up, or create a new one when null.
   followUp: FollowUpRecord | null;
   onClose: () => void;
-  onSaved: (followUp: FollowUpRecord, mode: 'created' | 'updated') => void;
+  onSaved: (followUp: FollowUp, contactName: string, mode: 'created' | 'updated') => void;
 }
 
 const FIELDS = ['contactId', 'ownerId', 'action', 'dueDate', 'lastContactedDate', 'period', 'descriptionRemark'] as const;
@@ -65,7 +67,7 @@ const validate = (v: FormValues): FieldErrors => {
 export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, onClose, onSaved }) => {
   const isEdit = !!followUp;
   const { user, role } = useAuth();
-  // Members can only own their own follow-ups (the API enforces this too).
+  // Admins and Super Admins can give a follow-up to someone else.
   const canAssign = role === 'SUPER_ADMIN' || role === 'ADMIN';
   const [values, setValues] = useState<FormValues>({
     contactId: followUp?.contactId ?? '',
@@ -86,11 +88,13 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => setValues((prev) => ({ ...prev, [field]: e.target.value }));
 
-  // A follow-up whose contact is now closed still shows that contact.
-  const contactOptions = [...(contacts.data ?? [])];
-  if (followUp && !contactOptions.some((c) => c.id === followUp.contactId)) {
-    contactOptions.unshift({ id: followUp.contactId, name: followUp.contactName, companyName: followUp.companyName });
-  }
+  // Only contacts whose follow-ups this user may manage (followup.manage is
+  // checked against the contact's owner). When editing, the contact is fixed.
+  const contactOptions = isEdit
+    ? [{ id: followUp.contactId, name: followUp.contactName, companyName: followUp.companyName }]
+    : (contacts.data ?? []).filter((c) =>
+        canManageFollowUp({ ownerId: c.ownerId, ownerManagerId: c.ownerManagerId }, user)
+      );
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -99,11 +103,12 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
     setFieldErrors(errors);
     if (FIELDS.some((f) => errors[f])) return;
 
+    const contactName = contactOptions.find((c) => c.id === values.contactId)?.name ?? 'the contact';
     save.mutate(
       {
         id: followUp?.id,
+        contactId: values.contactId,
         input: {
-          contactId: values.contactId,
           ownerId: values.ownerId,
           action: values.action.trim(),
           dueDate: values.dueDate,
@@ -113,7 +118,7 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
         },
       },
       {
-        onSuccess: (saved) => onSaved(saved, isEdit ? 'updated' : 'created'),
+        onSuccess: (saved) => onSaved(saved, contactName, isEdit ? 'updated' : 'created'),
         onError: (error) => {
           const apiError = getApiErrorInfo(error);
           const serverErrors: FieldErrors = {};
@@ -132,7 +137,11 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
     <Modal
       open
       title={isEdit ? 'Edit follow-up' : 'Add follow-up'}
-      description={isEdit ? `${followUp.contactName}${followUp.companyName ? ` · ${followUp.companyName}` : ''}` : 'Plan the next contact with a person and when it is due.'}
+      description={
+        isEdit
+          ? `${followUp.contactName}${followUp.companyName ? ` · ${followUp.companyName}` : ''}`
+          : 'Plan the next contact with a person and when it is due.'
+      }
       onClose={onClose}
       busy={save.isPending}
     >
@@ -147,19 +156,24 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
           </div>
         )}
 
-        <FieldShell label="Contact" required error={fieldErrors.contactId}>
+        <FieldShell
+          label="Contact"
+          required
+          hint={isEdit ? 'A follow-up stays with its contact.' : 'Only contacts you can manage follow-ups for are listed.'}
+          error={fieldErrors.contactId}
+        >
           {({ inputId, describedBy, invalid }) => (
             <select
               id={inputId}
               value={values.contactId}
               onChange={set('contactId')}
-              disabled={contacts.isLoading}
+              disabled={isEdit || contacts.isLoading}
               aria-invalid={invalid}
               aria-describedby={describedBy}
               aria-required
-              className={`${fieldClass(invalid)} cursor-pointer disabled:cursor-wait disabled:opacity-60`}
+              className={`${fieldClass(invalid)} cursor-pointer disabled:cursor-not-allowed disabled:opacity-70`}
             >
-              <option value="">{contacts.isLoading ? 'Loading contacts…' : 'Choose a contact'}</option>
+              <option value="">{contacts.isLoading && !isEdit ? 'Loading contacts…' : 'Choose a contact'}</option>
               {contactOptions.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.companyName ? `${c.name} · ${c.companyName}` : c.name}
@@ -209,7 +223,7 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
           <FieldShell
             label="Owner"
             required
-            hint={canAssign ? undefined : 'Members own their own follow-ups.'}
+            hint={canAssign ? undefined : 'You own the follow-ups you create.'}
             error={fieldErrors.ownerId}
           >
             {({ inputId, describedBy, invalid }) => (
@@ -250,7 +264,7 @@ export const FollowUpFormModal: React.FC<FollowUpFormModalProps> = ({ followUp, 
 
           <FieldShell
             label="Repeat every (days)"
-            hint="Optional. Sets the next due date when you log a contact."
+            hint="Optional. Used to suggest the next date when you mark it done."
             error={fieldErrors.period}
           >
             {({ inputId, describedBy, invalid }) => (
