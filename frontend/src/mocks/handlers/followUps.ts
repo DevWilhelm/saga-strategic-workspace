@@ -108,6 +108,9 @@ const fromInput = (id: string, input: Partial<FollowUpInput>): AccountFollowUp =
   lastContactedDate: input.lastContactedDate || null,
   period: input.period ?? null,
   descriptionRemark: input.descriptionRemark?.trim() || null,
+  isDone: false,
+  doneDate: null,
+  resultNote: null,
 });
 
 // Keep the contact's "next follow-up date" (shown on Bside's account contacts
