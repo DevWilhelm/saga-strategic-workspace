@@ -1,0 +1,101 @@
+package com.rin.sagasia.dto;
+
+import com.rin.sagasia.enums.ContactStatus;
+import com.rin.sagasia.enums.RelationshipStatus;
+import com.rin.sagasia.enums.Tier;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.UUID;
+
+@Schema(description = "Contact details response")
+public record ContactResponse(
+        @Schema(description = "Contact UUID", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
+        UUID id,
+
+        @Schema(description = "Full name", example = "John Smith")
+        String name,
+
+        @Schema(description = "Company UUID")
+        UUID companyId,
+
+        @Schema(description = "Company name")
+        String companyName,
+
+        @Schema(description = "Target role", example = "Managing Director")
+        String targetRole,
+
+        @Schema(description = "Persona category", example = "Decision Maker")
+        String personaCategory,
+
+        @Schema(description = "Role keyword", example = "M&A, Strategy")
+        String roleKeyword,
+
+        @Schema(description = "Tier", example = "TIER_1")
+        Tier tier,
+
+        @Schema(description = "LinkedIn search name")
+        String linkedinSearchName,
+
+        @Schema(description = "LinkedIn profile URL")
+        String linkedinProfileUrl,
+
+        @Schema(description = "Email address")
+        String email,
+
+        @Schema(description = "Phone number")
+        String phoneNo,
+
+        @Schema(description = "Target angle")
+        String targetAngle,
+
+        @Schema(description = "Contact status", example = "TBD")
+        ContactStatus status,
+
+        @Schema(description = "Next step")
+        String nextStep,
+
+        @Schema(description = "Owner User UUID")
+        UUID ownerId,
+
+        @Schema(description = "Owner User name")
+        String ownerName,
+
+        @Schema(description = "Internal note")
+        String note,
+
+        @Schema(description = "Relationship status", example = "WARM")
+        RelationshipStatus relationshipStatus,
+
+        @Schema(description = "Is closed", example = "false")
+        Boolean isClosed,
+
+        @Schema(description = "Remark")
+        String remark,
+
+        @Schema(description = "Created by User UUID")
+        UUID createdBy,
+
+        @Schema(description = "Created by User name")
+        String createdByName,
+
+        @Schema(description = "Created date")
+        LocalDate createdDate,
+
+        @Schema(description = "Updated by User UUID")
+        UUID updatedBy,
+
+        @Schema(description = "Updated by User name")
+        String updatedByName,
+
+        @Schema(description = "Updated date")
+        LocalDate updatedDate,
+
+        @Schema(description = "Creation timestamp")
+        Instant createdAt,
+
+        @Schema(description = "Last update timestamp")
+        Instant updatedAt
+) {}
+
