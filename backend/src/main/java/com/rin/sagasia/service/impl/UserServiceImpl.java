@@ -35,6 +35,7 @@ public class UserServiceImpl implements UserService {
 
         User user = User.builder()
                 .name(request.name())
+                .code(request.code())
                 .displayName(request.displayName())
                 .email(request.email())
                 .phoneNo(request.phoneNo())
@@ -74,6 +75,7 @@ public class UserServiceImpl implements UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
         user.setName(request.name());
+        user.setCode(request.code());
         user.setDisplayName(request.displayName());
         user.setPhoneNo(request.phoneNo());
 
@@ -105,6 +107,7 @@ public class UserServiceImpl implements UserService {
         return new UserResponse(
                 user.getId(),
                 user.getName(),
+                user.getCode(),
                 user.getDisplayName(),
                 user.getEmail(),
                 user.getPhoneNo(),

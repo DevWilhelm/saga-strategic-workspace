@@ -13,6 +13,9 @@ public record CreateUserRequest(
         @NotBlank(message = "Name is required")
         String name,
 
+        @Schema(description = "Optional user code", example = "USR-001", nullable = true)
+        String code,
+
         @Schema(description = "Optional display name", example = "Jane", nullable = true)
         String displayName,
 

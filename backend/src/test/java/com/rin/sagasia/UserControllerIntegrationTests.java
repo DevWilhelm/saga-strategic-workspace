@@ -78,6 +78,7 @@ class UserControllerIntegrationTests {
         String token = getAdminToken();
         CreateUserRequest request = new CreateUserRequest(
                 "Jane Doe",
+                "EMP-001",
                 "Jane",
                 "jane.doe@example.com",
                 "0987654321",
@@ -110,6 +111,7 @@ class UserControllerIntegrationTests {
         String token = getAdminToken();
         CreateUserRequest request = new CreateUserRequest(
                 "Duplicate Jane",
+                "EMP-002",
                 "Jane2",
                 "jane.doe@example.com",
                 "0987654321",
@@ -157,6 +159,7 @@ class UserControllerIntegrationTests {
         String token = getAdminToken();
         UpdateUserRequest updateRequest = new UpdateUserRequest(
                 "Jane Updated",
+                "EMP-001-UPD",
                 "JaneU",
                 "0911223344",
                 "NewPassword123",

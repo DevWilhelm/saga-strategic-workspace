@@ -39,6 +39,7 @@ public class AppProperties {
     public static class Token {
         private String secret;
         private long expirationMinutes = 120;
+        private long refreshExpirationDays = 7;
     }
 
     @Getter

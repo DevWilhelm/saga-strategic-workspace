@@ -15,6 +15,9 @@ public record UserResponse(
         @Schema(description = "Full name of the user", example = "Administrator")
         String name,
 
+        @Schema(description = "Optional user code", example = "USR-001")
+        String code,
+
         @Schema(description = "Optional display name", example = "Admin")
         String displayName,
 

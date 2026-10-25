@@ -20,7 +20,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
                 "status", 401,
                 "error", "Unauthorized",
-                "message", "Invalid email or password",
+                "message", ex.getMessage() != null && !ex.getMessage().isBlank() ? ex.getMessage() : "Invalid email or password",
                 "timestamp", Instant.now().toString()
         ));
     }

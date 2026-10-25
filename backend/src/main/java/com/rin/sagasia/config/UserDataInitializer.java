@@ -27,6 +27,7 @@ public class UserDataInitializer implements CommandLineRunner {
         if (adminEmail != null && !userRepository.existsByEmail(adminEmail)) {
             User admin = User.builder()
                     .name("Administrator")
+                    .code("ADM-001")
                     .displayName("Admin")
                     .email(adminEmail)
                     .password(passwordEncoder.encode(adminPassword))

@@ -1,0 +1,113 @@
+package com.rin.sagasia.service.impl;
+
+import com.rin.sagasia.dto.CreateSubCategoryRequest;
+import com.rin.sagasia.dto.SubCategoryResponse;
+import com.rin.sagasia.dto.UpdateSubCategoryRequest;
+import com.rin.sagasia.entity.Category;
+import com.rin.sagasia.entity.SubCategory;
+import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.exception.ResourceNotFoundException;
+import com.rin.sagasia.repository.CategoryRepository;
+import com.rin.sagasia.repository.SubCategoryRepository;
+import com.rin.sagasia.service.SubCategoryService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class SubCategoryServiceImpl implements SubCategoryService {
+
+    private final SubCategoryRepository subCategoryRepository;
+    private final CategoryRepository categoryRepository;
+
+    @Override
+    @Transactional
+    public SubCategoryResponse createSubCategory(CreateSubCategoryRequest request) {
+        Category category = categoryRepository.findById(request.categoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.categoryId()));
+
+        if (subCategoryRepository.existsByCategoryIdAndNameIgnoreCase(request.categoryId(), request.name())) {
+            throw new IllegalArgumentException("SubCategory with name '" + request.name() + "' already exists under category");
+        }
+
+        SubCategory subCategory = SubCategory.builder()
+                .name(request.name().trim())
+                .category(category)
+                .description(request.description())
+                .status(request.status() != null ? request.status() : CommonStatus.ACTIVE)
+                .build();
+
+        SubCategory saved = subCategoryRepository.save(subCategory);
+        return toSubCategoryResponse(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<SubCategoryResponse> getAllSubCategories(Pageable pageable) {
+        return subCategoryRepository.findAll(pageable).map(this::toSubCategoryResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SubCategoryResponse> getSubCategoriesByCategory(UUID categoryId) {
+        return subCategoryRepository.findByCategoryId(categoryId).stream().map(this::toSubCategoryResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SubCategoryResponse getSubCategoryById(UUID id) {
+        SubCategory subCategory = subCategoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("SubCategory not found with id: " + id));
+        return toSubCategoryResponse(subCategory);
+    }
+
+    @Override
+    @Transactional
+    public SubCategoryResponse updateSubCategory(UUID id, UpdateSubCategoryRequest request) {
+        SubCategory subCategory = subCategoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("SubCategory not found with id: " + id));
+
+        if (request.categoryId() != null && !request.categoryId().equals(subCategory.getCategory().getId())) {
+            Category category = categoryRepository.findById(request.categoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + request.categoryId()));
+            subCategory.setCategory(category);
+        }
+
+        subCategory.setName(request.name().trim());
+        subCategory.setDescription(request.description());
+        if (request.status() != null) {
+            subCategory.setStatus(request.status());
+        }
+
+        SubCategory updated = subCategoryRepository.save(subCategory);
+        return toSubCategoryResponse(updated);
+    }
+
+    @Override
+    @Transactional
+    public void deleteSubCategory(UUID id) {
+        SubCategory subCategory = subCategoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("SubCategory not found with id: " + id));
+        subCategoryRepository.delete(subCategory);
+    }
+
+    private SubCategoryResponse toSubCategoryResponse(SubCategory subCategory) {
+        return new SubCategoryResponse(
+                subCategory.getId(),
+                subCategory.getName(),
+                subCategory.getCategory() != null ? subCategory.getCategory().getId() : null,
+                subCategory.getCategory() != null ? subCategory.getCategory().getName() : null,
+                subCategory.getDescription(),
+                subCategory.getStatus(),
+                subCategory.getCreatedAt(),
+                subCategory.getUpdatedAt()
+        );
+    }
+}
+

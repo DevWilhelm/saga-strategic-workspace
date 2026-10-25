@@ -32,8 +32,14 @@ public class OpenApiConfig {
                                 ### Sagasia CRM Backend REST API Documentation
                                 
                                 This API provides secure internal CRM management services, including:
-                                - **Authentication**: HMAC-SHA256 Stateless Bearer Token login and user profile inspection (`/api/auth/**`).
+                                - **Authentication**: HMAC-SHA256 Stateless Bearer Token login, refresh token exchange, and user profile inspection (`/api/auth/**`).
                                 - **User Management (CRUD)**: Admin-only CRUD operations for managing CRM system users (`/api/users/**`).
+                                - **Category Management (CRUD)**: Industry and account categories (`/api/categories/**`).
+                                - **Sub-Category Management (CRUD)**: Sub-categories linked to categories (`/api/sub-categories/**`).
+                                - **Service Management (CRUD)**: CRM offerings and services (`/api/services/**`).
+                                - **Account Management (CRUD)**: Company / client accounts, deal sides, and ownership (`/api/accounts/**`).
+                                - **Contact Management (CRUD)**: Key decision makers and company contacts (`/api/contacts/**`).
+                                - **Follow-Up Management (CRUD)**: Follow-up schedules, logs, and action items (`/api/follow-ups/**`).
                                 
                                 #### Authentication Workflow:
                                 1. Call `POST /api/auth/login` with your registered email and password.

@@ -23,6 +23,9 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "code")
+    private String code;
+
     @Column(name = "display_name")
     private String displayName;
 

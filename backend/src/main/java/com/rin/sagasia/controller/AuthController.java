@@ -2,6 +2,7 @@ package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.LoginRequest;
 import com.rin.sagasia.dto.LoginResponse;
+import com.rin.sagasia.dto.RefreshTokenRequest;
 import com.rin.sagasia.dto.UserResponse;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AuthService;
@@ -25,14 +26,34 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/login")
-    @Operation(summary = "User login", description = "Authenticate with email and password to receive an HMAC-SHA256 signed Bearer token")
+    @Operation(
+            summary = "User login",
+            description = "Authenticate using either a **name** or **email address** together with a password. " +
+                    "The `identifier` field accepts both — if it contains `@` it is treated as an email, otherwise it is matched against the user's name. " +
+                    "Returns an HMAC-SHA256 signed access token and refresh token on success."
+    )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully authenticated"),
-            @ApiResponse(responseCode = "400", description = "Validation failed on request body"),
-            @ApiResponse(responseCode = "401", description = "Invalid email or password")
+            @ApiResponse(responseCode = "400", description = "Validation failed — identifier or password is blank"),
+            @ApiResponse(responseCode = "401", description = "Invalid credentials (name/email not found or wrong password)")
     })
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/refresh")
+    @Operation(
+            summary = "Refresh access token",
+            description = "Exchange a valid, non-expired refresh token for a new access token and new refresh token. " +
+                    "Refresh token exchange is permitted only for active users (`status == ACTIVE`)."
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Access token refreshed successfully"),
+            @ApiResponse(responseCode = "400", description = "Validation failed — refresh token is blank"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized — Invalid/expired refresh token or user is inactive")
+    })
+    public ResponseEntity<LoginResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authService.refreshToken(request));
     }
 
     @GetMapping("/me")

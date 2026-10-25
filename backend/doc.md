@@ -2,7 +2,7 @@
 
 ## 1. Executive Summary
 
-This project is a stateless, production-grade Spring Boot backend for an internal Customer Relationship Management (CRM) platform. It provides enterprise security, internal user management (CRUD), HMAC-SHA256 signed Bearer token authentication, PostgreSQL persistence, and interactive OpenAPI 3 (Swagger UI) documentation.
+This project is a stateless, production-grade Spring Boot backend for an internal Customer Relationship Management (CRM) platform. It provides enterprise security, internal user management, complete CRM entity management based on the official CRM Database ER Diagram, HMAC-SHA256 signed Bearer token authentication, PostgreSQL persistence, and interactive OpenAPI 3 (Swagger UI) documentation.
 
 Unit and integration tests run entirely in an isolated in-memory H2 database, requiring no running external database or Docker containers.
 
@@ -24,57 +24,212 @@ Unit and integration tests run entirely in an isolated in-memory H2 database, re
 
 ---
 
-## 3. Data Model & User Entity
+## 3. CRM Database ER Diagram & Data Model
 
-The internal CRM user model represents authenticated internal team members and administrators.
+The CRM database schema implements the complete domain model defined in `CRM Database ER Diagram-2.pdf`:
 
-### Entity Attributes
+### Entity Relationship Diagram
 
 ```mermaid
-classDiagram
-    class BaseEntity {
-        +Instant createdAt
-        +Instant updatedAt
+erDiagram
+    USER ||--o{ ACCOUNT : "owns / creates / updates"
+    USER ||--o{ CONTACT : "owns / creates / updates"
+    USER ||--o{ FOLLOW_UP : "owns"
+    
+    CATEGORY ||--o{ SUB_CATEGORY : "contains"
+    CATEGORY ||--o{ ACCOUNT : "classifies"
+    SUB_CATEGORY ||--o{ ACCOUNT : "classifies"
+    SERVICE ||--o{ ACCOUNT : "is assigned to"
+    
+    ACCOUNT ||--o{ CONTACT : "has"
+    CONTACT ||--o{ FOLLOW_UP : "has"
+
+    USER {
+        UUID id PK
+        string name
+        string code "optional"
+        string display_name
+        string email UK
+        string phone_no
+        string password
+        enum role "ADMIN"
+        enum status "ACTIVE, INACTIVE"
     }
-    class User {
-        +UUID id
-        +String name
-        +String displayName
-        +Role role
-        +UserStatus status
-        +String email
-        +String phoneNo
-        +String password
+
+    CATEGORY {
+        UUID id PK
+        string name
+        string description
+        enum status "ACTIVE, INACTIVE"
     }
-    class Role {
-        <<enumeration>>
-        ADMIN
+
+    SUB_CATEGORY {
+        UUID id PK
+        string name
+        UUID category_id FK
+        string description
+        enum status "ACTIVE, INACTIVE"
     }
-    class UserStatus {
-        <<enumeration>>
-        ACTIVE
-        INACTIVE
+
+    SERVICE {
+        UUID id PK
+        string name
+        string description
+        enum status "ACTIVE, INACTIVE"
     }
-    BaseEntity <|-- User
-    User --> Role
-    User --> UserStatus
+
+    ACCOUNT {
+        UUID id PK
+        string name
+        string business_line
+        string country
+        string website_url
+        UUID category_id FK
+        UUID sub_category_id FK
+        enum tier "TIER_1, TIER_2, TIER_3"
+        UUID owner_id FK
+        enum status "TBD, ACTIVE, INACTIVE, LEAD, PROSPECT"
+        enum deal_side "BUY_SIDE, SELL_SIDE"
+        UUID service_id FK
+        string source_ref
+        bigint contact_mapping
+        string fund_info
+        string note
+        UUID created_by FK
+        date created_date
+        UUID updated_by FK
+        date updated_date
+    }
+
+    CONTACT {
+        UUID id PK
+        string name
+        UUID company_id FK
+        string target_role
+        string persona_category
+        string role_keyword
+        enum tier "TIER_1, TIER_2, TIER_3"
+        string linkedin_search_name
+        string linkedin_profile_url
+        string email
+        string phone_no
+        string target_angle
+        enum status "TBD, ACTIVE, INACTIVE, LEAD, PROSPECT"
+        string next_step
+        UUID owner_id FK
+        string note
+        enum relationship_status "HOT, WARM, COLD"
+        boolean is_closed
+        string remark
+        UUID created_by FK
+        date created_date
+        UUID updated_by FK
+        date updated_date
+    }
+
+    FOLLOW_UP {
+        UUID id PK
+        UUID contact_id FK
+        date last_contacted_date
+        int period "optional"
+        date due_date
+        string description_remark
+        UUID owner_id FK
+        string action
+    }
 ```
 
-- **`id` (`UUID`)**: Automatically generated primary key (`GenerationType.UUID`).
-- **`name` (`String`)**: Full name of the user (Mandatory).
-- **`display_name` (`String`)**: Friendly display name / nickname (Optional).
-- **`role` (`Role`)**: Enum stored as string; default is `ADMIN`.
-- **`status` (`UserStatus`)**: Enum stored as string; values `{ACTIVE, INACTIVE}`, default `ACTIVE`.
-- **`email` (`String`)**: Unique corporate email identifier (Mandatory).
-- **`phone_no` (`String`)**: Contact phone number (Optional).
-- **`password` (`String`)**: Stored using `BCryptPasswordEncoder` (one-way salt-hashed; plain text is never persisted).
-- **`created_at` / `updated_at` (`Instant`)**: Automatically managed by `@CreationTimestamp` and `@UpdateTimestamp`.
+### Entity Specifications
+
+1. **`User` (`users` table)**:
+   - `id`: UUID (PK)
+   - `name`: Full name of user
+   - `code`: User unique identifier / employee code (`optional`)
+   - `display_name`: Display nickname
+   - `email`: Corporate email address (`unique`, mandatory)
+   - `phone_no`: Contact phone number
+   - `password`: BCrypt hashed password
+   - `role`: Role enum (`ADMIN`)
+   - `status`: UserStatus enum (`ACTIVE`, `INACTIVE`)
+   - `created_at` / `updated_at`: Timestamp tracking
+
+2. **`Category` (`categories` table)**:
+   - `id`: UUID (PK)
+   - `name`: Category name
+   - `description`: Text description
+   - `status`: CommonStatus enum (`ACTIVE`, `INACTIVE`)
+
+3. **`SubCategory` (`sub_categories` table)**:
+   - `id`: UUID (PK)
+   - `name`: Sub-category name
+   - `category_id`: Foreign key referencing parent `Category`
+   - `description`: Text description
+   - `status`: CommonStatus enum (`ACTIVE`, `INACTIVE`)
+
+4. **`Service` (`services` table)**:
+   - `id`: UUID (PK)
+   - `name`: Service / advisory offering name
+   - `description`: Text description
+   - `status`: CommonStatus enum (`ACTIVE`, `INACTIVE`)
+
+5. **`Account` (`accounts` table)**:
+   - `id`: UUID (PK)
+   - `name`: Company or institution name
+   - `business_line`: Core industry / line of business
+   - `country`: Operating country
+   - `website_url`: Official website
+   - `category_id`: FK to `Category`
+   - `sub_category_id`: FK to `SubCategory`
+   - `tier`: Tier enum (`TIER_1`, `TIER_2`, `TIER_3`)
+   - `owner_id`: FK to `User` (the responsible account manager)
+   - `status`: AccountStatus enum (`TBD`, `ACTIVE`, `INACTIVE`, `LEAD`, `PROSPECT`)
+   - `deal_side`: DealSide enum (`BUY_SIDE`, `SELL_SIDE`)
+   - `service_id`: FK to `Service`
+   - `source_ref`: External or deal source reference
+   - `contact_mapping`: Numeric tracking ID
+   - `fund_info`: Funding, AUM, or investment details
+   - `note`: Rich internal text notes
+   - `created_by` / `created_date`: Audit creator user and date
+   - `updated_by` / `updated_date`: Audit modifier user and date
+
+6. **`Contact` (`contacts` table)**:
+   - `id`: UUID (PK)
+   - `name`: Contact full name
+   - `company_id`: FK to `Account` (company/firm association)
+   - `target_role`: Executive or functional role
+   - `persona_category`: Decision Maker, Influencer, Champion, etc.
+   - `role_keyword`: Expertise keywords
+   - `tier`: Tier enum (`TIER_1`, `TIER_2`, `TIER_3`)
+   - `linkedin_search_name`: Search moniker
+   - `linkedin_profile_url`: LinkedIn profile URL
+   - `email`: Direct email address
+   - `phone_no`: Direct phone number
+   - `target_angle`: Pitch angle or strategic rationale
+   - `status`: ContactStatus enum (`TBD`, `ACTIVE`, `INACTIVE`, `LEAD`, `PROSPECT`)
+   - `next_step`: Concrete next milestone
+   - `owner_id`: FK to `User`
+   - `note`: Internal contact notes
+   - `relationship_status`: RelationshipStatus enum (`HOT`, `WARM`, `COLD`)
+   - `is_closed`: Boolean closure state
+   - `remark`: Text remarks
+   - `created_by` / `created_date`: Audit creator user and date
+   - `updated_by` / `updated_date`: Audit modifier user and date
+
+7. **`FollowUp` (`follow_ups` table)**:
+   - `id`: UUID (PK)
+   - `contact_id`: FK to `Contact`
+   - `last_contacted_date`: Date of previous interaction
+   - `period`: Cadence period in days (`optional`)
+   - `due_date`: Scheduled date for the next follow-up
+   - `description_remark`: Notes regarding discussion and action
+   - `owner_id`: FK to `User`
+   - `action`: Concrete deliverable or task to execute
 
 ---
 
 ## 4. Security & Authentication Architecture
 
-The security model is inspired by the reference architecture (`emark`), adapting it for UUID identifiers and modern Spring Security 7.
+The security model is inspired by modern stateless token authentication, with full support for dual identifier login (by user name OR corporate email):
 
 ### Authentication Flow
 
@@ -88,16 +243,16 @@ sequenceDiagram
     participant TokenSvc as BearerTokenService
     participant DB as PostgreSQL / Repository
 
-    Client->>AuthCtrl: POST /api/auth/login {email, password}
+    Client->>AuthCtrl: POST /api/auth/login {identifier, password}
     AuthCtrl->>AuthSvc: login(request)
-    AuthSvc->>DB: Fetch user by email & status=ACTIVE
+    AuthSvc->>DB: Fetch user by name or email (identifier) & status=ACTIVE
     AuthSvc->>AuthSvc: Verify BCrypt password
     AuthSvc->>TokenSvc: generateToken(UserPrincipal)
     TokenSvc-->>AuthSvc: Return "encodedPayload.signature"
     AuthSvc-->>Client: 200 OK {tokenType: "Bearer", accessToken: "..."}
 
     Note over Client,Sec: Subsequent requests with Authorization: Bearer <token>
-    Client->>Sec: GET /api/users (Header: Bearer <token>)
+    Client->>Sec: GET /api/accounts (Header: Bearer <token>)
     Sec->>TokenSvc: authenticate(token)
     TokenSvc->>TokenSvc: Verify HMAC-SHA256 signature & check expiry
     Sec->>Sec: Populate SecurityContextHolder with UserPrincipal
@@ -109,15 +264,6 @@ Tokens follow a lightweight, stateless format without external JWT libraries:
 ```text
 <Base64Url(PayloadJSON)>.<Base64Url(HmacSHA256(PayloadJSON, Secret))>
 ```
-- **Token Payload JSON**:
-  ```json
-  {
-    "sub": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
-    "email": "admin@sagasia.com",
-    "role": "ADMIN",
-    "exp": 1729245600
-  }
-  ```
 - **Filter**: `BearerTokenAuthenticationFilter` intercepting every incoming HTTP request.
 - **Stateless Sessions**: Session creation policy set to `SessionCreationPolicy.STATELESS`.
 - **Custom Error Handling**:
@@ -144,11 +290,6 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 | `APP_CORS_ALLOWED_ORIGIN` | Allowed CORS origins (comma-separated) | `http://localhost:3000` |
 | `SERVER_PORT` | Embedded Tomcat port | `8080` |
 
-> **Note**: `.env` is ignored by git to prevent secret leakage. A template is provided at `.env.example`.
-
-### Automatic Seeding (`UserDataInitializer`)
-On application startup, `UserDataInitializer` inspects the user database. If no user with `APP_SECURITY_SEED_ADMIN_EMAIL` exists, it automatically creates an active `ADMIN` user with the BCrypt-encoded seed password.
-
 ---
 
 ## 6. REST API Endpoints Specification
@@ -157,27 +298,85 @@ On application startup, `UserDataInitializer` inspects the user database. If no 
 
 | Method | Endpoint | Access | Summary |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | Public | Authenticates user; returns Bearer token and user summary. |
+| `POST` | `/api/auth/login` | Public | Authenticates user via name or email; returns access token, refresh token, and user summary. |
+| `POST` | `/api/auth/refresh` | Public | Exchanges a valid refresh token for a new access token and refresh token (active users only). |
 | `GET` | `/api/auth/me` | Authenticated | Retrieves current authenticated user's profile details. |
 
-### User Management CRUD (`/api/users/**`)
-> *All user CRUD endpoints require `ROLE_ADMIN`.*
+### User Management (`/api/users/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/users` | `ROLE_ADMIN` | Creates a new user with BCrypt hashed password. | `201 Created` |
+| `POST` | `/api/users` | `ROLE_ADMIN` | Creates a new user with BCrypt hashed password and optional code. | `201 Created` |
 | `GET` | `/api/users` | `ROLE_ADMIN` | Returns a paginated list of all users (`page`, `size`, `sort`). | `200 OK` |
 | `GET` | `/api/users/{id}` | `ROLE_ADMIN` | Retrieves a single user profile by UUID. | `200 OK` |
-| `PUT` | `/api/users/{id}` | `ROLE_ADMIN` | Updates user details (and optionally resets password). | `200 OK` |
+| `PUT` | `/api/users/{id}` | `ROLE_ADMIN` | Updates user details, code, role, status, or resets password. | `200 OK` |
 | `DELETE` | `/api/users/{id}` | `ROLE_ADMIN` | Permanently removes a user by UUID. | `204 No Content` |
 
-### System & Health
+### Category Management (`/api/categories/**`)
 
-| Method | Endpoint | Access | Summary |
-|---|---|---|---|
-| `GET` | `/actuator/health` | Public | Spring Boot Actuator liveness and readiness probe. |
-| `GET` | `/swagger-ui.html` | Public | Interactive OpenAPI Swagger UI explorer. |
-| `GET` | `/v3/api-docs` | Public | OpenAPI 3.0 raw specification JSON. |
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/categories` | `ROLE_ADMIN` | Creates a new industry/account category. | `201 Created` |
+| `GET` | `/api/categories` | `ROLE_ADMIN` | Returns a paginated list of all categories. | `200 OK` |
+| `GET` | `/api/categories/{id}` | `ROLE_ADMIN` | Retrieves a single category by UUID. | `200 OK` |
+| `PUT` | `/api/categories/{id}` | `ROLE_ADMIN` | Updates category name, description, or status. | `200 OK` |
+| `DELETE` | `/api/categories/{id}` | `ROLE_ADMIN` | Permanently deletes a category by UUID. | `204 No Content` |
+
+### Sub-Category Management (`/api/sub-categories/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/sub-categories` | `ROLE_ADMIN` | Creates a new sub-category linked to a parent category. | `201 Created` |
+| `GET` | `/api/sub-categories` | `ROLE_ADMIN` | Returns a paginated list of all sub-categories. | `200 OK` |
+| `GET` | `/api/sub-categories/by-category/{categoryId}` | `ROLE_ADMIN` | Lists all sub-categories belonging to a parent category. | `200 OK` |
+| `GET` | `/api/sub-categories/{id}` | `ROLE_ADMIN` | Retrieves a single sub-category by UUID. | `200 OK` |
+| `PUT` | `/api/sub-categories/{id}` | `ROLE_ADMIN` | Updates sub-category name, parent, description, or status. | `200 OK` |
+| `DELETE` | `/api/sub-categories/{id}` | `ROLE_ADMIN` | Permanently deletes a sub-category by UUID. | `204 No Content` |
+
+### Service Management (`/api/services/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/services` | `ROLE_ADMIN` | Creates a new CRM offering / advisory service. | `201 Created` |
+| `GET` | `/api/services` | `ROLE_ADMIN` | Returns a paginated list of all services. | `200 OK` |
+| `GET` | `/api/services/{id}` | `ROLE_ADMIN` | Retrieves a single service by UUID. | `200 OK` |
+| `PUT` | `/api/services/{id}` | `ROLE_ADMIN` | Updates service name, description, or status. | `200 OK` |
+| `DELETE` | `/api/services/{id}` | `ROLE_ADMIN` | Permanently deletes a service by UUID. | `204 No Content` |
+
+### Account Management (`/api/accounts/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/accounts` | `ROLE_ADMIN` | Creates a new account/company with category, owner, and deal side. | `201 Created` |
+| `GET` | `/api/accounts` | `ROLE_ADMIN` | Returns a paginated list of all accounts. | `200 OK` |
+| `GET` | `/api/accounts/by-owner/{ownerId}` | `ROLE_ADMIN` | Lists all accounts managed by a specific owner user. | `200 OK` |
+| `GET` | `/api/accounts/{id}` | `ROLE_ADMIN` | Retrieves a single account by UUID. | `200 OK` |
+| `PUT` | `/api/accounts/{id}` | `ROLE_ADMIN` | Updates account fields, tier, deal side, relations, and notes. | `200 OK` |
+| `DELETE` | `/api/accounts/{id}` | `ROLE_ADMIN` | Permanently deletes an account by UUID. | `204 No Content` |
+
+### Contact Management (`/api/contacts/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/contacts` | `ROLE_ADMIN` | Creates a new business contact associated with a company. | `201 Created` |
+| `GET` | `/api/contacts` | `ROLE_ADMIN` | Returns a paginated list of all contacts. | `200 OK` |
+| `GET` | `/api/contacts/by-company/{companyId}` | `ROLE_ADMIN` | Lists all contacts belonging to an account / company. | `200 OK` |
+| `GET` | `/api/contacts/by-owner/{ownerId}` | `ROLE_ADMIN` | Lists all contacts assigned to an owner user. | `200 OK` |
+| `GET` | `/api/contacts/{id}` | `ROLE_ADMIN` | Retrieves a single contact by UUID. | `200 OK` |
+| `PUT` | `/api/contacts/{id}` | `ROLE_ADMIN` | Updates contact details, role, tier, and relationship status. | `200 OK` |
+| `DELETE` | `/api/contacts/{id}` | `ROLE_ADMIN` | Permanently deletes a contact by UUID. | `204 No Content` |
+
+### Follow-Up Management (`/api/follow-ups/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/follow-ups` | `ROLE_ADMIN` | Logs a new follow-up activity with due date and action item. | `201 Created` |
+| `GET` | `/api/follow-ups` | `ROLE_ADMIN` | Returns a paginated list of all follow-up records. | `200 OK` |
+| `GET` | `/api/follow-ups/by-contact/{contactId}` | `ROLE_ADMIN` | Lists all follow-up records for a specific contact. | `200 OK` |
+| `GET` | `/api/follow-ups/by-owner/{ownerId}` | `ROLE_ADMIN` | Lists all follow-up records assigned to an owner user. | `200 OK` |
+| `GET` | `/api/follow-ups/{id}` | `ROLE_ADMIN` | Retrieves a single follow-up by UUID. | `200 OK` |
+| `PUT` | `/api/follow-ups/{id}` | `ROLE_ADMIN` | Updates follow-up schedule, period, action, or remarks. | `200 OK` |
+| `DELETE` | `/api/follow-ups/{id}` | `ROLE_ADMIN` | Permanently deletes a follow-up record by UUID. | `204 No Content` |
 
 ---
 
@@ -193,17 +392,24 @@ When the server is running on `http://localhost:8080`:
 ### Authorizing via Swagger UI
 1. Navigate to `/swagger-ui.html`.
 2. Expand the `POST /api/auth/login` endpoint under **Authentication**.
-3. Click **Try it out**, enter admin credentials:
+3. Click **Try it out**, enter admin credentials using **email**:
    ```json
    {
-     "email": "admin@sagasia.com",
+     "identifier": "admin@sagasia.com",
+     "password": "Admin@123"
+   }
+   ```
+   Or log in using the admin's **name** instead:
+   ```json
+   {
+     "identifier": "Administrator",
      "password": "Admin@123"
    }
    ```
 4. Click **Execute** and copy the `accessToken` from the response body.
 5. Click the green **Authorize 🔓** button at the top right of the Swagger UI page.
 6. Paste the token into the `Value` field (no `Bearer ` prefix needed).
-7. Click **Authorize** then **Close**. All protected endpoints under **User Management** can now be executed directly from the UI.
+7. Click **Authorize** then **Close**. All protected endpoints can now be executed directly from the UI.
 
 ---
 
@@ -213,22 +419,43 @@ The test suite runs with `@ActiveProfiles("test")` configured in [`src/test/reso
 
 - **In-Memory H2**: `jdbc:h2:mem:sagasia_test` creates and drops schemas cleanly between test cycles.
 - **Zero External Dependencies**: Tests run without Docker, PostgreSQL, or network connections.
-- **Passing Tests**:
-  - `SagasiaApplicationTests`: Context loading verification.
-  - `AuthControllerIntegrationTests` (5 tests):
-    1. Successful user registration & token extraction.
-    2. Successful user login.
+- **Passing Tests (33 total)**:
+  - `SagasiaApplicationTests` (1 test): Context loading verification.
+  - `AuthControllerIntegrationTests` (6 tests):
+    1. Successful user login by email (`admin@test.com`).
+    2. Successful user login by name (`Administrator`).
     3. Retrieval of `/api/auth/me` with Bearer token.
     4. Rejection of unauthenticated requests (`401 Unauthorized`).
     5. Rejection of invalid credentials (`401 Unauthorized`).
+    6. Rejection of public registration (`401 Unauthorized`).
   - `UserControllerIntegrationTests` (7 tests):
-    1. Admin creates user (`201 Created`).
+    1. Admin creates user with code (`201 Created`).
     2. Prevention of duplicate email registrations (`400 Bad Request`).
     3. Paginated user listing (`200 OK`).
     4. User lookup by UUID (`200 OK`).
-    5. User update (`200 OK`).
+    5. User update with new code and details (`200 OK`).
     6. User deletion (`204 No Content`).
     7. Rejection of unauthenticated calls to `/api/users` (`401 Unauthorized`).
+  - `CrmCrudIntegrationTests` (19 tests):
+    1. Category creation (`201 Created`).
+    2. Category get by ID & paginated listing.
+    3. Category update (`200 OK`).
+    4. SubCategory creation linked to parent Category (`201 Created`).
+    5. SubCategory get by ID, paginated listing & by-category filter.
+    6. SubCategory update (`200 OK`).
+    7. Service creation (`201 Created`).
+    8. Service get by ID & paginated listing.
+    9. Service update (`200 OK`).
+    10. Account creation with Category, SubCategory, Service, Owner, and Deal Side.
+    11. Account get by ID, paginated listing & by-owner filter.
+    12. Account update (`200 OK`).
+    13. Contact creation with Account association, tier, and relationship status.
+    14. Contact get by ID, paginated listing, by-company & by-owner filters.
+    15. Contact update (`200 OK`).
+    16. FollowUp creation with Contact reference, schedule period, and action item.
+    17. FollowUp get by ID, paginated listing, by-contact & by-owner filters.
+    18. FollowUp update (`200 OK`).
+    19. Cascaded delete verification across FollowUp, Contact, Account, Service, SubCategory, and Category.
 
 Execute all tests anytime using:
 ```bash
@@ -265,4 +492,3 @@ Execute all tests anytime using:
    curl http://localhost:8080/actuator/health
    # Returns: {"status":"UP"}
    ```
-
