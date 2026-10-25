@@ -1,4 +1,10 @@
-export type BusinessLine = 'Healthcare' | 'Financial Advisory' | 'Networking & Partnerships';
+export interface BusinessLineSummary {
+  id: string;
+  name: string;
+  hasDealSide: boolean;
+}
+
+export type BusinessLine = BusinessLineSummary | string;
 
 export type Tier = 'TIER_1' | 'TIER_2' | 'TIER_3';
 
@@ -11,7 +17,8 @@ export type AccountStatus = (typeof ACCOUNT_STATUS_OPTIONS)[number];
 export interface Account {
   id: string;
   name: string;
-  businessLine: BusinessLine;
+  businessLineId: string;
+  businessLine: BusinessLineSummary;
   country: string;
   websiteUrl?: string | null;
   categoryId: string;
@@ -32,7 +39,8 @@ export interface Account {
 export interface AccountListItem {
   id: string;
   name: string;
-  businessLine: BusinessLine;
+  businessLineId: string;
+  businessLine: BusinessLineSummary;
   categoryName: string;
   subCategoryName?: string | null;
   tier: Tier;
@@ -66,6 +74,7 @@ export interface AccountDetail extends Account {
 
 export interface AccountFilters {
   q?: string;
+  businessLineId?: string;
   businessLine?: string;
   categoryId?: string;
   subCategoryId?: string;
@@ -90,7 +99,8 @@ export interface PaginatedAccountsResponse {
 
 export interface CreateAccountDTO {
   name: string;
-  businessLine: BusinessLine;
+  businessLineId: string;
+  businessLine?: string | BusinessLineSummary;
   country?: string | null;
   websiteUrl?: string | null;
   categoryId: string;
@@ -146,6 +156,7 @@ export type ImportRowResultStatus = 'VALID' | 'CREATED' | 'SKIPPED' | 'ERROR';
 export interface AccountImportRowPayload {
   rowNumber: number;
   name: string;
+  businessLineId?: string;
   businessLine: BusinessLine;
   categoryId: string;
   subCategoryId?: string | null;

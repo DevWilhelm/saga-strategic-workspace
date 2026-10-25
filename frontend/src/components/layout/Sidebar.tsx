@@ -9,6 +9,7 @@ import {
   X,
   BriefcaseBusiness,
   UserCog,
+  Network,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE } from '../../constants/app';
 import { usePermissions } from '../../auth/permissions';
@@ -29,6 +30,12 @@ interface NavItem {
 const baseNavItems: NavItem[] = [
   { name: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { name: 'Accounts', to: '/accounts', icon: Building2 },
+  {
+    name: 'Business Lines',
+    to: '/business-lines',
+    icon: Network,
+    requiredAction: 'businessLine.view',
+  },
   { name: 'Contacts', to: '/contacts', icon: Users },
   { name: 'Pipeline', to: '/pipeline', icon: TrendingUp },
   { name: 'Follow-ups', to: '/follow-ups', icon: Clock },

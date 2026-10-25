@@ -19,8 +19,8 @@ const AuthContext = createContext<AuthContextType>({
   permissions: [],
   isAuthenticated: false,
   isLoading: true,
-  switchDevUser: async () => {},
-  refetchUser: async () => {},
+  switchDevUser: async () => { },
+  refetchUser: async () => { },
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

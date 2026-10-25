@@ -3,6 +3,7 @@ import { INITIAL_ACCOUNTS, INITIAL_CONTACTS } from './data';
 import { accountHandlers } from './handlers/accounts';
 import { userHandlers } from './handlers/users';
 import { contactHandlers } from './handlers/contacts';
+import { businessLineHandlers } from './handlers/businessLines';
 import type {
   Account,
   Contact,
@@ -21,6 +22,7 @@ export const handlers = [
   ...userHandlers,
   ...accountHandlers,
   ...contactHandlers,
+  ...businessLineHandlers,
   // --- ACCOUNTS ENDPOINTS (/api/v1/accounts) ---
 
   // GET /api/v1/accounts (paginated list with search)

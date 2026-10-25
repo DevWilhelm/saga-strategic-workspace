@@ -25,6 +25,10 @@ export const PERMISSION_ACTIONS = [
   'followup.manage',
   'lookup.manage',
   'user.manage',
+  'businessLine.view',
+  'businessLine.create',
+  'businessLine.edit',
+  'businessLine.toggleStatus',
 ] as const;
 
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
@@ -152,6 +156,30 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     description: 'Configure industry categories, sub-categories, and strategic advisory services.',
   },
   {
+    action: 'businessLine.view',
+    category: 'Metadata',
+    label: 'View Business Lines',
+    description: 'View business lines master data, active statuses, and account associations.',
+  },
+  {
+    action: 'businessLine.create',
+    category: 'Metadata',
+    label: 'Create Business Line',
+    description: 'Create new strategic business lines and configure deal-side orientation settings.',
+  },
+  {
+    action: 'businessLine.edit',
+    category: 'Metadata',
+    label: 'Edit Business Line',
+    description: 'Modify business line definitions, descriptions, and deal-side requirements.',
+  },
+  {
+    action: 'businessLine.toggleStatus',
+    category: 'Metadata',
+    label: 'Activate / Deactivate Business Line',
+    description: 'Activate or deactivate business line master data records.',
+  },
+  {
     action: 'user.manage',
     category: 'Administration',
     label: 'Manage Users & Permissions',
@@ -180,6 +208,10 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'contact.export',
     'followup.manage',
     'lookup.manage',
+    'businessLine.view',
+    'businessLine.create',
+    'businessLine.edit',
+    'businessLine.toggleStatus',
     'user.manage',
   ],
   ADMIN: [
@@ -202,6 +234,10 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'contact.export',
     'followup.manage',
     'lookup.manage',
+    'businessLine.view',
+    'businessLine.create',
+    'businessLine.edit',
+    'businessLine.toggleStatus',
     'user.manage',
   ],
   MEMBER: [

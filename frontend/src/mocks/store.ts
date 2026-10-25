@@ -1,8 +1,9 @@
-import type { Account, AccountNote, AccountDeal, BusinessLine, Tier, DealSide, AccountStatus } from '../types/account';
+import type { Account, AccountNote, AccountDeal, BusinessLineSummary, Tier, DealSide, AccountStatus } from '../types/account';
 import type { Category, SubCategory, Service } from '../types/lookup';
 import type { User } from '../types/user';
 import type { Contact, FollowUp } from '../types/contact';
 import { ROLE_PRESET_PERMISSIONS } from '../constants/users';
+import type { BusinessLine as BusinessLineEntity } from '../features/business-lines/types';
 
 // ==========================================
 // 1. LOOKUP DATA
@@ -169,10 +170,73 @@ export const MOCK_COUNTRIES: string[] = [
   'Canada',
 ];
 
-export const MOCK_BUSINESS_LINES: BusinessLine[] = [
-  'Healthcare',
-  'Financial Advisory',
-  'Networking & Partnerships',
+export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
+  {
+    id: 'bl-healthcare',
+    name: 'Healthcare',
+    description: 'Comprehensive healthcare services, hospitals, clinical operations, and medical technologies.',
+    status: 'ACTIVE',
+    hasDealSide: true,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
+  {
+    id: 'bl-pe-funds',
+    name: 'Private Equity & Funds',
+    description: 'Private capital, sponsor advisory, portfolio valuation, and buyout fund management.',
+    status: 'ACTIVE',
+    hasDealSide: true,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
+  {
+    id: 'bl-fin-advisory',
+    name: 'Financial Advisory',
+    description: 'Corporate finance, transaction structuring, valuation, and capital raising advisory.',
+    status: 'ACTIVE',
+    hasDealSide: false,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
+  {
+    id: 'bl-networking',
+    name: 'Networking & Partnerships',
+    description: 'Strategic institutional alliances, cross-border business development, and joint ventures.',
+    status: 'ACTIVE',
+    hasDealSide: false,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
+  {
+    id: 'bl-tech',
+    name: 'Technology & Digital',
+    description: 'Enterprise software, digital transformation, and health-tech integrations.',
+    status: 'ACTIVE',
+    hasDealSide: false,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
+  {
+    id: 'bl-infrastructure',
+    name: 'Infrastructure & Real Assets',
+    description: 'Healthcare real estate, facilities management, and asset concession projects.',
+    status: 'INACTIVE',
+    hasDealSide: false,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
 ];
 
 export const MOCK_TIERS: Tier[] = ['TIER_1', 'TIER_2', 'TIER_3'];
@@ -246,7 +310,8 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-001',
     name: 'Siam Care',
-    businessLine: 'Healthcare',
+    businessLineId: 'bl-healthcare',
+    businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
     country: 'Thailand',
     websiteUrl: 'https://siamcare.example.com',
     categoryId: 'cat-hosp',
@@ -267,7 +332,8 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-002',
     name: 'Northwind Pharma',
-    businessLine: 'Healthcare',
+    businessLineId: 'bl-healthcare',
+    businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
     country: 'United States',
     websiteUrl: 'https://northwindpharma.example.com',
     categoryId: 'cat-pharma',
@@ -288,7 +354,8 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-003',
     name: 'Harbor Capital',
-    businessLine: 'Financial Advisory',
+    businessLineId: 'bl-fin-advisory',
+    businessLine: { id: 'bl-fin-advisory', name: 'Financial Advisory', hasDealSide: false },
     country: 'United Kingdom',
     websiteUrl: 'https://harborcap.example.com',
     categoryId: 'cat-pe',
@@ -296,7 +363,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     tier: 'TIER_2',
     ownerId: 'usr-2',
     status: 'ACTIVE',
-    dealSide: 'BUY_SIDE',
+    dealSide: null,
     serviceId: 'srv-cdd',
     sourceRef: 'London PE Syndicate',
     note: 'Mid-market private equity sponsor deploying capital across pan-European diagnostic clinics.',
@@ -309,7 +376,8 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-004',
     name: 'Orion Labs',
-    businessLine: 'Healthcare',
+    businessLineId: 'bl-healthcare',
+    businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
     country: 'Switzerland',
     websiteUrl: 'https://orionlabs.example.com',
     categoryId: 'cat-medtech',
@@ -330,7 +398,8 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-005',
     name: 'Lumen Partners',
-    businessLine: 'Networking & Partnerships',
+    businessLineId: 'bl-networking',
+    businessLine: { id: 'bl-networking', name: 'Networking & Partnerships', hasDealSide: false },
     country: 'Singapore',
     websiteUrl: 'https://lumenpartners.example.com',
     categoryId: 'cat-pe',
@@ -338,7 +407,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     tier: 'TIER_3',
     ownerId: 'usr-4',
     status: 'ACTIVE',
-    dealSide: 'BUY_SIDE',
+    dealSide: null,
     serviceId: 'srv-partnerships',
     sourceRef: 'APAC Venture Dialogue',
     note: 'Regional strategic advisory syndicate connecting family offices with healthcare operators.',
@@ -354,7 +423,7 @@ const INITIAL_ACCOUNTS: Account[] = [
   const ownerIds = ['usr-1', 'usr-2', 'usr-3', 'usr-4', 'usr-5', 'usr-ploy'];
   const categories = ['cat-hosp', 'cat-pharma', 'cat-pe', 'cat-medtech'];
   const services = ['srv-ma', 'srv-cdd', 'srv-partnerships', 'srv-market-entry'];
-  const lines: BusinessLine[] = ['Healthcare', 'Financial Advisory', 'Networking & Partnerships'];
+  const activeLines = MOCK_BUSINESS_LINES.filter((b) => b.status === 'ACTIVE');
   const countries = ['United States', 'United Kingdom', 'Germany', 'Singapore', 'France', 'Japan', 'Switzerland', 'Canada', 'Australia', 'Thailand'];
 
   // Distribution target: 27 Tier 1, 36 Tier 2, 71 Tier 3 (matching dashboard chart)
@@ -380,9 +449,12 @@ const INITIAL_ACCOUNTS: Account[] = [
     const subCat = MOCK_SUB_CATEGORIES.find((s) => s.categoryId === catId);
     const ownerId = ownerIds[i % ownerIds.length];
     const country = countries[i % countries.length];
-    const businessLine = lines[i % lines.length];
+    const lineEntity = activeLines[i % activeLines.length];
+    const businessLineId = lineEntity.id;
+    const businessLine: BusinessLineSummary = { id: lineEntity.id, name: lineEntity.name, hasDealSide: lineEntity.hasDealSide };
     const serviceId = services[i % services.length];
-    const dealSide: DealSide = i % 2 === 0 ? 'BUY_SIDE' : 'SELL_SIDE';
+    // Rule: If business line has hasDealSide, dealSide is required (BUY_SIDE / SELL_SIDE). If false, must be null.
+    const dealSide: DealSide | null = lineEntity.hasDealSide ? (i % 2 === 0 ? 'BUY_SIDE' : 'SELL_SIDE') : null;
     const status: AccountStatus = i % 15 === 0 ? 'INACTIVE' : 'ACTIVE';
 
     const daysAgo = (i % 30) + 1;
@@ -392,6 +464,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     INITIAL_ACCOUNTS.push({
       id: `acc-${paddedId}`,
       name,
+      businessLineId,
       businessLine,
       country,
       websiteUrl: `https://${name.toLowerCase().replace(/[^a-z0-9]/g, '')}.example.com`,
@@ -1725,6 +1798,7 @@ class MockStore {
   categories: Category[] = [...MOCK_CATEGORIES];
   subCategories: SubCategory[] = [...MOCK_SUB_CATEGORIES];
   services: Service[] = [...MOCK_SERVICES];
+  businessLines: BusinessLineEntity[] = [...MOCK_BUSINESS_LINES];
   users: User[] = [...MOCK_USERS];
   countries: string[] = [...MOCK_COUNTRIES];
 
@@ -1772,6 +1846,7 @@ class MockStore {
     this.followUps = [...INITIAL_FOLLOW_UPS];
     this.notes = [...INITIAL_NOTES];
     this.deals = [...INITIAL_DEALS];
+    this.businessLines = [...MOCK_BUSINESS_LINES];
     this.users = [...MOCK_USERS];
   }
 }

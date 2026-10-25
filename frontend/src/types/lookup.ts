@@ -1,5 +1,7 @@
-import type { BusinessLine, Tier, DealSide, AccountStatus } from './account';
+import type { BusinessLineSummary, Tier, DealSide, AccountStatus } from './account';
 import type { UserOption } from './user';
+
+export type { BusinessLineSummary };
 
 export interface Category {
   id: string;
@@ -25,7 +27,7 @@ export interface OwnerOption extends UserOption {
 export type User = OwnerOption;
 
 export interface AccountLookups {
-  businessLines: BusinessLine[];
+  businessLines: BusinessLineSummary[];
   categories: Category[];
   subCategories: SubCategory[];
   services: Service[];

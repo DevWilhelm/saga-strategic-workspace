@@ -40,11 +40,28 @@ frontend/
 │   ├── features/
 │   │   ├── accounts/                # Accounts domain module
 │   │   │   ├── components/
-│   │   │   │   ├── AccountFiltersBar.tsx    # Multi-field filter toolbar
+│   │   │   │   ├── AccountFiltersBar.tsx    # Multi-field filter toolbar (business line, deal side, tier)
+│   │   │   │   ├── AccountForm.tsx          # Account form with dynamic line lookups & deal side toggle
 │   │   │   │   ├── AccountImportDialog.tsx  # 3-step import wizard dialog (File, Review & Validate, Result)
+│   │   │   │   ├── AccountOverviewCard.tsx  # Account detail card (conditional deal side)
 │   │   │   │   └── AccountTable.tsx         # Responsive accounts list table
 │   │   │   └── pages/
+│   │   │       ├── AccountDetailPage.tsx    # Detailed account view
+│   │   │       ├── AccountFormPage.tsx      # Create and edit account page
 │   │   │       └── AccountListPage.tsx      # Accounts list with template, import, and split export menu
+│   │   ├── business-lines/          # Business Lines master-data lookup module
+│   │   │   ├── components/
+│   │   │   │   ├── BusinessLineFiltersBar.tsx   # Search, status, and deal-side filter bar
+│   │   │   │   ├── BusinessLineModalDialog.tsx  # Create/edit dialog with 409 deal-side clear confirmation
+│   │   │   │   └── BusinessLineTable.tsx        # Responsive table with account count & status toggle
+│   │   │   ├── hooks/
+│   │   │   │   ├── useBusinessLineOptions.ts    # Lightweight active lines lookup hook
+│   │   │   │   └── useBusinessLines.ts          # Queries & mutations for business lines
+│   │   │   ├── pages/
+│   │   │   │   └── BusinessLineListPage.tsx     # Master data management page (Admin only)
+│   │   │   ├── schemas/
+│   │   │   │   └── businessLineSchema.ts        # Zod validation schema
+│   │   │   └── types.ts                         # Domain entities, DTOs, and filter types
 │   │   ├── contacts/                # Contacts domain module (with Follow-Ups)
 │   │   │   ├── components/
 │   │   │   │   ├── ContactExportMenu.tsx    # Excel & CSV export split menu
@@ -143,6 +160,12 @@ All endpoints communicate using JSON payloads over HTTP with standard status cod
 | `DELETE` | `/api/contacts/{id}/follow-ups/{fId}` | Delete follow-up task | `followup.manage` | — | Empty (`204`) | `204`, `404` |
 | `POST` | `/api/contacts/import` | Validate & commit spreadsheet rows (SKIP or ALLOW dups) | `contact.import` | `ContactImportRequest` | `ContactImportResponse` | `200`, `400` |
 | `GET` | `/api/contacts/export` | Export contacts to Excel (.xlsx) or CSV (.csv) | `contact.export` | — | Binary (`.xlsx`/`.csv`) | `200` |
+| `GET` | `/api/business-lines` | Paginated search, status/deal-side filtering, sorting, account count | `SUPER_ADMIN`, `ADMIN` | — | `PaginatedBusinessLinesResponse` | `200`, `403` |
+| `GET` | `/api/business-lines/options` | Lightweight active lines lookup for dropdowns | Authenticated (`*`) | — | `BusinessLineOption[]` | `200` |
+| `GET` | `/api/business-lines/{id}` | Detailed business line entity with account count | `SUPER_ADMIN`, `ADMIN` | — | `BusinessLineListItem` | `200`, `403`, `404` |
+| `POST` | `/api/business-lines` | Create master business line (name unique case-insensitive) | `SUPER_ADMIN`, `ADMIN` | `CreateBusinessLineDTO` | `BusinessLine` | `201`, `400`, `403`, `409` |
+| `PUT` | `/api/business-lines/{id}` | Update business line (requires confirmation if clearing deal-side) | `SUPER_ADMIN`, `ADMIN` | `UpdateBusinessLineDTO` | `BusinessLine` | `200`, `400`, `403`, `409` |
+| `PATCH` | `/api/business-lines/{id}/status` | Toggle business line status (`ACTIVE` / `INACTIVE`) | `SUPER_ADMIN`, `ADMIN` | `UpdateBusinessLineStatusDTO` | `BusinessLine` | `200`, `403`, `404` |
 
 ### Key Business Conflict Rules (HTTP 409 Conflict)
 1. **Self-Deactivation Protection**: An administrator cannot deactivate their own active user account via `PUT /api/users/{id}` or `PATCH /api/users/{id}/status`.
@@ -176,6 +199,10 @@ Permissions are derived **strictly** from the assigned `UserRole`. Custom per-us
 | `contact.import` | Upload and batch import contact spreadsheets | ✅ | ✅ | ✅ |
 | `contact.export` | Export contacts to Excel (.xlsx) or CSV (.csv) | ✅ | ✅ | ✅ |
 | `followup.manage` | Schedule, edit, complete, and delete follow-up tasks | ✅ | ✅ | ✅ (Own Contact) |
+| `businessLine.view` | View Business Lines master list and metadata | ✅ | ✅ | ❌ |
+| `businessLine.create` | Create new business lines | ✅ | ✅ | ❌ |
+| `businessLine.edit` | Update business lines & configure deal-side orientation rule | ✅ | ✅ | ❌ |
+| `businessLine.toggleStatus` | Activate / Deactivate business lines | ✅ | ✅ | ❌ |
 | `lookup.manage` | Add or modify business lines, categories, sub-categories, and services | ✅ | ✅ | ❌ |
 | `user.manage` | Access user list, create users, edit profiles, toggle status, reset passwords | ✅ (All) | ✅ (Own Members) | ❌ |
 
