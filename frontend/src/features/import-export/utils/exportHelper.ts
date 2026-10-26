@@ -49,9 +49,21 @@ export function mapAccountToExportRow(
   else if (acc.tier === 'TIER_2') tierLabel = 'Tier 2';
   else if (acc.tier === 'TIER_3') tierLabel = 'Tier 3';
 
+  const businessLineName =
+    typeof acc.businessLine === 'object' && acc.businessLine !== null
+      ? acc.businessLine.name
+      : String(acc.businessLine || '');
+
+  const hasDealSide =
+    typeof acc.businessLine === 'object' && acc.businessLine !== null
+      ? acc.businessLine.hasDealSide
+      : Boolean(acc.dealSide);
+
   let dealSideLabel = '';
-  if (acc.dealSide === 'BUY_SIDE') dealSideLabel = 'Buy-Side';
-  else if (acc.dealSide === 'SELL_SIDE') dealSideLabel = 'Sell-Side';
+  if (hasDealSide) {
+    if (acc.dealSide === 'BUY_SIDE') dealSideLabel = 'Buy-Side';
+    else if (acc.dealSide === 'SELL_SIDE') dealSideLabel = 'Sell-Side';
+  }
 
   const statusLabel = acc.status === 'ACTIVE' ? 'Active' : 'Inactive';
   const nextFollowUp =
@@ -59,7 +71,7 @@ export function mapAccountToExportRow(
 
   return {
     'Name*': acc.name || '',
-    'Business line*': acc.businessLine || '',
+    'Business line*': businessLineName,
     'Category*': categoryName,
     'Sub-category': subCategoryName,
     'Service*': serviceName,

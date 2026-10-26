@@ -108,9 +108,12 @@ export const AccountListPage: React.FC = () => {
     // Sub-category can only be filtered when its parent Category is selected
     const subCategoryId = categoryId ? searchParams.get('subCategoryId') || undefined : undefined;
 
+    const businessLineParam = searchParams.get('businessLineId') || searchParams.get('businessLine') || undefined;
+
     return {
       q: searchParams.get('q') || undefined,
-      businessLine: searchParams.get('businessLine') || undefined,
+      businessLineId: businessLineParam,
+      businessLine: businessLineParam,
       categoryId,
       subCategoryId,
       serviceId: searchParams.get('serviceId') || undefined,

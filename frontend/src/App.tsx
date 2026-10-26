@@ -6,6 +6,7 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 import { AccountListPage } from './features/accounts/pages/AccountListPage';
 import { AccountDetailPage } from './features/accounts/pages/AccountDetailPage';
 import { AccountFormPage } from './features/accounts/pages/AccountFormPage';
+import { BusinessLineListPage } from './features/business-lines/pages/BusinessLineListPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
 import { PermissionRoute } from './components/common/PermissionRoute';
 import { UserListPage } from './features/users/pages/UserListPage';
@@ -58,6 +59,15 @@ export const App: React.FC = () => {
                 <Route path="/accounts/new" element={<AccountFormPage />} />
                 <Route path="/accounts/:id" element={<AccountDetailPage />} />
                 <Route path="/accounts/:id/edit" element={<AccountFormPage />} />
+                {/* Business Lines Route */}
+                <Route
+                  path="/business-lines"
+                  element={
+                    <PermissionRoute action="businessLine.view">
+                      <BusinessLineListPage />
+                    </PermissionRoute>
+                  }
+                />
                 {/* Contacts Module Routes */}
                 <Route path="/contacts" element={<ContactListPage />} />
                 <Route path="/contacts/new" element={<ContactFormPage />} />

@@ -16,6 +16,8 @@
 5. [Account Module Dependencies & History Notes](#5-account-module-dependencies--history-notes)
 6. [Error Handling & HTTP 409 Conflict Specifications](#6-error-handling--http-409-conflict-specifications)
 7. [Microsoft Entra ID (Azure AD) SSO Roadmap](#7-microsoft-entra-id-azure-ad-sso-roadmap)
+8. [Contacts & Follow-Ups Module Specification](#8-contacts--follow-ups-module-specification)
+9. [Business Lines Master Data & Account Relational Migration](#9-business-lines-master-data--account-relational-migration)
 
 ---
 
@@ -469,4 +471,247 @@ public class EntraIdJwtAuthenticationConverter implements Converter<Jwt, Abstrac
 
 ---
 
+## 8. Contacts & Follow-Ups Module Specification
+
+### 8.1 Database Schema & Flyway Migration: `V4__contacts_and_follow_ups.sql`
+```sql
+-- V4__contacts_and_follow_ups.sql
+-- Contacts and Follow-Up Tasks relational schema
+
+CREATE TABLE contacts (
+    id VARCHAR(36) PRIMARY KEY,
+    company_id VARCHAR(36) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    name VARCHAR(200) NOT NULL,
+    department VARCHAR(100),
+    title VARCHAR(100),
+    contact_number VARCHAR(50),
+    email VARCHAR(100),
+    linkedin_url VARCHAR(500),
+    city VARCHAR(100),
+    note VARCHAR(2000),
+    is_closed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by VARCHAR(36) NOT NULL REFERENCES users(id),
+    created_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(36) NOT NULL REFERENCES users(id),
+    updated_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_contacts_company_id ON contacts(company_id);
+CREATE INDEX idx_contacts_name ON contacts(name);
+CREATE INDEX idx_contacts_email ON contacts(email);
+
+CREATE TABLE follow_ups (
+    id VARCHAR(36) PRIMARY KEY,
+    contact_id VARCHAR(36) NOT NULL REFERENCES contacts(id) ON DELETE CASCADE,
+    task_name VARCHAR(200) NOT NULL,
+    last_contacted_date DATE NOT NULL,
+    period VARCHAR(20) NOT NULL CHECK (period IN ('1_MONTH', '3_MONTHS', '6_MONTHS', '1_YEAR')),
+    due_date DATE NOT NULL,
+    note VARCHAR(2000),
+    is_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by VARCHAR(36) NOT NULL REFERENCES users(id),
+    created_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(36) NOT NULL REFERENCES users(id),
+    updated_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_follow_ups_contact_id ON follow_ups(contact_id);
+CREATE INDEX idx_follow_ups_due_date ON follow_ups(due_date);
+CREATE INDEX idx_follow_ups_is_completed ON follow_ups(is_completed);
+```
+
+### 8.2 Entity Relationships & Cascade Rules
+- **Account 1 : N Contacts**: An Account contains 0 to many Contacts. Deleting an account cascades to delete its contacts.
+- **Contact 1 : N Follow-Ups**: A Contact contains 0 to many Follow-Up reminders. Deleting a contact cascades to delete all associated follow-ups.
+- **Audit Columns**: `createdBy`, `createdDate`, `updatedBy`, `updatedDate` must be populated automatically via Spring Data JPA `@CreatedBy`, `@CreatedDate`, `@LastModifiedBy`, `@LastModifiedDate` using `AuditorAware<String>`.
+
+### 8.3 Contact Urgency Logic (Backend Specification)
+The frontend and account lists derive the contact follow-up urgency status as follows:
+1. Fetch all non-completed follow-ups (`is_completed == false`) for the contact.
+2. If none exist: `urgency = "NO_SCHEDULED"`.
+3. If pending follow-ups exist, take the earliest `dueDate`:
+   - If `dueDate < today`: `urgency = "OVERDUE"` (highest priority).
+   - If `dueDate == today`: `urgency = "TODAY"`.
+   - If `dueDate > today`: `urgency = "UPCOMING"`.
+4. The Account list item's `nextFollowUpDate` represents the earliest active `dueDate` among all contacts belonging to that account.
+
+### 8.4 Role-Scoped Access Control (RBAC)
+- **SUPER_ADMIN & ADMIN**: Full read/write access across all contacts and follow-ups.
+- **MEMBER**: Read/write access strictly scoped to Contacts belonging to Accounts where `account.ownerId == currentUserId`. If a MEMBER attempts to create, edit, or delete a contact on an account owned by another user, return `HTTP 403 Forbidden`.
+
+### 8.5 18-Column Spreadsheet Import/Export
+The Contact module supports bulk Excel/CSV import and export with the following 18 columns:
+1. `Company*`: Account name (must match an existing Account in CRM).
+2. `Name*`: Contact full name (max 200).
+3. `Department`: (max 100).
+4. `Title`: (max 100).
+5. `Contact number`: Phone/mobile number (max 50).
+6. `Email`: Valid email format (max 100).
+7. `LinkedIn URL`: Valid HTTP/HTTPS LinkedIn profile URL (max 500).
+8. `City`: (max 100).
+9. `Internal Note`: Free text notes (max 2000).
+10. `Closed?`: Yes/No (boolean, default No).
+11. `Follow-up Task Name`: Optional follow-up task summary (max 200).
+12. `Last Contacted Date`: YYYY-MM-DD (required if follow-up task name is provided).
+13. `Follow-up Period`: 1 Month, 3 Months, 6 Months, or 1 Year (required if follow-up task name is provided).
+14. `Due Date`: YYYY-MM-DD (calculated from last contacted date + period if omitted, or explicitly provided).
+15. `Follow-up Completed?`: Yes/No (default No).
+16. `Follow-up Note`: Specific notes for the follow-up task.
+17. `Created Date`: Read-only timestamp.
+18. `Updated Date`: Read-only timestamp.
+
+---
+
+## 9. Business Lines Master Data & Account Relational Migration
+
+### 9.1 Database Schema & Flyway Migration: `V5__business_lines_master_data.sql`
+```sql
+-- V5__business_lines_master_data.sql
+-- Master-data Business Line lookup table and Account relational FK migration
+
+CREATE TABLE business_lines (
+    id VARCHAR(36) PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    description VARCHAR(500),
+    status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'INACTIVE')),
+    has_deal_side BOOLEAN NOT NULL DEFAULT FALSE,
+    created_by VARCHAR(36) NOT NULL REFERENCES users(id),
+    created_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by VARCHAR(36) NOT NULL REFERENCES users(id),
+    updated_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_business_lines_name_ci UNIQUE (LOWER(name))
+);
+
+CREATE INDEX idx_business_lines_status ON business_lines(status);
+CREATE INDEX idx_business_lines_has_deal_side ON business_lines(has_deal_side);
+
+-- Initial Master-Data Seeds
+INSERT INTO business_lines (id, name, description, status, has_deal_side, created_by, updated_by)
+VALUES
+    ('bl-healthcare', 'Healthcare', 'Healthcare sector, pharmaceutical institutions, clinical providers, and medical technology mandates.', 'ACTIVE', TRUE, 'usr-super', 'usr-super'),
+    ('bl-pe-funds', 'Private Equity & Funds', 'Private equity firms, venture capital sponsors, LP networks, and special situation investment funds.', 'ACTIVE', TRUE, 'usr-super', 'usr-super'),
+    ('bl-fin-advisory', 'Financial Advisory', 'Corporate finance, debt capital advisory, transaction structuring, and institutional valuation.', 'ACTIVE', FALSE, 'usr-super', 'usr-super'),
+    ('bl-networking', 'Networking & Partnerships', 'Cross-border syndicate groups, enterprise channel ecosystems, and bilateral business councils.', 'ACTIVE', FALSE, 'usr-super', 'usr-super'),
+    ('bl-tech-digital', 'Technology & Digital', 'Enterprise software, digital transformation platforms, and technological infrastructure.', 'ACTIVE', FALSE, 'usr-super', 'usr-super'),
+    ('bl-infrastructure', 'Infrastructure & Real Assets', 'Energy transition, transport corridors, logistics hubs, and core infrastructure development.', 'INACTIVE', FALSE, 'usr-super', 'usr-super');
+
+-- Relational Account Migration
+-- 1. Add business_line_id column referencing business_lines(id)
+ALTER TABLE accounts ADD COLUMN business_line_id VARCHAR(36) REFERENCES business_lines(id);
+
+-- 2. Backfill accounts.business_line_id from existing legacy enum values
+UPDATE accounts SET business_line_id = 'bl-healthcare' WHERE business_line = 'Healthcare';
+UPDATE accounts SET business_line_id = 'bl-fin-advisory' WHERE business_line = 'Financial Advisory';
+UPDATE accounts SET business_line_id = 'bl-networking' WHERE business_line = 'Networking & Partnerships';
+
+-- 3. Set business_line_id NOT NULL
+ALTER TABLE accounts ALTER COLUMN business_line_id SET NOT NULL;
+CREATE INDEX idx_accounts_business_line_id ON accounts(business_line_id);
+
+-- 4. Clean up any deal_side values for non-deal-side business lines
+UPDATE accounts SET deal_side = NULL
+WHERE business_line_id IN (SELECT id FROM business_lines WHERE has_deal_side = FALSE);
+
+-- 5. Drop legacy enum column once migration verified
+-- ALTER TABLE accounts DROP COLUMN business_line;
+```
+
+### 9.2 The Core Deal-Side Business Rule & Constraints
+The CRM system strictly enforces the deal-side requirement based on the Business Line configuration:
+1. **When `business_line.has_deal_side == TRUE`**:
+   - `account.deal_side` is **MANDATORY**. Must be either `'BUY_SIDE'` or `'SELL_SIDE'`.
+   - If missing on account create or update, backend must return `HTTP 400 Bad Request`:
+     ```json
+     {
+       "status": 400,
+       "error": "Bad Request",
+       "message": "Validation failed for account payload",
+       "errors": [
+         { "field": "dealSide", "message": "Deal side is required for this business line" }
+       ]
+     }
+     ```
+2. **When `business_line.has_deal_side == FALSE`**:
+   - `account.deal_side` is **STRICTLY PROHIBITED**. It must be `null` or omitted.
+   - If an account submission contains a non-null `dealSide` for a business line where `has_deal_side == FALSE`, backend must return `HTTP 400 Bad Request`:
+     ```json
+     {
+       "status": 400,
+       "error": "Bad Request",
+       "message": "Validation failed for account payload",
+       "errors": [
+         { "field": "dealSide", "message": "Deal side is not allowed for this business line" }
+       ]
+     }
+     ```
+
+### 9.3 Business Line Deactivation vs Deletion (No Hard Deletes)
+Business lines **cannot be deleted** once created because existing accounts and historical transactions depend upon them.
+- Deactivation is performed via `PATCH /api/business-lines/{id}/status` with body `{"status": "INACTIVE"}`.
+- Deactivated business lines are excluded from `GET /api/business-lines/options` for new accounts.
+- If an existing account already points to an inactive business line, the account form retains that business line with `(Inactive)` appended, allowing edits to other fields without breaking data integrity.
+
+### 9.4 HTTP 409 Conflict with Affected Accounts Payload (Disabling Deal Side)
+When an administrator edits a business line (`PUT /api/business-lines/{id}`) and changes `hasDealSide` from `true` to `false`:
+1. The backend must query the count of accounts currently associated with this business line that have `deal_side IS NOT NULL`:
+   ```sql
+   SELECT COUNT(*) FROM accounts WHERE business_line_id = :id AND deal_side IS NOT NULL;
+   ```
+2. If `count > 0` and the request body did **not** include `"confirmClearDealSide": true`:
+   - The backend must **reject** the update and return `HTTP 409 Conflict`:
+     ```json
+     {
+       "status": 409,
+       "error": "Conflict",
+       "message": "Disabling deal-side will clear deal orientation for 42 existing accounts. Please confirm.",
+       "affectedAccounts": 42
+     }
+     ```
+3. When the administrator confirms in the UI dialog, the frontend re-submits the request with `"confirmClearDealSide": true`.
+4. Upon receiving `"confirmClearDealSide": true`, the backend executes the update within a transaction:
+   ```java
+   @Transactional
+   public BusinessLine updateBusinessLine(String id, UpdateBusinessLineDTO dto) {
+       BusinessLine bl = businessLineRepository.findById(id).orElseThrow(...);
+       if (bl.getHasDealSide() && !dto.getHasDealSide()) {
+           long count = accountRepository.countByBusinessLineIdAndDealSideIsNotNull(id);
+           if (count > 0 && !Boolean.TRUE.equals(dto.getConfirmClearDealSide())) {
+               throw new BusinessLineConflictException(count, "Disabling deal-side will clear deal orientation for " + count + " existing accounts.");
+           }
+           // Cascade nullify deal_side on affected accounts
+           accountRepository.clearDealSideForBusinessLine(id);
+       }
+       bl.setName(dto.getName());
+       bl.setDescription(dto.getDescription());
+       bl.setStatus(dto.getStatus());
+       bl.setHasDealSide(dto.getHasDealSide());
+       return businessLineRepository.save(bl);
+   }
+   ```
+
+### 9.5 Active Lookups Endpoint `GET /api/business-lines/options`
+- Accessible by **all authenticated users** (SUPER_ADMIN, ADMIN, and MEMBER).
+- Returns a lightweight array of active business lines:
+  ```json
+  [
+    { "id": "bl-healthcare", "name": "Healthcare", "hasDealSide": true },
+    { "id": "bl-pe-funds", "name": "Private Equity & Funds", "hasDealSide": true },
+    { "id": "bl-fin-advisory", "name": "Financial Advisory", "hasDealSide": false }
+  ]
+  ```
+- Used by account forms, account filter dropdowns, and spreadsheet import validators.
+
+### 9.6 Security & RBAC Matrix for Business Lines
+| Endpoint | Method | Permitted Roles | Notes |
+|---|---|---|---|
+| `/api/business-lines` | `GET` | `SUPER_ADMIN`, `ADMIN` | Members receive HTTP 403 Forbidden |
+| `/api/business-lines/options` | `GET` | `SUPER_ADMIN`, `ADMIN`, `MEMBER` | All authenticated users |
+| `/api/business-lines/{id}` | `GET` | `SUPER_ADMIN`, `ADMIN` | Includes `accountCount` |
+| `/api/business-lines` | `POST` | `SUPER_ADMIN`, `ADMIN` | Case-insensitive unique name validation (409) |
+| `/api/business-lines/{id}` | `PUT` | `SUPER_ADMIN`, `ADMIN` | 409 conflict check if disabling deal side |
+| `/api/business-lines/{id}/status` | `PATCH` | `SUPER_ADMIN`, `ADMIN` | Toggle `ACTIVE` / `INACTIVE` |
+
+---
+
 *This guide serves as the authoritative source of truth for the Java / Spring Boot implementation.*
+

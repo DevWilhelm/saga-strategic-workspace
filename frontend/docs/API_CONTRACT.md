@@ -51,6 +51,14 @@
    - [5.13 GET /api/contacts/export (Export Contacts Spreadsheet)](#513-get-apicontactsexport)
    - [5.14 Contact 18-Column Spreadsheet Format Specification](#514-contact-18-column-spreadsheet-format-specification)
    - [5.15 Error Codes & Business Conflict Rules](#515-error-codes--business-conflict-rules)
+6. [Business Lines Master-Data Module Endpoints](#6-business-lines-master-data-module-endpoints)
+   - [6.1 GET /api/business-lines (Paginated List - Admin Only)](#61-get-apibusiness-lines)
+   - [6.2 GET /api/business-lines/options (Active Lookup Dropdown - All Roles)](#62-get-apibusiness-linesoptions)
+   - [6.3 GET /api/business-lines/{id} (Business Line Detail)](#63-get-apibusiness-linesid)
+   - [6.4 POST /api/business-lines (Create Business Line)](#64-post-apibusiness-lines)
+   - [6.5 PUT /api/business-lines/{id} (Update Business Line & Clear Deal Side Confirmation)](#65-put-apibusiness-linesid)
+   - [6.6 PATCH /api/business-lines/{id}/status (Status Toggle)](#66-patch-apibusiness-linesidstatus)
+   - [6.7 Error Codes & Conflict Rules](#67-error-codes--conflict-rules)
 
 ---
 
@@ -460,15 +468,16 @@ The frontend import wizard parses spreadsheets client-side via SheetJS and valid
 | :--- | :--- | :--- | :--- |
 | `id` | `ACCOUNT.id` | VARCHAR(64) | Primary Key. |
 | `name` | `ACCOUNT.name` | VARCHAR(200) | Required. Indexed. |
-| `businessLine` | `ACCOUNT.business_line` | VARCHAR(50) | Healthcare / Financial Advisory / Networking & Partnerships. |
+| `businessLineId` | `ACCOUNT.business_line_id` | VARCHAR(36) | Foreign Key -> `business_lines(id)`. Required. |
+| `businessLine` | `(nested object)` | JSON / Object | Embedded summary `{ id, name, hasDealSide }`. |
 | `country` | `ACCOUNT.country` | VARCHAR(100) | Optional. |
 | `websiteUrl` | `ACCOUNT.website_url` | VARCHAR(500) | Valid URL format. |
 | `categoryId` | `ACCOUNT.category_id` | VARCHAR(64) | Foreign Key -> `CATEGORY.id`. Required. |
 | `subCategoryId` | `ACCOUNT.sub_category_id` | VARCHAR(64) | Foreign Key -> `SUB_CATEGORY.id`. Optional. |
 | `tier` | `ACCOUNT.tier` | VARCHAR(20) | Enum: `TIER_1`, `TIER_2`, `TIER_3`. Required. |
 | `ownerId` | `ACCOUNT.owner_id` | VARCHAR(64) | Foreign Key -> `USER.id`. Required. |
-| `status` | `ACCOUNT.status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE` (TBD). Required. |
-| `dealSide` | `ACCOUNT.deal_side` | VARCHAR(20) | Enum: `BUY_SIDE`, `SELL_SIDE`. Optional. |
+| `status` | `ACCOUNT.status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE`. Required. |
+| `dealSide` | `ACCOUNT.deal_side` | VARCHAR(20) | Enum: `BUY_SIDE`, `SELL_SIDE`. Mandatory if `has_deal_side = TRUE`; strictly NULL if `has_deal_side = FALSE`. |
 | `serviceId` | `ACCOUNT.service_id` | VARCHAR(64) | Foreign Key -> `SERVICE.id`. Required. |
 | `sourceRef` | `ACCOUNT.source_ref` | VARCHAR(255) | Optional. |
 | `note` | `ACCOUNT.note` | TEXT | Optional, max 2000 chars. |
@@ -492,6 +501,21 @@ The frontend import wizard parses spreadsheets client-side via SheetJS and valid
 | `status` | `status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE`. |
 | `managerId` | `manager_id` | VARCHAR(36) | Foreign Key -> `users(id)`. NULL for `SUPER_ADMIN` and `ADMIN`. Required for `MEMBER`. |
 | `createdDate` | `created_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
+| `updatedDate` | `updated_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
+
+### 2.3 Business Lines Entity Mapping (`business_lines` Table)
+
+| Frontend Property | DB Column (`business_lines` Entity) | Data Type | Constraints / Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `id` | VARCHAR(36) | Primary Key (`bl-healthcare`, UUID, etc.). |
+| `name` | `name` | VARCHAR(100) | Required, unique case-insensitive (`uq_business_lines_name_ci`). |
+| `description` | `description` | VARCHAR(500) | Optional. |
+| `status` | `status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE`. Default `ACTIVE`. |
+| `hasDealSide` | `has_deal_side` | BOOLEAN | Required, default `FALSE`. Controls whether child accounts must have Deal Side. |
+| `accountCount` | `(calculated / aggregate)` | INTEGER | Dynamic count of accounts referencing this business line. |
+| `createdBy` | `created_by` | VARCHAR(36) | Foreign Key -> `users(id)`. |
+| `createdDate` | `created_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
+| `updatedBy` | `updated_by` | VARCHAR(36) | Foreign Key -> `users(id)`. |
 | `updatedDate` | `updated_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
 
 > **Security Note on USER table**: The database `users` entity contains `password_hash`. This is strictly prohibited from being returned by any lookups, account detail queries, or user detail queries. Passwords are exchanged exclusively during login, initial creation, and password reset/change.
@@ -1242,6 +1266,154 @@ The following architectural and domain design points remain open questions for b
    - Follow-up tasks currently have their own `ownerId` separate from the parent contact's `ownerId`.
    - In the current frontend implementation, `ADMIN` and `SUPER_ADMIN` users can assign follow-up tasks to any active user, while `MEMBER` users can only assign follow-up tasks to themselves.
    - *Question for Backend*: Is peer-to-peer delegation supported where a Member can assign a task to a colleague, or should task ownership strictly follow the parent contact's owner?
+
+---
+
+## 6. Business Lines Master-Data Module Endpoints
+
+### 6.1 GET `/api/business-lines`
+Retrieves a paginated list of business lines with search and filtering.
+* **Permissions**: Requires `businessLine.view` (`SUPER_ADMIN` or `ADMIN`). Users with role `MEMBER` receive `HTTP 403 Forbidden`.
+* **Query Parameters**:
+  * `q` (string): Case-insensitive search on `name` or `description`.
+  * `status` (string): `ACTIVE` or `INACTIVE`.
+  * `hasDealSide` (boolean): `true` or `false`.
+  * `page` (number): 0-indexed page number (default: 0).
+  * `size` (number): Page size (default: 10).
+  * `sort` (string): Sorting parameter (e.g., `name,asc`, `createdDate,desc`).
+* **Response JSON (`200 OK`)**:
+```json
+{
+  "content": [
+    {
+      "id": "bl-healthcare",
+      "name": "Healthcare",
+      "description": "Healthcare sector, pharmaceutical institutions, clinical providers.",
+      "status": "ACTIVE",
+      "hasDealSide": true,
+      "accountCount": 42,
+      "createdBy": "usr-super",
+      "createdByName": "Alex Mercer",
+      "createdDate": "2026-01-10T08:00:00Z",
+      "updatedBy": "usr-super",
+      "updatedByName": "Alex Mercer",
+      "updatedDate": "2026-01-10T08:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 6,
+  "totalPages": 1
+}
+```
+
+---
+
+### 6.2 GET `/api/business-lines/options`
+Retrieves lightweight active business line options for dropdowns.
+* **Permissions**: Accessible by **ALL authenticated users** (`SUPER_ADMIN`, `ADMIN`, `MEMBER`).
+* **Filters**: Returns only business lines where `status == 'ACTIVE'`.
+* **Response JSON (`200 OK`)**:
+```json
+[
+  { "id": "bl-healthcare", "name": "Healthcare", "hasDealSide": true },
+  { "id": "bl-pe-funds", "name": "Private Equity & Funds", "hasDealSide": true },
+  { "id": "bl-fin-advisory", "name": "Financial Advisory", "hasDealSide": false },
+  { "id": "bl-networking", "name": "Networking & Partnerships", "hasDealSide": false },
+  { "id": "bl-tech-digital", "name": "Technology & Digital", "hasDealSide": false }
+]
+```
+
+---
+
+### 6.3 GET `/api/business-lines/{id}`
+Retrieves a single business line by ID.
+* **Permissions**: `SUPER_ADMIN` or `ADMIN`.
+* **Response JSON (`200 OK`)**: Returns single `BusinessLine` object including `accountCount`.
+
+---
+
+### 6.4 POST `/api/business-lines`
+Creates a new business line.
+* **Permissions**: Requires `businessLine.create` (`SUPER_ADMIN` or `ADMIN`).
+* **Validation Rules**:
+  * `name`: Required, string, max 100 characters. Unique (case-insensitive).
+  * `description`: Optional, string, max 500 characters.
+  * `status`: Optional, enum `ACTIVE` or `INACTIVE` (default: `ACTIVE`).
+  * `hasDealSide`: Optional, boolean (default: `false`).
+* **Request JSON**:
+```json
+{
+  "name": "Clean Energy & Renewables",
+  "description": "Solar, wind, green hydrogen, and grid storage advisory mandates.",
+  "status": "ACTIVE",
+  "hasDealSide": true
+}
+```
+* **Response JSON (`201 Created`)**: Returns newly created `BusinessLine`.
+* **Conflict (`409 Conflict`)**: If another business line exists with the same name (case-insensitive):
+```json
+{
+  "status": 409,
+  "error": "Conflict",
+  "message": "A business line with this name already exists"
+}
+```
+
+---
+
+### 6.5 PUT `/api/business-lines/{id}`
+Updates an existing business line.
+* **Permissions**: Requires `businessLine.edit` (`SUPER_ADMIN` or `ADMIN`).
+* **Special Deal-Side Disabling Flow & 409 Conflict**:
+  * When changing `hasDealSide` from `true` to `false`:
+  * If any existing accounts point to this business line and have `dealSide != null`:
+    * If request body does **NOT** contain `"confirmClearDealSide": true`, server returns:
+    ```json
+    {
+      "status": 409,
+      "error": "Conflict",
+      "message": "Disabling deal-side will clear deal orientation for 42 existing accounts. Please confirm.",
+      "affectedAccounts": 42
+    }
+    ```
+    * When request body includes `"confirmClearDealSide": true`: server executes update and cascades `dealSide = null` across all associated accounts.
+* **Request JSON**:
+```json
+{
+  "name": "Healthcare & Life Sciences",
+  "description": "Updated description.",
+  "status": "ACTIVE",
+  "hasDealSide": false,
+  "confirmClearDealSide": true
+}
+```
+* **Response JSON (`200 OK`)**: Returns updated `BusinessLine`.
+
+---
+
+### 6.6 PATCH `/api/business-lines/{id}/status`
+Toggles the status of a business line (`ACTIVE` / `INACTIVE`).
+* **Permissions**: Requires `businessLine.toggleStatus` (`SUPER_ADMIN` or `ADMIN`).
+* **Request JSON**:
+```json
+{
+  "status": "INACTIVE"
+}
+```
+* **Response JSON (`200 OK`)**: Returns updated `BusinessLine`.
+
+---
+
+### 6.7 Error Codes & Conflict Rules
+| HTTP Status | Error Scenario | Response Body Structure |
+|---|---|---|
+| `400 Bad Request` | Missing required name, name > 100 chars, description > 500 chars | Standard `ApiValidationError` with `errors: [{ field, message }]` |
+| `403 Forbidden` | `MEMBER` attempting to access `/api/business-lines` | `{"status": 403, "error": "Forbidden", "message": "Access Denied"}` |
+| `404 Not Found` | Business line ID not found | `{"status": 404, "error": "Not Found", "message": "Business line not found"}` |
+| `409 Conflict` | Duplicate business line name | `{"status": 409, "error": "Conflict", "message": "A business line with this name already exists"}` |
+| `409 Conflict` | Disabling deal side with affected accounts | `{"status": 409, "error": "Conflict", "message": "...", "affectedAccounts": 42}` |
+
 
 
 

@@ -132,6 +132,22 @@ export function canManageFollowUp(
   return can('followup.manage', resource, user);
 }
 
+export function canViewBusinessLine(user: CurrentUser | null): boolean {
+  return can('businessLine.view', undefined, user);
+}
+
+export function canCreateBusinessLine(user: CurrentUser | null): boolean {
+  return can('businessLine.create', undefined, user);
+}
+
+export function canEditBusinessLine(user: CurrentUser | null): boolean {
+  return can('businessLine.edit', undefined, user);
+}
+
+export function canToggleBusinessLineStatus(user: CurrentUser | null): boolean {
+  return can('businessLine.toggleStatus', undefined, user);
+}
+
 /**
  * React hook exposing permissions bound to the current authenticated user.
  */

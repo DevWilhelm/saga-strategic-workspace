@@ -79,11 +79,16 @@ export async function downloadAccountTemplate(
   // Sheet 3: Lists (All allowed lookup values)
   // -------------------------------------------------------------
   // Gather lookup data
-  const businessLines = [
-    'Healthcare',
-    'Financial Advisory',
-    'Networking & Partnerships',
-  ];
+  const businessLines =
+    lookups?.businessLines && lookups.businessLines.length > 0
+      ? lookups.businessLines
+      : [
+          { id: '1', name: 'Healthcare', hasDealSide: true },
+          { id: '2', name: 'Private Equity & Funds', hasDealSide: true },
+          { id: '3', name: 'Financial Advisory', hasDealSide: false },
+          { id: '4', name: 'Networking & Partnerships', hasDealSide: false },
+          { id: '5', name: 'Technology & Digital', hasDealSide: false },
+        ];
 
   const categories = lookups?.categories || [];
   const subCategories = lookups?.subCategories || [];
@@ -129,6 +134,7 @@ export async function downloadAccountTemplate(
     'Sub-category',
     '',
     'Business Line',
+    'Deal Side Enabled? (Yes/No)',
     '',
     'Service',
     '',
@@ -147,7 +153,8 @@ export async function downloadAccountTemplate(
       catSubPairs[i]?.[0] || '',
       catSubPairs[i]?.[1] || '',
       '',
-      businessLines[i] || '',
+      businessLines[i]?.name || '',
+      businessLines[i] ? (businessLines[i].hasDealSide ? 'Yes' : 'No') : '',
       '',
       services[i] || '',
       '',
@@ -168,7 +175,8 @@ export async function downloadAccountTemplate(
     { wch: 24 }, // Category
     { wch: 24 }, // Sub-category
     { wch: 4 },  // spacer
-    { wch: 26 }, // Business Line
+    { wch: 28 }, // Business Line
+    { wch: 26 }, // Deal Side Enabled? (Yes/No)
     { wch: 4 },  // spacer
     { wch: 28 }, // Service
     { wch: 4 },  // spacer

@@ -3,9 +3,10 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, Link } from 'react-router-dom';
 import { Save, AlertCircle, Loader2 } from 'lucide-react';
-import { accountSchema, type AccountFormValues } from '../schemas/accountSchema';
+import { createAccountSchema, type AccountFormValues } from '../schemas/accountSchema';
 import { useAccountLookups, useSaveAccount } from '../hooks/useAccounts';
-import type { AccountDetail, BusinessLine, Tier, DealSide, AccountStatus } from '../../../types/account';
+import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
+import type { AccountDetail, Tier, DealSide, AccountStatus } from '../../../types/account';
 import { useAuth } from '../../../context/AuthContext';
 import { usePermissions } from '../../../auth/permissions';
 
@@ -23,6 +24,35 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
   const canReassignOwner = can('account.reassignOwner');
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
 
+  const { data: businessLineOptions = [], isLoading: isLoadingLines } = useBusinessLineOptions();
+
+  // If editing an account whose current business line is inactive, include it in dropdown
+  const allLineOptions = React.useMemo(() => {
+    if (!initialData?.businessLine) return businessLineOptions;
+    const exists = businessLineOptions.some((o) => o.id === initialData.businessLine.id);
+    if (!exists) {
+      return [
+        {
+          id: initialData.businessLine.id,
+          name: `${initialData.businessLine.name} (Inactive)`,
+          hasDealSide: initialData.businessLine.hasDealSide,
+        },
+        ...businessLineOptions,
+      ];
+    }
+    return businessLineOptions;
+  }, [businessLineOptions, initialData?.businessLine]);
+
+  const hasDealSideMap = React.useMemo(() => {
+    const map: Record<string, boolean> = {};
+    allLineOptions.forEach((line) => {
+      map[line.id] = line.hasDealSide;
+    });
+    return map;
+  }, [allLineOptions]);
+
+  const schema = React.useMemo(() => createAccountSchema(hasDealSideMap), [hasDealSideMap]);
+
   const {
     register,
     handleSubmit,
@@ -31,10 +61,10 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
     setValue,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<AccountFormValues>({
-    resolver: zodResolver(accountSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       name: initialData?.name || '',
-      businessLine: (initialData?.businessLine as BusinessLine) || 'Healthcare',
+      businessLineId: initialData?.businessLineId || initialData?.businessLine?.id || '',
       categoryId: initialData?.categoryId || '',
       subCategoryId: initialData?.subCategoryId || '',
       serviceId: initialData?.serviceId || '',
@@ -48,6 +78,18 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
       note: initialData?.note || '',
     },
   });
+
+  const selectedBusinessLineId = watch('businessLineId');
+  const selectedLineHasDealSide = Boolean(
+    selectedBusinessLineId && hasDealSideMap[selectedBusinessLineId]
+  );
+
+  // Clear deal side when switched to a business line that does not support deal side
+  useEffect(() => {
+    if (selectedBusinessLineId && !selectedLineHasDealSide) {
+      setValue('dealSide', null);
+    }
+  }, [selectedBusinessLineId, selectedLineHasDealSide, setValue]);
 
   const selectedCategoryId = watch('categoryId');
   const selectedSubCategoryId = watch('subCategoryId');
@@ -85,6 +127,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
       const submissionData: AccountFormValues = {
         ...values,
         ownerId: !canReassignOwner ? (initialData?.ownerId || user?.id || values.ownerId) : values.ownerId,
+        dealSide: selectedLineHasDealSide ? values.dealSide : null,
       };
 
       const savedAccount = await saveMutation.mutateAsync({
@@ -189,21 +232,30 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
               Business Line <span className="text-red-500">*</span>
             </label>
             <select
-              {...register('businessLine')}
+              {...register('businessLineId')}
+              disabled={isLoadingLines}
               style={{
-                borderColor: errors.businessLine || serverErrors.businessLine ? 'var(--status-overdue-text)' : 'var(--border)',
+                borderColor: errors.businessLineId || serverErrors.businessLineId ? 'var(--status-overdue-text)' : 'var(--border)',
                 backgroundColor: 'var(--background)',
                 color: 'var(--text)',
               }}
-              className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none cursor-pointer"
+              className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none cursor-pointer disabled:opacity-50"
             >
-              <option value="Healthcare">Healthcare</option>
-              <option value="Financial Advisory">Financial Advisory</option>
-              <option value="Networking & Partnerships">Networking & Partnerships</option>
+              <option value="">Select Business Line...</option>
+              {allLineOptions.map((line) => (
+                <option key={line.id} value={line.id}>
+                  {line.name}
+                </option>
+              ))}
             </select>
-            {errors.businessLine && (
+            {errors.businessLineId && (
               <p style={{ color: 'var(--status-overdue-text)' }} className="text-xs mt-1">
-                {errors.businessLine.message}
+                {errors.businessLineId.message}
+              </p>
+            )}
+            {serverErrors.businessLineId && (
+              <p style={{ color: 'var(--status-overdue-text)' }} className="text-xs mt-1">
+                {serverErrors.businessLineId}
               </p>
             )}
           </div>
@@ -400,32 +452,44 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
             </select>
           </div>
 
-          {/* Deal Side */}
-          <div>
-            <label style={{ color: 'var(--text)' }} className="block text-xs font-semibold uppercase mb-1">
-              Deal Side (Optional)
-            </label>
-            <Controller
-              name="dealSide"
-              control={control}
-              render={({ field }) => (
-                <select
-                  value={field.value || ''}
-                  onChange={(e) => field.onChange(e.target.value || null)}
-                  style={{
-                    borderColor: 'var(--border)',
-                    backgroundColor: 'var(--background)',
-                    color: 'var(--text)',
-                  }}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none cursor-pointer"
-                >
-                  <option value="">None / Not Applicable</option>
-                  <option value="BUY_SIDE">BUY_SIDE</option>
-                  <option value="SELL_SIDE">SELL_SIDE</option>
-                </select>
+          {/* Deal Side (Only visible if selected business line has deal side enabled) */}
+          {selectedLineHasDealSide && (
+            <div>
+              <label style={{ color: 'var(--text)' }} className="block text-xs font-semibold uppercase mb-1">
+                Deal Side <span className="text-red-500">*</span>
+              </label>
+              <Controller
+                name="dealSide"
+                control={control}
+                render={({ field }) => (
+                  <select
+                    value={field.value || ''}
+                    onChange={(e) => field.onChange(e.target.value || null)}
+                    style={{
+                      borderColor: errors.dealSide || serverErrors.dealSide ? 'var(--status-overdue-text)' : 'var(--border)',
+                      backgroundColor: 'var(--background)',
+                      color: 'var(--text)',
+                    }}
+                    className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none cursor-pointer"
+                  >
+                    <option value="">Select Deal Side...</option>
+                    <option value="BUY_SIDE">BUY_SIDE</option>
+                    <option value="SELL_SIDE">SELL_SIDE</option>
+                  </select>
+                )}
+              />
+              {errors.dealSide && (
+                <p style={{ color: 'var(--status-overdue-text)' }} className="text-xs mt-1">
+                  {errors.dealSide.message}
+                </p>
               )}
-            />
-          </div>
+              {serverErrors.dealSide && (
+                <p style={{ color: 'var(--status-overdue-text)' }} className="text-xs mt-1">
+                  {serverErrors.dealSide}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Country */}
           <div>

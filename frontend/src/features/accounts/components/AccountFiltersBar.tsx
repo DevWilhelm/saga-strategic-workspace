@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Search, Filter, X, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import type { AccountFilters } from '../../../types/account';
 import type { AccountLookups } from '../../../types/lookup';
+import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 
 interface AccountFiltersBarProps {
   filters: AccountFilters;
@@ -40,8 +41,20 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
     ? lookups?.subCategories.filter((s) => s.categoryId === filters.categoryId) || []
     : [];
 
+  const { data: businessLineOptions = [] } = useBusinessLineOptions();
+  const linesList = businessLineOptions.length > 0 ? businessLineOptions : (lookups?.businessLines || []);
+
+  const currentSelectedLine = linesList.find(
+    (l) => l.id === filters.businessLineId || l.id === filters.businessLine || l.name === filters.businessLine
+  );
+
+  const showDealSideFilter = currentSelectedLine
+    ? currentSelectedLine.hasDealSide
+    : linesList.some((l) => l.hasDealSide);
+
   // Active filter count (excluding page, size, sort, q)
   const activeFilterKeys = [
+    'businessLineId',
     'businessLine',
     'tier',
     'ownerId',
@@ -106,8 +119,18 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {/* Business Line */}
           <select
-            value={filters.businessLine || ''}
-            onChange={(e) => onFilterChange({ businessLine: e.target.value || undefined, page: 0 })}
+            value={filters.businessLineId || filters.businessLine || ''}
+            onChange={(e) => {
+              const val = e.target.value || undefined;
+              const selectedLine = linesList.find((l) => l.id === val || l.name === val);
+              const clearDealSide = selectedLine ? !selectedLine.hasDealSide : false;
+              onFilterChange({
+                businessLineId: selectedLine ? selectedLine.id : undefined,
+                businessLine: selectedLine ? selectedLine.id : undefined,
+                dealSide: clearDealSide ? undefined : filters.dealSide,
+                page: 0,
+              });
+            }}
             style={{
               borderColor: 'var(--border)',
               backgroundColor: 'var(--surface)',
@@ -116,9 +139,9 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
             className="text-xs sm:text-sm px-3 py-2 rounded-lg border cursor-pointer outline-none"
           >
             <option value="">All Lines</option>
-            {lookups?.businessLines.map((line) => (
-              <option key={line} value={line}>
-                {line}
+            {linesList.map((line) => (
+              <option key={line.id} value={line.id}>
+                {line.name}
               </option>
             ))}
           </select>
@@ -279,25 +302,27 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
             </select>
           </div>
 
-          {/* Deal Side */}
-          <div>
-            <label style={{ color: 'var(--text-secondary)' }} className="block text-xs font-medium mb-1">
-              Deal Side
-            </label>
-            <select
-              value={filters.dealSide || ''}
-              onChange={(e) => onFilterChange({ dealSide: e.target.value || undefined, page: 0 })}
-              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none"
-            >
-              <option value="">All Deal Sides</option>
-              {lookups?.dealSides.map((ds) => (
-                <option key={ds} value={ds}>
-                  {ds === 'BUY_SIDE' ? 'Buy-Side' : 'Sell-Side'}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Deal Side (conditional) */}
+          {showDealSideFilter && (
+            <div>
+              <label style={{ color: 'var(--text-secondary)' }} className="block text-xs font-medium mb-1">
+                Deal Side
+              </label>
+              <select
+                value={filters.dealSide || ''}
+                onChange={(e) => onFilterChange({ dealSide: e.target.value || undefined, page: 0 })}
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none cursor-pointer"
+              >
+                <option value="">All Deal Sides</option>
+                {lookups?.dealSides.map((ds) => (
+                  <option key={ds} value={ds}>
+                    {ds === 'BUY_SIDE' ? 'Buy-Side' : 'Sell-Side'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Country */}
           <div>
@@ -364,15 +389,15 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
             </span>
           )}
 
-          {filters.businessLine && (
+          {(filters.businessLineId || filters.businessLine) && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
               className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
             >
-              Line: {filters.businessLine}
+              Line: {currentSelectedLine ? currentSelectedLine.name : (filters.businessLineId || filters.businessLine)}
               <button
                 type="button"
-                onClick={() => onFilterChange({ businessLine: undefined, page: 0 })}
+                onClick={() => onFilterChange({ businessLineId: undefined, businessLine: undefined, page: 0 })}
                 className="hover:text-red-600"
               >
                 <X className="w-3 h-3" />

@@ -1,8 +1,8 @@
 import React from 'react';
-import type { BusinessLine } from '../../../types/account';
+import type { BusinessLineSummary } from '../../../types/account';
 
 interface BusinessLineDotProps {
-  businessLine: BusinessLine | string;
+  businessLine: BusinessLineSummary | string;
   showLabel?: boolean;
   className?: string;
 }
@@ -12,11 +12,20 @@ export const BusinessLineDot: React.FC<BusinessLineDotProps> = ({
   showLabel = true,
   className = '',
 }) => {
+  const lineName =
+    typeof businessLine === 'object' && businessLine !== null
+      ? businessLine.name
+      : String(businessLine || '');
+
   let dotColor = 'var(--business-healthcare)';
 
-  if (businessLine === 'Financial Advisory') {
+  if (lineName === 'Financial Advisory') {
     dotColor = 'var(--business-financial)';
-  } else if (businessLine === 'Networking & Partnerships') {
+  } else if (lineName === 'Networking & Partnerships') {
+    dotColor = 'var(--business-networking)';
+  } else if (lineName.toLowerCase().includes('equity') || lineName.toLowerCase().includes('fund')) {
+    dotColor = 'var(--primary)';
+  } else if (lineName.toLowerCase().includes('tech') || lineName.toLowerCase().includes('digital')) {
     dotColor = 'var(--business-networking)';
   }
 
@@ -25,13 +34,14 @@ export const BusinessLineDot: React.FC<BusinessLineDotProps> = ({
       <span
         style={{ backgroundColor: dotColor }}
         className="w-2.5 h-2.5 rounded-full shrink-0"
-        title={businessLine}
+        title={lineName}
       />
       {showLabel && (
         <span style={{ color: 'var(--text)' }} className="text-sm font-normal">
-          {businessLine}
+          {lineName}
         </span>
       )}
     </span>
   );
 };
+

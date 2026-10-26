@@ -1,6 +1,6 @@
 import type {
   AccountImportRowPayload,
-  BusinessLine,
+  BusinessLineSummary,
   Tier,
   DealSide,
   AccountStatus,
@@ -37,15 +37,13 @@ export function normalizeDealSide(val: string): DealSide | null {
 }
 
 /**
- * Normalizes Business Line values matching:
- * "Healthcare", "Financial Advisory", "Networking & Partnerships"
+ * Normalizes Business Line values matching against active business lines.
  */
-export function normalizeBusinessLine(val: string): BusinessLine | null {
-  const clean = val.trim().toLowerCase().replace(/[\s_&-]+/g, '');
-  if (clean.includes('health')) return 'Healthcare';
-  if (clean.includes('financial') || clean.includes('advisory')) return 'Financial Advisory';
-  if (clean.includes('network') || clean.includes('partner')) return 'Networking & Partnerships';
-  return null;
+export function normalizeBusinessLine(val: string, lookups?: AccountLookups): BusinessLineSummary | null {
+  const clean = val.trim().toLowerCase();
+  if (!clean) return null;
+  const activeLines = lookups?.businessLines || [];
+  return activeLines.find((l) => l.name.trim().toLowerCase() === clean) || null;
 }
 
 /**
@@ -125,16 +123,33 @@ export function validateImportRows(
       errors.push({ field: 'name', message: 'Account name must not exceed 200 characters' });
     }
 
-    // 2. Business line validation
+    // 2. Business line validation (match against active business lines in lookups)
     const rawBusinessLine = getVal('businessLine');
-    const businessLine = normalizeBusinessLine(rawBusinessLine);
+    let matchedBusinessLine: BusinessLineSummary | null = null;
     if (!rawBusinessLine) {
       errors.push({ field: 'businessLine', message: 'Business line is required' });
-    } else if (!businessLine) {
-      errors.push({
-        field: 'businessLine',
-        message: 'Must be Healthcare, Financial Advisory, or Networking & Partnerships',
-      });
+    } else {
+      matchedBusinessLine = normalizeBusinessLine(rawBusinessLine, lookups);
+      if (!matchedBusinessLine) {
+        const defaultLines: BusinessLineSummary[] = [
+          { id: '1', name: 'Healthcare', hasDealSide: true },
+          { id: '2', name: 'Private Equity & Funds', hasDealSide: true },
+          { id: '3', name: 'Financial Advisory', hasDealSide: false },
+          { id: '4', name: 'Networking & Partnerships', hasDealSide: false },
+          { id: '5', name: 'Technology & Digital', hasDealSide: false },
+        ];
+        matchedBusinessLine =
+          defaultLines.find(
+            (l) => l.name.trim().toLowerCase() === rawBusinessLine.trim().toLowerCase()
+          ) || null;
+      }
+
+      if (!matchedBusinessLine) {
+        errors.push({
+          field: 'businessLine',
+          message: `Business line "${rawBusinessLine}" not found in active business lines`,
+        });
+      }
     }
 
     // 3. Category validation (lookup match by name)
@@ -245,7 +260,7 @@ export function validateImportRows(
       matchedOwnerId = currentUser?.id || '';
     }
 
-    // 8. Deal side validation (optional)
+    // 8. Deal side validation (enforce business line rules)
     const rawDealSide = getVal('dealSide');
     let dealSide: DealSide | null = null;
     if (rawDealSide) {
@@ -255,6 +270,24 @@ export function validateImportRows(
           field: 'dealSide',
           message: 'Must be Buy-Side or Sell-Side (also accepts BUY_SIDE, Buy side)',
         });
+      }
+    }
+
+    if (matchedBusinessLine) {
+      if (matchedBusinessLine.hasDealSide) {
+        if (!dealSide) {
+          errors.push({
+            field: 'dealSide',
+            message: 'Deal side is required for this business line',
+          });
+        }
+      } else {
+        if (rawDealSide) {
+          errors.push({
+            field: 'dealSide',
+            message: 'Deal side is not used for this business line',
+          });
+        }
       }
     }
 
@@ -314,7 +347,8 @@ export function validateImportRows(
     const payloadData: AccountImportRowPayload = {
       rowNumber,
       name: rawName,
-      businessLine: (businessLine as BusinessLine) || 'Healthcare',
+      businessLineId: matchedBusinessLine?.id,
+      businessLine: matchedBusinessLine || rawBusinessLine,
       categoryId: matchedCategoryId,
       subCategoryId: matchedSubCategoryId,
       serviceId: matchedServiceId,
