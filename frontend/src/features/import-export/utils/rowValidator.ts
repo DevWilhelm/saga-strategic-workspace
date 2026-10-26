@@ -487,6 +487,9 @@ export async function validateContactImportRows(
 
     const nameVal = getValue('name');
     const companyVal = getValue('company');
+    const stageVal = getValue('stage');
+    const countryVal = getValue('country');
+    const departmentVal = getValue('department');
     const targetRoleVal = getValue('targetRole');
     const personaCategoryVal = getValue('personaCategory');
     const roleKeywordVal = getValue('roleKeyword');
@@ -503,6 +506,14 @@ export async function validateContactImportRows(
     const isClosedVal = getValue('isClosed');
     const noteVal = getValue('note');
     const remarkVal = getValue('remark');
+
+    let stage: 'PRELIMINARY' | 'INTERVIEWED' = 'PRELIMINARY';
+    if (stageVal) {
+      const upper = stageVal.toUpperCase();
+      if (upper === 'PRELIMINARY' || upper === 'INTERVIEWED') {
+        stage = upper;
+      }
+    }
 
     // 1. Validate Name* (required, max 100)
     if (!nameVal) {
@@ -651,6 +662,9 @@ export async function validateContactImportRows(
         name: nameVal,
         companyId: matchedCompanyId,
         companyName: companyVal,
+        stage,
+        country: countryVal || null,
+        department: departmentVal || null,
         targetRole: targetRoleVal || null,
         personaCategory: personaCategoryVal || null,
         roleKeyword: roleKeywordVal || null,

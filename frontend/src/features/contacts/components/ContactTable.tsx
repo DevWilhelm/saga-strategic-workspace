@@ -12,8 +12,10 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle,
+  Globe,
+  Sparkles,
 } from 'lucide-react';
-import type { ContactListItem } from '../../../types/contact';
+import type { ContactListItem, ContactStage } from '../../../types/contact';
 import { ContactTierBadge } from './ContactTierBadge';
 import { ContactStatusBadge } from './ContactStatusBadge';
 import { ContactFollowUpBadge } from './ContactFollowUpBadge';
@@ -27,10 +29,12 @@ interface ContactTableProps {
   page?: number;
   size?: number;
   sort?: string;
+  activeStage?: ContactStage;
   onPageChange?: (newPage: number) => void;
   onSizeChange?: (newSize: number) => void;
   onSortChange: (newSort: string) => void;
   onToggleClosed: (contactId: string, isClosed: boolean) => void;
+  onMarkInterviewed?: (contact: ContactListItem) => void;
   isTogglingClosed?: boolean;
 }
 
@@ -40,14 +44,18 @@ export const ContactTable: React.FC<ContactTableProps> = ({
   page = 0,
   size = 10,
   sort = 'updatedDate,desc',
+  activeStage,
   onPageChange,
   onSizeChange,
   onSortChange,
   onToggleClosed,
+  onMarkInterviewed,
   isTogglingClosed = false,
 }) => {
   const { user } = usePermissions();
   const [closingContact, setClosingContact] = useState<ContactListItem | null>(null);
+  const isPreliminary = activeStage === 'PRELIMINARY';
+  const isAll = !activeStage;
 
   const [currentField = 'updatedDate', currentDirection = 'desc'] = sort.split(',');
 
@@ -101,22 +109,31 @@ export const ContactTable: React.FC<ContactTableProps> = ({
         {/* Desktop / Tablet Table View (768px and up) */}
         <div className="hidden md:block overflow-x-auto w-full relative">
           <table
-            className="w-full text-left text-sm border-collapse"
-            style={{ minWidth: 'max-content', tableLayout: 'auto' }}
+            className="w-full text-left text-sm border-collapse table-fixed"
+            style={{ minWidth: isAll || isPreliminary ? '100%' : '1105px' }}
           >
             {/* Column Width Definitions */}
             <colgroup>
-              <col style={{ width: '260px', minWidth: '260px' }} /> {/* Contact Name */}
-              <col style={{ width: '200px', minWidth: '200px' }} /> {/* Company */}
-              <col style={{ width: '200px', minWidth: '200px' }} /> {/* Target Role */}
-              <col style={{ width: '70px', minWidth: '70px' }} />   {/* Tier */}
-              <col style={{ width: '130px', minWidth: '130px' }} /> {/* Relationship */}
-              <col style={{ width: '110px', minWidth: '110px' }} /> {/* Status */}
-              <col style={{ width: '150px', minWidth: '150px' }} /> {/* Owner */}
-              <col style={{ width: '150px', minWidth: '150px' }} /> {/* Next follow-up */}
-              <col className="hidden xl:table-column" style={{ width: '80px', minWidth: '80px' }} /> {/* Closed */}
-              <col className="hidden xl:table-column" style={{ width: '110px', minWidth: '110px' }} /> {/* Updated */}
-              <col style={{ width: '100px', minWidth: '100px' }} /> {/* Actions */}
+              <col style={{ width: isAll ? '145px' : isPreliminary ? '160px' : '145px' }} />
+              {isAll ? (
+                <col style={{ width: '125px' }} />
+              ) : (
+                <>
+                  <col style={{ width: isPreliminary ? '150px' : '125px' }} />
+                  <col style={{ width: isPreliminary ? '140px' : '110px' }} />
+                  <col style={{ width: isPreliminary ? '100px' : '85px' }} />
+                </>
+              )}
+              {isAll && <col style={{ width: '85px' }} />}
+              <col style={{ width: isAll ? '95px' : isPreliminary ? '120px' : '95px' }} />
+              <col style={{ width: isAll ? '55px' : isPreliminary ? '60px' : '55px' }} />
+              {!isPreliminary && <col style={{ width: '105px' }} />}
+              {!isPreliminary && <col style={{ width: '95px' }} />}
+              {!isPreliminary && <col style={{ width: '105px' }} />}
+              <col style={{ width: isAll ? '75px' : isPreliminary ? '80px' : '75px' }} />
+              {!isAll && <col className="hidden 2xl:table-column" style={{ width: '80px' }} />}
+              {!isAll && <col className="hidden 2xl:table-column" style={{ width: '100px' }} />}
+              <col style={{ width: '110px' }} />
             </colgroup>
 
             <thead>
@@ -124,9 +141,8 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                 style={{
                   backgroundColor: 'var(--table-header-bg)',
                   color: 'var(--table-header-text)',
-                  borderColor: 'var(--border)',
                 }}
-                className="border-b text-xs font-semibold uppercase tracking-wider select-none"
+                className="border-b border-[var(--border)] text-xs font-semibold uppercase tracking-wider select-none"
               >
                 {/* Contact Name (Sticky Left) */}
                 <th
@@ -138,10 +154,10 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                   style={{
                     backgroundColor: 'var(--table-header-bg)',
                     color: 'var(--table-header-text)',
-                    minWidth: '260px',
-                    width: '260px',
+                    minWidth: isAll ? '145px' : isPreliminary ? '160px' : '145px',
+                    width: isAll ? '145px' : isPreliminary ? '160px' : '145px',
                   }}
-                  className="sticky left-0 z-20 py-3.5 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)]"
+                  className="sticky left-0 z-20 py-3.5 px-3 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)]"
                 >
                   <div className="flex items-center">
                     <span>Contact Name</span>
@@ -149,19 +165,61 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                   </div>
                 </th>
 
-                {/* Company */}
-                <th
-                  scope="col"
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '200px' }}
-                  className="py-3.5 px-4"
-                >
-                  Company
-                </th>
+                {/* Company & Department (Merged in All Stages view to make room at 1366px) */}
+                {isAll ? (
+                  <th
+                    scope="col"
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '125px' }}
+                    className="py-3.5 px-3"
+                  >
+                    Company / Dept
+                  </th>
+                ) : (
+                  <>
+                    {/* Company */}
+                    <th
+                      scope="col"
+                      style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: isPreliminary ? '150px' : '125px' }}
+                      className="py-3.5 px-3"
+                    >
+                      Company
+                    </th>
+
+                    {/* Department */}
+                    <th
+                      scope="col"
+                      style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: isPreliminary ? '140px' : '110px' }}
+                      className="py-3.5 px-3"
+                    >
+                      Department
+                    </th>
+
+                    {/* Country */}
+                    <th
+                      scope="col"
+                      style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: isPreliminary ? '100px' : '85px' }}
+                      className="py-3.5 px-3"
+                    >
+                      Country
+                    </th>
+                  </>
+                )}
+
+                {/* Stage (when All) */}
+                {isAll && (
+                  <th
+                    scope="col"
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '85px' }}
+                    className="py-3.5 px-2 text-center"
+                  >
+                    Stage
+                  </th>
+                )}
 
                 {/* Target Role */}
                 <th
                   scope="col"
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '200px' }}
+                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: isAll ? '95px' : isPreliminary ? '120px' : '95px' }}
                   className="py-3.5 px-3"
                 >
                   Target Role
@@ -174,7 +232,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                   tabIndex={0}
                   onClick={() => handleSort('tier')}
                   onKeyDown={(e) => handleKeyDown(e, 'tier')}
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '70px' }}
+                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: isAll ? '55px' : isPreliminary ? '60px' : '55px' }}
                   className="py-3.5 px-3 text-center cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors"
                 >
                   <div className="flex items-center justify-center">
@@ -183,73 +241,83 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                   </div>
                 </th>
 
-                {/* Relationship */}
-                <th
-                  scope="col"
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '130px' }}
-                  className="py-3.5 px-3 text-center"
-                >
-                  Relationship
-                </th>
+                {/* If Interviewed or All: Relationship */}
+                {!isPreliminary && (
+                  <th
+                    scope="col"
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '105px' }}
+                    className="py-3.5 px-3 text-center"
+                  >
+                    Relationship
+                  </th>
+                )}
+
+                {/* If Interviewed or All: PIC (Owner) */}
+                {!isPreliminary && (
+                  <th
+                    scope="col"
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '95px' }}
+                    className="py-3.5 px-3"
+                  >
+                    PIC
+                  </th>
+                )}
+
+                {/* If Interviewed or All: Next Follow-Up */}
+                {!isPreliminary && (
+                  <th
+                    scope="col"
+                    aria-sort={currentField === 'nextFollowUpDate' ? (currentDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    tabIndex={0}
+                    onClick={() => handleSort('nextFollowUpDate')}
+                    onKeyDown={(e) => handleKeyDown(e, 'nextFollowUpDate')}
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '105px' }}
+                    className="py-3.5 px-3 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <span>{isAll ? 'Follow-Up' : 'Next Follow-Up'}</span>
+                      {renderSortIcon('nextFollowUpDate')}
+                    </div>
+                  </th>
+                )}
 
                 {/* Status */}
                 <th
                   scope="col"
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '110px' }}
+                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: isAll ? '75px' : isPreliminary ? '80px' : '75px' }}
                   className="py-3.5 px-3 text-center"
                 >
                   Status
                 </th>
 
-                {/* Owner */}
-                <th
-                  scope="col"
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '150px' }}
-                  className="py-3.5 px-3"
-                >
-                  Owner
-                </th>
+                {/* Closed (Hidden in All/Standard Desktop to prevent horizontal scroll) */}
+                {!isAll && (
+                  <th
+                    scope="col"
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '80px' }}
+                    className="hidden 2xl:table-cell py-3.5 px-3 text-center"
+                  >
+                    Closed
+                  </th>
+                )}
 
-                {/* Next Follow-Up */}
-                <th
-                  scope="col"
-                  aria-sort={currentField === 'nextFollowUpDate' ? (currentDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-                  tabIndex={0}
-                  onClick={() => handleSort('nextFollowUpDate')}
-                  onKeyDown={(e) => handleKeyDown(e, 'nextFollowUpDate')}
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '150px' }}
-                  className="py-3.5 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors"
-                >
-                  <div className="flex items-center">
-                    <span>Next Follow-Up</span>
-                    {renderSortIcon('nextFollowUpDate')}
-                  </div>
-                </th>
-
-                {/* Closed (Hidden below 1280px) */}
-                <th
-                  scope="col"
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '80px' }}
-                  className="hidden xl:table-cell py-3.5 px-3 text-center"
-                >
-                  Closed
-                </th>
-
-                {/* Updated Date (Hidden below 1280px) */}
-                <th
-                  scope="col"
-                  aria-sort={currentField === 'updatedDate' ? (currentDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
-                  tabIndex={0}
-                  onClick={() => handleSort('updatedDate')}
-                  onKeyDown={(e) => handleKeyDown(e, 'updatedDate')}
-                  style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '110px' }}
-                  className="hidden xl:table-cell py-3.5 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors"
-                >
-                  <div className="flex items-center">
-                    <span>Updated</span>
-                    {renderSortIcon('updatedDate')}
-                  </div>
-                </th>
+                {/* Updated Date (Hidden in All/Standard Desktop to prevent horizontal scroll) */}
+                {!isAll && (
+                  <th
+                    scope="col"
+                    aria-sort={currentField === 'updatedDate' ? (currentDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
+                    tabIndex={0}
+                    onClick={() => handleSort('updatedDate')}
+                    onKeyDown={(e) => handleKeyDown(e, 'updatedDate')}
+                    style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--table-header-text)', width: '100px' }}
+                    className="hidden 2xl:table-cell py-3.5 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <span>Updated</span>
+                      {renderSortIcon('updatedDate')}
+                    </div>
+                  </th>
+                )}
 
                 {/* Actions (Sticky Right) */}
                 <th
@@ -257,17 +325,17 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                   style={{
                     backgroundColor: 'var(--table-header-bg)',
                     color: 'var(--table-header-text)',
-                    minWidth: '100px',
-                    width: '100px',
+                    minWidth: '110px',
+                    width: '110px',
                   }}
-                  className="sticky right-0 z-20 py-3.5 px-4 text-right shadow-[-2px_0_4px_-1px_rgba(0,0,0,0.06)]"
+                  className="sticky right-0 z-20 py-3.5 px-2 text-right shadow-[-2px_0_4px_-1px_rgba(0,0,0,0.06)]"
                 >
                   Actions
                 </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+            <tbody className="divide-y divide-[var(--border)]">
               {contacts.map((contact) => {
                 const mayEdit = canEditContact(contact, user) && !contact.isClosed;
                 const mayClose = canCloseContact(contact, user);
@@ -282,26 +350,26 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                     <td
                       style={{
                         backgroundColor: 'var(--surface)',
-                        minWidth: '260px',
-                        width: '260px',
+                        minWidth: isAll ? '145px' : isPreliminary ? '160px' : '145px',
+                        width: isAll ? '145px' : isPreliminary ? '160px' : '145px',
                       }}
-                      className="sticky left-0 z-10 py-3.5 px-4 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] transition-colors group-hover:bg-slate-50 dark:group-hover:bg-slate-800"
+                      className="sticky left-0 z-10 py-3 px-3 shadow-[2px_0_4px_-1px_rgba(0,0,0,0.06)] transition-colors group-hover:bg-slate-50 dark:group-hover:bg-slate-800"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2.5">
                         <div
                           style={{
                             backgroundColor: 'var(--tag-bg)',
                             color: 'var(--tag-text)',
                           }}
-                          className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 select-none shadow-2xs"
+                          className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0 select-none shadow-2xs"
                         >
                           {contact.name.charAt(0)}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <Link
                             to={`/contacts/${contact.id}`}
                             style={{ color: 'var(--link)' }}
-                            className="font-semibold text-sm hover:underline block truncate max-w-[190px]"
+                            className="font-semibold text-xs hover:underline block truncate"
                             title={contact.name}
                           >
                             {contact.name}
@@ -309,14 +377,14 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                           {contact.email ? (
                             <span
                               style={{ color: 'var(--text-secondary)' }}
-                              className="text-xs truncate block flex items-center gap-1 mt-0.5 max-w-[190px]"
+                              className="text-[11px] block flex items-center gap-1 mt-0.5 min-w-0"
                               title={contact.email}
                             >
                               <Mail className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{contact.email}</span>
+                              <span className="truncate" title={contact.email}>{contact.email}</span>
                             </span>
                           ) : (
-                            <span style={{ color: 'var(--text-secondary)' }} className="text-xs block mt-0.5">
+                            <span style={{ color: 'var(--text-secondary)' }} className="text-[11px] block mt-0.5">
                               No email
                             </span>
                           )}
@@ -324,32 +392,115 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                       </div>
                     </td>
 
-                    {/* Company */}
-                    <td className="py-3.5 px-4" style={{ width: '200px', minWidth: '200px' }}>
-                      <Link
-                        to={`/accounts/${contact.companyId}`}
-                        style={{ color: 'var(--text)' }}
-                        className="font-medium text-xs hover:underline flex items-center gap-1.5"
-                        title={contact.companyName || 'Associated Account'}
-                      >
-                        <Building2 className="w-3.5 h-3.5 shrink-0 opacity-60" />
-                        <span className="truncate max-w-[160px]">{contact.companyName || 'Account'}</span>
-                      </Link>
-                    </td>
+                    {/* Company & Department (Merged when isAll) */}
+                    {isAll ? (
+                      <td className="py-3 px-3">
+                        <Link
+                          to={`/accounts/${contact.companyId}`}
+                          style={{ color: 'var(--text)' }}
+                          className="font-medium text-xs hover:underline flex items-center gap-1"
+                          title={contact.companyName || 'Associated Account'}
+                        >
+                          <Building2 className="w-3 h-3 shrink-0 opacity-60" />
+                          <span className="truncate max-w-[115px]" title={contact.companyName || 'Associated Account'}>
+                            {contact.companyName || 'Account'}
+                          </span>
+                        </Link>
+                        <div className="flex flex-wrap items-center gap-1 mt-1">
+                          {contact.department && (
+                            <span
+                              style={{ backgroundColor: 'var(--tag-bg)', color: 'var(--tag-text)' }}
+                              className="inline-flex items-center text-[10px] font-medium px-1.5 py-0.2 rounded-md truncate max-w-[100px]"
+                              title={contact.department}
+                            >
+                              {contact.department}
+                            </span>
+                          )}
+                          {contact.country && (
+                            <span className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                              <Globe className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                              <span>{contact.country}</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    ) : (
+                      <>
+                        {/* Company */}
+                        <td className="py-3.5 px-3 overflow-hidden" style={{ width: isPreliminary ? '150px' : '125px', minWidth: isPreliminary ? '150px' : '125px' }}>
+                          <Link
+                            to={`/accounts/${contact.companyId}`}
+                            style={{ color: 'var(--text)' }}
+                            className="font-medium text-xs hover:underline flex items-center gap-1.5 min-w-0"
+                            title={contact.companyName || 'Associated Account'}
+                          >
+                            <Building2 className="w-3.5 h-3.5 shrink-0 opacity-60" />
+                            <span className="truncate max-w-full" title={contact.companyName || 'Associated Account'}>
+                              {contact.companyName || 'Account'}
+                            </span>
+                          </Link>
+                        </td>
 
-                    {/* Target Role (Clamped to 2 lines, full text in title tooltip) */}
-                    <td className="py-3.5 px-3" style={{ width: '200px', minWidth: '200px', maxWidth: '200px' }}>
-                      <div className="w-[200px] max-w-[200px]">
+                        {/* Department */}
+                        <td className="py-3.5 px-3 overflow-hidden" style={{ width: isPreliminary ? '140px' : '110px', minWidth: isPreliminary ? '140px' : '110px' }}>
+                          <span
+                            style={{ backgroundColor: 'var(--tag-bg)', color: 'var(--tag-text)' }}
+                            className="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-md truncate max-w-full"
+                            title={contact.department || undefined}
+                          >
+                            {contact.department || '—'}
+                          </span>
+                        </td>
+
+                        {/* Country */}
+                        <td className="py-3.5 px-3 overflow-hidden" style={{ width: isPreliminary ? '100px' : '85px', minWidth: isPreliminary ? '100px' : '85px' }}>
+                          <span
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 truncate max-w-full"
+                            title={contact.country || undefined}
+                          >
+                            <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span className="truncate">{contact.country || '—'}</span>
+                          </span>
+                        </td>
+                      </>
+                    )}
+
+                    {/* Stage (when All) */}
+                    {isAll && (
+                      <td className="py-3 px-2 whitespace-nowrap">
+                        {contact.stage === 'PRELIMINARY' ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            Preliminary
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                            Interviewed
+                          </span>
+                        )}
+                      </td>
+                    )}
+
+                    {/* Target Role (Single line truncated with title tooltip) */}
+                    <td className="py-3 px-3">
+                      <div className="min-w-0">
                         <span
-                          className="font-medium text-xs block text-slate-800 dark:text-slate-200 line-clamp-2 break-words"
-                          title={contact.targetRole || undefined}
+                          className="font-medium text-xs block text-slate-800 dark:text-slate-200 truncate"
+                          title={
+                            contact.targetRole
+                              ? contact.personaCategory
+                                ? `${contact.targetRole} (${contact.personaCategory})`
+                                : contact.targetRole
+                              : undefined
+                          }
                         >
                           {contact.targetRole || '—'}
                         </span>
                         {contact.personaCategory && (
                           <span
                             style={{ color: 'var(--text-secondary)' }}
-                            className="text-[11px] block mt-0.5 truncate"
+                            className="text-[10px] block mt-0.5 truncate"
                             title={contact.personaCategory}
                           >
                             {contact.personaCategory}
@@ -359,93 +510,115 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                     </td>
 
                     {/* Tier */}
-                    <td className="py-3.5 px-3 text-center whitespace-nowrap" style={{ width: '70px' }}>
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
                       <ContactTierBadge tier={contact.tier} />
                     </td>
 
-                    {/* Relationship */}
-                    <td className="py-3.5 px-3 text-center whitespace-nowrap" style={{ width: '130px' }}>
-                      <RelationshipBadge status={contact.relationshipStatus} />
-                    </td>
+                    {/* Relationship (Shows badge for INTERVIEWED rows, '—' for PRELIMINARY rows) */}
+                    {!isPreliminary && (
+                      <td className="py-3 px-3 text-center whitespace-nowrap">
+                        {contact.stage === 'PRELIMINARY' || !contact.relationshipStatus ? (
+                          <span style={{ color: 'var(--text-secondary)' }} className="text-xs">—</span>
+                        ) : (
+                          <RelationshipBadge status={contact.relationshipStatus} />
+                        )}
+                      </td>
+                    )}
+
+                    {/* PIC (Owner) (Shows PIC for INTERVIEWED rows, '—' for PRELIMINARY rows) */}
+                    {!isPreliminary && (
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        {contact.stage === 'PRELIMINARY' || !contact.ownerName ? (
+                          <span style={{ color: 'var(--text-secondary)' }} className="text-xs">—</span>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              style={{
+                                backgroundColor: 'var(--table-header-bg)',
+                                color: 'var(--text-secondary)',
+                              }}
+                              className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
+                            >
+                              {contact.ownerCode || '—'}
+                            </span>
+                            <span className="text-xs font-medium truncate max-w-[85px]" title={contact.ownerName}>
+                              {contact.ownerName}
+                            </span>
+                          </div>
+                        )}
+                      </td>
+                    )}
+
+                    {/* Next Follow-Up (Shows date for INTERVIEWED rows, '—' for PRELIMINARY rows) */}
+                    {!isPreliminary && (
+                      <td className="py-3 px-3 whitespace-nowrap text-xs">
+                        {contact.stage === 'PRELIMINARY' || !contact.nextFollowUpDate ? (
+                          <span style={{ color: 'var(--text-secondary)' }} className="text-xs">—</span>
+                        ) : (
+                          <ContactFollowUpBadge dateStr={contact.nextFollowUpDate} showIcon />
+                        )}
+                      </td>
+                    )}
 
                     {/* Status */}
-                    <td className="py-3.5 px-3 text-center whitespace-nowrap" style={{ width: '110px' }}>
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
                       <ContactStatusBadge status={contact.status} />
                     </td>
 
-                    {/* Owner */}
-                    <td className="py-3.5 px-3 whitespace-nowrap" style={{ width: '150px' }}>
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          style={{
-                            backgroundColor: 'var(--table-header-bg)',
-                            color: 'var(--text-secondary)',
-                          }}
-                          className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-                        >
-                          {contact.ownerCode || '—'}
-                        </span>
-                        <span className="text-xs font-medium truncate max-w-[110px]" title={contact.ownerName}>
-                          {contact.ownerName || '—'}
-                        </span>
-                      </div>
-                    </td>
+                    {/* Closed State (Hidden in All/Standard Desktop to prevent horizontal scroll) */}
+                    {!isAll && (
+                      <td className="hidden 2xl:table-cell py-3.5 px-3 text-center whitespace-nowrap" style={{ width: '80px' }}>
+                        {contact.isClosed ? (
+                          <span
+                            style={{
+                              backgroundColor: 'var(--relationship-cold-bg)',
+                              color: 'var(--relationship-cold-text)',
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                            title="Contact engagement is closed"
+                          >
+                            <Archive className="w-3 h-3" />
+                            Closed
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              backgroundColor: 'var(--status-active-bg)',
+                              color: 'var(--status-active-text)',
+                            }}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
+                          >
+                            <CheckCircle className="w-3 h-3" />
+                            Open
+                          </span>
+                        )}
+                      </td>
+                    )}
 
-                    {/* Next Follow-Up */}
-                    <td className="py-3.5 px-4 whitespace-nowrap" style={{ width: '150px' }}>
-                      <ContactFollowUpBadge dateStr={contact.nextFollowUpDate} showIcon />
-                    </td>
-
-                    {/* Closed State (Hidden below 1280px) */}
-                    <td className="hidden xl:table-cell py-3.5 px-3 text-center whitespace-nowrap" style={{ width: '80px' }}>
-                      {contact.isClosed ? (
-                        <span
-                          style={{
-                            backgroundColor: 'var(--relationship-cold-bg)',
-                            color: 'var(--relationship-cold-text)',
-                          }}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                          title="Contact engagement is closed"
-                        >
-                          <Archive className="w-3 h-3" />
-                          Closed
-                        </span>
-                      ) : (
-                        <span
-                          style={{
-                            backgroundColor: 'var(--status-active-bg)',
-                            color: 'var(--status-active-text)',
-                          }}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
-                        >
-                          <CheckCircle className="w-3 h-3" />
-                          Open
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Updated Date (Hidden below 1280px) */}
-                    <td
-                      className="hidden xl:table-cell py-3.5 px-4 whitespace-nowrap text-xs"
-                      style={{ color: 'var(--text-secondary)', width: '110px' }}
-                    >
-                      {contact.updatedDate || '—'}
-                    </td>
+                    {/* Updated Date (Hidden in All/Standard Desktop to prevent horizontal scroll) */}
+                    {!isAll && (
+                      <td
+                        className="hidden 2xl:table-cell py-3.5 px-4 whitespace-nowrap text-xs"
+                        style={{ color: 'var(--text-secondary)', width: '100px' }}
+                      >
+                        {contact.updatedDate || '—'}
+                      </td>
+                    )}
 
                     {/* Actions (Sticky Right) */}
                     <td
                       style={{
                         backgroundColor: 'var(--surface)',
-                        minWidth: '100px',
-                        width: '100px',
+                        minWidth: '110px',
+                        width: '110px',
                       }}
-                      className="sticky right-0 z-10 py-3.5 px-4 text-right whitespace-nowrap shadow-[-2px_0_4px_-1px_rgba(0,0,0,0.06)] transition-colors group-hover:bg-slate-50 dark:group-hover:bg-slate-800"
+                      className="sticky right-0 z-10 py-3.5 px-2 text-right whitespace-nowrap shadow-[-2px_0_4px_-1px_rgba(0,0,0,0.06)] transition-colors group-hover:bg-slate-50 dark:group-hover:bg-slate-800"
                     >
                       <div className="inline-flex items-center justify-end gap-1">
                         {/* View Button (Eye) */}
                         <Link
                           to={`/contacts/${contact.id}`}
-                          aria-label={`View ${contact.name}`}
+                          aria-label={`View details for ${contact.name}`}
                           title="View Details"
                           style={{
                             backgroundColor: 'var(--btn-secondary-bg)',
@@ -476,7 +649,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                           <button
                             type="button"
                             disabled
-                            aria-label="Edit restricted"
+                            aria-label={`Editing restricted for ${contact.name}`}
                             title={contact.isClosed ? 'Contact is closed. Reopen to edit.' : 'Editing restricted to contact owner'}
                             style={{
                               backgroundColor: 'var(--btn-secondary-bg)',
@@ -487,6 +660,24 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                             className="p-1.5 rounded-md border cursor-not-allowed"
                           >
                             <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+
+                        {/* Promote Button (Sparkles) - only for preliminary contacts that are open */}
+                        {contact.stage === 'PRELIMINARY' && !contact.isClosed && (
+                          <button
+                            type="button"
+                            onClick={() => onMarkInterviewed?.(contact)}
+                            aria-label={`Promote ${contact.name} to Interviewed`}
+                            title="Mark as Interviewed"
+                            style={{
+                              backgroundColor: 'var(--btn-secondary-bg)',
+                              borderColor: 'var(--btn-secondary-border)',
+                              color: '#0d9488',
+                            }}
+                            className="p-1.5 rounded-md border hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer"
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                           </button>
                         )}
 
@@ -560,9 +751,10 @@ export const ContactTable: React.FC<ContactTableProps> = ({
 
                   {/* Actions */}
                   <div className="inline-flex items-center gap-1 shrink-0">
+                    {/* View Button */}
                     <Link
                       to={`/contacts/${contact.id}`}
-                      aria-label={`View ${contact.name}`}
+                      aria-label={`View details for ${contact.name}`}
                       title="View Details"
                       style={{
                         backgroundColor: 'var(--btn-secondary-bg)',
@@ -573,6 +765,8 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </Link>
+
+                    {/* Edit Button */}
                     {mayEdit ? (
                       <Link
                         to={`/contacts/${contact.id}/edit`}
@@ -591,7 +785,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                       <button
                         type="button"
                         disabled
-                        aria-label="Edit restricted"
+                        aria-label={`Editing restricted for ${contact.name}`}
                         title={contact.isClosed ? 'Contact is closed. Reopen to edit.' : 'Editing restricted to owner'}
                         style={{
                           backgroundColor: 'var(--btn-secondary-bg)',
@@ -604,6 +798,26 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                         <Pencil className="w-3.5 h-3.5" />
                       </button>
                     )}
+
+                    {/* Promote Button (Mobile) */}
+                    {contact.stage === 'PRELIMINARY' && !contact.isClosed && (
+                      <button
+                        type="button"
+                        onClick={() => onMarkInterviewed?.(contact)}
+                        aria-label={`Promote ${contact.name} to Interviewed`}
+                        title="Mark as Interviewed"
+                        style={{
+                          backgroundColor: 'var(--btn-secondary-bg)',
+                          borderColor: 'var(--btn-secondary-border)',
+                          color: '#0d9488',
+                        }}
+                        className="p-1.5 rounded-md border hover:bg-teal-50 transition-colors cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+                      </button>
+                    )}
+
+                    {/* Close / Reopen Button */}
                     {mayClose && (
                       <button
                         type="button"
@@ -631,9 +845,43 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                     </div>
                   )}
 
+                  {/* Department & Country tags */}
+                  {(contact.department || contact.country) && (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs pt-0.5">
+                      {contact.department && (
+                        <span
+                          style={{ backgroundColor: 'var(--tag-bg)', color: 'var(--tag-text)' }}
+                          className="px-2 py-0.5 rounded-md text-[11px] font-medium"
+                        >
+                          {contact.department}
+                        </span>
+                      )}
+                      {contact.country && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                          <Globe className="w-3 h-3 text-slate-400" />
+                          {contact.country}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Stage badge when viewing All */}
+                    {isAll && (
+                      contact.stage === 'PRELIMINARY' ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                          Preliminary
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                          <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                          Interviewed
+                        </span>
+                      )
+                    )}
                     <ContactTierBadge tier={contact.tier} />
-                    <RelationshipBadge status={contact.relationshipStatus} />
+                    {contact.relationshipStatus && <RelationshipBadge status={contact.relationshipStatus} />}
                     <ContactStatusBadge status={contact.status} />
                     {contact.isClosed && (
                       <span
@@ -650,20 +898,36 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                   </div>
                 </div>
 
-                {/* Next Follow-Up and Owner */}
-                <div
-                  style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
-                  className="p-2.5 rounded-lg border flex items-center justify-between text-xs"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span style={{ color: 'var(--text-secondary)' }}>Follow-up:</span>
-                    <ContactFollowUpBadge dateStr={contact.nextFollowUpDate} />
+                {/* If Preliminary or contact is preliminary: Quick Promotion Button */}
+                {(isPreliminary || (isAll && contact.stage === 'PRELIMINARY')) ? (
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onMarkInterviewed?.(contact)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800 transition cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>Mark as Interviewed</span>
+                    </button>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <span style={{ color: 'var(--text-secondary)' }}>Owner:</span>
-                    <span className="font-medium">{contact.ownerName || '—'}</span>
+                ) : (
+                  /* If Interviewed: Next Follow-Up and PIC */
+                  <div
+                    style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
+                    className="p-2.5 rounded-lg border flex items-center justify-between text-xs"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span style={{ color: 'var(--text-secondary)' }}>Follow-up:</span>
+                      <ContactFollowUpBadge dateStr={contact.nextFollowUpDate} />
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span style={{ color: 'var(--text-secondary)' }}>PIC:</span>
+                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                        {contact.ownerName || '—'}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             );
           })}

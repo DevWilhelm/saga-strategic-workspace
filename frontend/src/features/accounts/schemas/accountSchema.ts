@@ -7,6 +7,7 @@ export const createAccountSchema = (hasDealSideMap?: Record<string, boolean>) =>
         .string()
         .min(1, 'Account name is required')
         .max(200, 'Account name must not exceed 200 characters'),
+      stage: z.enum(['PRELIMINARY', 'INTERVIEWED']).optional(),
       businessLineId: z.string().min(1, 'Please select a business line'),
       categoryId: z.string().min(1, 'Category is required'),
       subCategoryId: z.string().optional().nullable(),

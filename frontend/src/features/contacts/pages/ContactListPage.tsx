@@ -1,9 +1,11 @@
 import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
 import { Plus, Download, Upload, MoreHorizontal, Loader2, FileSpreadsheet } from 'lucide-react';
 import { useContacts, useToggleContactClosed } from '../hooks/useContacts';
 import type {
   ContactFilterParams,
+  ContactListItem,
+  ContactStage,
   ContactTier,
   RelationshipStatus,
   ContactStatus,
@@ -14,6 +16,7 @@ import { ContactFiltersBar } from '../components/ContactFiltersBar';
 import { ContactTable } from '../components/ContactTable';
 import { ContactExportMenu } from '../components/ContactExportMenu';
 import { ContactImportDialog } from '../components/ContactImportDialog';
+import { MarkInterviewedModalDialog } from '../components/MarkInterviewedModalDialog';
 import { LoadingSkeleton, EmptyState, ErrorState } from '../../../components/common/WidgetState';
 import { Can } from '../../../auth/Can';
 import { usePermissions } from '../../../lib/permissions';
@@ -24,14 +27,17 @@ import { downloadArrayBuffer, downloadBlob } from '../../import-export/utils/dow
 import { useQuery } from '@tanstack/react-query';
 import { accountsApi } from '../../../api/accountsApi';
 import { usersApi } from '../../../api/usersApi';
+import { contactsApi } from '../../../api/contactsApi';
 
 export const ContactListPage: React.FC = () => {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [promotingContact, setPromotingContact] = useState<ContactListItem | null>(null);
 
   const mobileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -128,9 +134,18 @@ export const ContactListPage: React.FC = () => {
       followUp = rawFollowUp as FollowUpScheduleFilter;
     }
 
+    const rawStage = searchParams.get('stage');
+    let stage: ContactStage | undefined = undefined;
+    if (rawStage === 'PRELIMINARY' || rawStage === 'INTERVIEWED') {
+      stage = rawStage;
+    }
+
     return {
       q: searchParams.get('q') || undefined,
       companyId: searchParams.get('companyId') || undefined,
+      stage,
+      country: searchParams.get('country') || undefined,
+      department: searchParams.get('department') || undefined,
       tier: (searchParams.get('tier') as ContactTier) || undefined,
       relationshipStatus: (searchParams.get('relationshipStatus') as RelationshipStatus) || undefined,
       status: (searchParams.get('status') as ContactStatus) || undefined,
@@ -195,25 +210,60 @@ export const ContactListPage: React.FC = () => {
   const contactsList = contactsResponse?.content || [];
   const totalElements = contactsResponse?.totalElements ?? 0;
 
-  // Handle mobile export
+  // Handle mobile export with stage slug and label
   const handleMobileExport = async (format: 'xlsx' | 'csv') => {
     try {
       setIsExporting(true);
       setIsMobileMenuOpen(false);
       const today = new Date().toISOString().split('T')[0];
+      const stageSlug =
+        filters.stage === 'PRELIMINARY'
+          ? 'preliminary-'
+          : filters.stage === 'INTERVIEWED'
+          ? 'interviewed-'
+          : '';
+      const stageName =
+        filters.stage === 'PRELIMINARY'
+          ? 'Preliminary '
+          : filters.stage === 'INTERVIEWED'
+          ? 'Interviewed '
+          : '';
+
+      // Query contactsApi to fetch full matching dataset with stage filter
+      let exportItems: ContactListItem[] = [];
+      try {
+        const res = await contactsApi.getContacts({
+          ...filters,
+          stage: filters.stage,
+          page: 0,
+          size: 1000,
+        });
+        exportItems = res.content || [];
+        if (filters.stage) {
+          exportItems = exportItems.filter((c) => c.stage === filters.stage);
+        }
+      } catch (apiErr) {
+        console.error('Failed to query contacts for mobile export:', apiErr);
+        exportItems = filters.stage ? contactsList.filter((c) => c.stage === filters.stage) : contactsList;
+      }
+
+      if (exportItems.length === 0 && contactsList.length > 0) {
+        exportItems = filters.stage ? contactsList.filter((c) => c.stage === filters.stage) : contactsList;
+      }
+
       if (format === 'xlsx') {
-        const buffer = await buildContactsXlsx(contactsList);
+        const buffer = await buildContactsXlsx(exportItems);
         downloadArrayBuffer(
           buffer,
-          `crm-contacts-export-${today}.xlsx`,
+          `crm-${stageSlug}contacts-export-${today}.xlsx`,
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         );
       } else {
-        const csv = await buildContactsCsv(contactsList);
+        const csv = await buildContactsCsv(exportItems);
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        downloadBlob(blob, `crm-contacts-export-${today}.csv`);
+        downloadBlob(blob, `crm-${stageSlug}contacts-export-${today}.csv`);
       }
-      setActionFeedback(`Exported contacts as ${format.toUpperCase()}`);
+      setActionFeedback(`Exported ${stageName}contacts as ${format.toUpperCase()}`);
     } catch (err) {
       console.error(`Failed to export contacts as ${format}:`, err);
       setActionFeedback(`Failed to export contacts as ${format.toUpperCase()}`);
@@ -221,6 +271,51 @@ export const ContactListPage: React.FC = () => {
       setIsExporting(false);
     }
   };
+
+  // Check if non-stage filters are actively applied
+  const hasNonStageFilters = Boolean(
+    filters.q ||
+    filters.companyId ||
+    filters.country ||
+    filters.department ||
+    filters.tier ||
+    filters.ownerId ||
+    filters.relationshipStatus ||
+    filters.status ||
+    (filters.closed && filters.closed !== 'ALL') ||
+    (filters.followUp && filters.followUp !== 'ALL')
+  );
+
+  // Dynamic per-stage empty state content
+  let emptyTitle = 'No contacts found';
+  let emptyDesc = 'Get started by creating your first contact to track preliminary relationships and interviewed accounts.';
+  let emptyActionLabel: string | undefined = hasNonStageFilters ? 'Clear All Filters' : 'New Contact';
+  let emptyOnAction: (() => void) | undefined = hasNonStageFilters ? resetFilters : () => navigate('/contacts/new');
+
+  if (filters.stage === 'PRELIMINARY') {
+    emptyTitle = hasNonStageFilters
+      ? 'No preliminary contacts match your criteria'
+      : 'No preliminary contacts found';
+    emptyDesc = hasNonStageFilters
+      ? 'Try adjusting your search terms or clearing active filters.'
+      : 'Manage prospective contacts who have not yet been approached. Add preliminary contacts to get started.';
+    emptyActionLabel = hasNonStageFilters ? 'Clear Filters' : 'New Preliminary Contact';
+    emptyOnAction = hasNonStageFilters ? resetFilters : () => navigate('/contacts/new');
+  } else if (filters.stage === 'INTERVIEWED') {
+    emptyTitle = hasNonStageFilters
+      ? 'No interviewed contacts match your criteria'
+      : 'No interviewed contacts found';
+    emptyDesc = hasNonStageFilters
+      ? 'Try adjusting your search terms or clearing active filters.'
+      : 'Manage contacts who have already been met or interviewed. Promote preliminary contacts after meeting or interviewing them.';
+    emptyActionLabel = hasNonStageFilters ? 'Clear Filters' : 'View Preliminary Contacts';
+    emptyOnAction = hasNonStageFilters ? resetFilters : () => updateFilters({ stage: 'PRELIMINARY', page: 0 });
+  } else if (hasNonStageFilters) {
+    emptyTitle = 'No contacts match your criteria';
+    emptyDesc = 'Try broadening your search term or clearing active filters to view all contacts.';
+    emptyActionLabel = 'Clear All Filters';
+    emptyOnAction = resetFilters;
+  }
 
   return (
     <div className="space-y-6">
@@ -282,6 +377,8 @@ export const ContactListPage: React.FC = () => {
               <ContactExportMenu
                 contacts={contactsList}
                 totalCount={totalElements}
+                stage={filters.stage}
+                filters={filters}
                 disabled={isLoading || contactsList.length === 0}
               />
             )}
@@ -310,7 +407,7 @@ export const ContactListPage: React.FC = () => {
                     backgroundColor: 'var(--surface)',
                     borderColor: 'var(--border)',
                   }}
-                  className="absolute right-0 mt-2 w-52 rounded-xl border shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
+                  className="absolute right-0 mt-2 w-56 rounded-xl border shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-100"
                 >
                   {canTemplate && (
                     <button
@@ -348,7 +445,7 @@ export const ContactListPage: React.FC = () => {
                     <>
                       <div className="border-t my-1" style={{ borderColor: 'var(--border)' }} />
                       <div className="px-3.5 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-                        Export Contacts
+                        Export {filters.stage === 'PRELIMINARY' ? 'Preliminary' : filters.stage === 'INTERVIEWED' ? 'Interviewed' : 'All'} Contacts
                       </div>
                       <button
                         type="button"
@@ -428,20 +525,32 @@ export const ContactListPage: React.FC = () => {
           page={filters.page ?? 0}
           size={filters.size ?? 10}
           sort={filters.sort}
+          activeStage={filters.stage}
           onPageChange={(newPage) => updateFilters({ page: newPage })}
           onSizeChange={(newSize) => updateFilters({ size: newSize, page: 0 })}
           onSortChange={(newSort) => updateFilters({ sort: newSort, page: 0 })}
           onToggleClosed={handleToggleClosed}
+          onMarkInterviewed={(contact) => setPromotingContact(contact)}
           isTogglingClosed={toggleClosedMutation.isPending}
         />
       ) : (
         <EmptyState
-          title="No contacts match your criteria"
-          description="Try broadening your search term or clearing active filters to view all contacts."
-          actionLabel="Clear All Filters"
-          onAction={resetFilters}
+          title={emptyTitle}
+          description={emptyDesc}
+          actionLabel={emptyActionLabel}
+          onAction={emptyOnAction}
         />
       )}
+
+      {/* Quick Promotion Dialog */}
+      <MarkInterviewedModalDialog
+        contact={promotingContact}
+        isOpen={Boolean(promotingContact)}
+        onClose={() => setPromotingContact(null)}
+        onSuccess={(name) => {
+          setActionFeedback(`Contact "${name}" was successfully promoted to Interviewed Contact!`);
+        }}
+      />
 
       {/* Action Feedback Toast */}
       {actionFeedback && (

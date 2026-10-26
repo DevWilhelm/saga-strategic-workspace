@@ -45,6 +45,15 @@ const ensureSeedFollowUps = () => {
 ensureSeedFollowUps();
 
 export const contactHandlers = [
+  // 0. GET /api/contacts/lookups (Distinct Countries & Departments for filters)
+  http.get('*/api/contacts/lookups', async () => {
+    await delay(100);
+    return HttpResponse.json({
+      countries: mockStore.countries,
+      departments: mockStore.departments,
+    });
+  }),
+
   // 1. GET /api/contacts (Paginated List with Filters, Search, Sort)
   http.get('*/api/contacts', async ({ request }) => {
     await delay(150);
@@ -52,6 +61,9 @@ export const contactHandlers = [
 
     const q = url.searchParams.get('q')?.trim().toLowerCase() || '';
     const companyId = url.searchParams.get('companyId');
+    const stage = url.searchParams.get('stage');
+    const country = url.searchParams.get('country');
+    const department = url.searchParams.get('department');
     const tier = url.searchParams.get('tier');
     const relationshipStatus = url.searchParams.get('relationshipStatus');
     const status = url.searchParams.get('status');
@@ -84,7 +96,7 @@ export const contactHandlers = [
       };
     });
 
-    // 1. Text Search across name, email, companyName, and targetRole
+    // 1. Text Search across name, email, companyName, targetRole, department, country
     if (q) {
       items = items.filter((item) => {
         return (
@@ -92,22 +104,43 @@ export const contactHandlers = [
           (item.email && item.email.toLowerCase().includes(q)) ||
           (item.companyName && item.companyName.toLowerCase().includes(q)) ||
           (item.targetRole && item.targetRole.toLowerCase().includes(q)) ||
-          (item.roleKeyword && item.roleKeyword.toLowerCase().includes(q))
+          (item.roleKeyword && item.roleKeyword.toLowerCase().includes(q)) ||
+          (item.department && item.department.toLowerCase().includes(q)) ||
+          (item.country && item.country.toLowerCase().includes(q))
         );
       });
     }
 
-    // 2. Company Filter
+    // 2. Stage Filter (PRELIMINARY vs INTERVIEWED)
+    if (stage) {
+      items = items.filter((item) => item.stage === stage);
+    }
+
+    // 3. Country Filter
+    if (country) {
+      items = items.filter(
+        (item) => item.country && item.country.toLowerCase() === country.toLowerCase()
+      );
+    }
+
+    // 4. Department Filter
+    if (department) {
+      items = items.filter(
+        (item) => item.department && item.department.toLowerCase() === department.toLowerCase()
+      );
+    }
+
+    // 5. Company Filter
     if (companyId) {
       items = items.filter((item) => item.companyId === companyId);
     }
 
-    // 3. Tier Filter
+    // 6. Tier Filter
     if (tier) {
       items = items.filter((item) => item.tier === tier);
     }
 
-    // 4. Relationship Status Filter
+    // 7. Relationship Status Filter
     if (relationshipStatus) {
       items = items.filter((item) => item.relationshipStatus === relationshipStatus);
     }
@@ -314,6 +347,10 @@ export const contactHandlers = [
       name: body.name.trim(),
       companyId: body.companyId,
       companyName: matchedAccount?.name || 'Company',
+      stage: body.stage || 'PRELIMINARY',
+      country: body.country ?? matchedAccount?.country ?? null,
+      department: body.department ?? null,
+      interviewDate: body.interviewDate ?? null,
       targetRole: body.targetRole ?? null,
       personaCategory: body.personaCategory ?? null,
       roleKeyword: body.roleKeyword ?? null,
@@ -880,6 +917,10 @@ export const contactHandlers = [
           name: row.name.trim(),
           companyId: resolvedCompanyId,
           companyName: account?.name || 'Company',
+          stage: (row as unknown as { stage?: import('../../types/contact').ContactStage }).stage || 'PRELIMINARY',
+          country: (row as unknown as { country?: string }).country || account?.country || null,
+          department: (row as unknown as { department?: string }).department || null,
+          interviewDate: (row as unknown as { interviewDate?: string }).interviewDate || null,
           targetRole: row.targetRole || null,
           personaCategory: row.personaCategory || null,
           roleKeyword: row.roleKeyword || null,

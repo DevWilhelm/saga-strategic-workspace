@@ -17,6 +17,7 @@ import {
   FileText,
   History,
   ListTodo,
+  Sparkles,
 } from 'lucide-react';
 import { LinkedInIcon } from '../components/LinkedInIcon';
 import {
@@ -32,6 +33,7 @@ import { FollowUpDateBadge } from '../../accounts/components/FollowUpDateBadge';
 import { ContactOverviewCard } from '../components/ContactOverviewCard';
 import { ContactFollowUpsTab } from '../components/ContactFollowUpsTab';
 import { FollowUpModalDialog } from '../components/FollowUpModalDialog';
+import { MarkInterviewedModalDialog } from '../components/MarkInterviewedModalDialog';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { LoadingSkeleton, ErrorState } from '../../../components/common/WidgetState';
 import {
@@ -53,6 +55,7 @@ export const ContactDetailPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+  const [isMarkInterviewedModalOpen, setIsMarkInterviewedModalOpen] = useState(false);
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
@@ -189,6 +192,17 @@ export const ContactDetailPage: React.FC = () => {
                 <h1 style={{ color: 'var(--text)' }} className="text-2xl font-bold tracking-tight">
                   {contact.name}
                 </h1>
+                {contact.stage === 'PRELIMINARY' ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    Preliminary Contact
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                    Interviewed Contact
+                  </span>
+                )}
                 <TierBadge tier={contact.tier} />
                 <RelationshipBadge status={contact.relationshipStatus} />
                 <StatusBadge status={contact.status} />
@@ -223,6 +237,22 @@ export const ContactDetailPage: React.FC = () => {
                     <span>{contact.companyName}</span>
                   </Link>
                 )}
+                {contact.department && (
+                  <>
+                    <span>•</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      {contact.department}
+                    </span>
+                  </>
+                )}
+                {contact.country && (
+                  <>
+                    <span>•</span>
+                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                      {contact.country}
+                    </span>
+                  </>
+                )}
                 <span>•</span>
                 <span className="inline-flex items-center gap-1">
                   <UserIcon className="w-3.5 h-3.5 text-slate-400" />
@@ -234,6 +264,18 @@ export const ContactDetailPage: React.FC = () => {
 
           {/* Action Buttons Toolbar */}
           <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            {contact.stage === 'PRELIMINARY' && (
+              <button
+                type="button"
+                onClick={() => setIsMarkInterviewedModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold shadow-2xs bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition-colors"
+                title="Promote preliminary contact to interviewed"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Mark Interviewed</span>
+              </button>
+            )}
+
             {mayManageFollowUp && (
               <button
                 type="button"
@@ -400,6 +442,33 @@ export const ContactDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Preliminary Contact Promotion Banner */}
+      {contact.stage === 'PRELIMINARY' && (
+        <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fadeIn">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                Preliminary Contact — Prospective Stage
+              </p>
+              <p className="text-xs text-amber-800/80 dark:text-amber-300/80 mt-0.5 leading-relaxed">
+                This contact has not yet been approached or interviewed. Once you have conducted an introductory meeting or interview, promote this contact to unlock active PIC relationship tracking and follow-up cadences.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsMarkInterviewedModalOpen(true)}
+            className="px-3.5 py-2 text-xs font-bold rounded-lg bg-amber-600 hover:bg-amber-700 text-white shadow-2xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Mark as Interviewed</span>
+          </button>
+        </div>
+      )}
 
       {/* Next Action & Follow-Up Alert Card (if scheduled) */}
       {(contact.nextStep || contact.nextFollowUpDate) && (
@@ -669,6 +738,17 @@ export const ContactDetailPage: React.FC = () => {
         onClose={() => setIsFollowUpModalOpen(false)}
         onSubmit={handleScheduleFollowUp}
         isLoading={createFollowUpMutation.isPending}
+      />
+
+      {/* Mark Interviewed Promotion Modal */}
+      <MarkInterviewedModalDialog
+        contact={contact}
+        isOpen={isMarkInterviewedModalOpen}
+        onClose={() => setIsMarkInterviewedModalOpen(false)}
+        onSuccess={() => {
+          refetch();
+          setActionFeedback(`${contact.name} was successfully promoted to Interviewed!`);
+        }}
       />
 
       {/* Close / Reopen Confirm Dialog */}

@@ -15,13 +15,14 @@ import {
   User as UserIcon,
   ShieldCheck,
   ArrowLeft,
+  Calendar,
 } from 'lucide-react';
 import { LinkedInIcon } from './LinkedInIcon';
 import { useQuery } from '@tanstack/react-query';
 import type { Contact } from '../../../types/contact';
 import { CONTACT_TIERS, RELATIONSHIP_STATUSES, CONTACT_STATUSES } from '../../../types/contact';
 import { contactFormSchema, type ContactFormData } from '../schemas/contactSchema';
-import { useCreateContact, useUpdateContact } from '../hooks/useContacts';
+import { useCreateContact, useUpdateContact, useContactLookups } from '../hooks/useContacts';
 import { accountsApi } from '../../../api/accountsApi';
 import { usersApi } from '../../../api/usersApi';
 import { useAuth } from '../../../context/AuthContext';
@@ -44,6 +45,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   const { user: currentUser } = useAuth();
   const createMutation = useCreateContact();
   const updateMutation = useUpdateContact();
+  const { data: lookups } = useContactLookups();
 
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
@@ -91,12 +93,17 @@ export const ContactForm: React.FC<ContactFormProps> = ({
     register,
     handleSubmit,
     setValue,
+    watch,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ContactFormData>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: {
       name: initialData?.name || '',
       companyId: defaultCompanyId,
+      stage: initialData?.stage || 'PRELIMINARY',
+      country: initialData?.country || '',
+      department: initialData?.department || '',
+      interviewDate: initialData?.interviewDate || '',
       targetRole: initialData?.targetRole || '',
       personaCategory: initialData?.personaCategory || '',
       roleKeyword: initialData?.roleKeyword || '',
@@ -115,6 +122,20 @@ export const ContactForm: React.FC<ContactFormProps> = ({
       remark: initialData?.remark || '',
     },
   });
+
+  const watchedStage = watch('stage');
+  const watchedCompanyId = watch('companyId');
+  const watchedCountry = watch('country');
+
+  // Auto-populate country from selected company if country is not explicitly specified
+  useEffect(() => {
+    if (watchedCompanyId && !watchedCountry) {
+      const acc = accounts.find((a) => a.id === watchedCompanyId);
+      if (acc?.country) {
+        setValue('country', acc.country, { shouldDirty: true });
+      }
+    }
+  }, [watchedCompanyId, watchedCountry, accounts, setValue]);
 
   useEffect(() => {
     if (preselectedCompanyId && !initialData?.companyId) {
@@ -229,7 +250,62 @@ export const ContactForm: React.FC<ContactFormProps> = ({
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Stage Selector */}
+          <div>
+            <label className="block text-xs font-semibold mb-2" style={{ color: 'var(--text)' }}>
+              Contact Lifecycle Stage <span className="text-red-500">*</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setValue('stage', 'PRELIMINARY', { shouldDirty: true })}
+                className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  watchedStage === 'PRELIMINARY'
+                    ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30'
+                    : 'border-[var(--border)] hover:bg-[var(--table-header-bg)] text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-amber-500 shadow-xs" />
+                <div>
+                  <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    Preliminary Contact
+                    <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                      Unapproached
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    Prospect not yet met or interviewed. Stored for research, market sizing, and initial outreach.
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setValue('stage', 'INTERVIEWED', { shouldDirty: true })}
+                className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  watchedStage === 'INTERVIEWED'
+                    ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/20 text-indigo-900 dark:text-indigo-200 ring-2 ring-indigo-500/30'
+                    : 'border-[var(--border)] hover:bg-[var(--table-header-bg)] text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-indigo-500 shadow-xs" />
+                <div>
+                  <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                    Interviewed Contact
+                    <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">
+                      Active PIC
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                    Contact who has already been met or interviewed. Assigned to an active PIC for relationship building.
+                  </p>
+                </div>
+              </button>
+            </div>
+            <input type="hidden" {...register('stage')} />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             {/* Contact Name */}
             <div>
               <label htmlFor="contact-name" className="block text-xs font-semibold mb-1" style={{ color: 'var(--text)' }}>
@@ -304,6 +380,84 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                 </p>
               )}
             </div>
+
+            {/* Department */}
+            <div>
+              <label htmlFor="contact-department" className="block text-xs font-semibold mb-1" style={{ color: 'var(--text)' }}>
+                Department
+              </label>
+              <input
+                id="contact-department"
+                type="text"
+                list="contact-departments-list"
+                placeholder="e.g. Clinical Operations, Strategy"
+                {...register('department')}
+                style={{
+                  backgroundColor: 'var(--input-bg)',
+                  color: 'var(--text)',
+                  borderColor: 'var(--input-border)',
+                }}
+                className="w-full px-3.5 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-[var(--btn-primary)]"
+              />
+              <datalist id="contact-departments-list">
+                {lookups?.departments.map((dept) => (
+                  <option key={dept} value={dept} />
+                ))}
+              </datalist>
+            </div>
+
+            {/* Country */}
+            <div>
+              <label htmlFor="contact-country" className="block text-xs font-semibold mb-1" style={{ color: 'var(--text)' }}>
+                Country / Region
+              </label>
+              <input
+                id="contact-country"
+                type="text"
+                list="contact-countries-list"
+                placeholder="e.g. Singapore, Thailand, Japan"
+                {...register('country')}
+                style={{
+                  backgroundColor: 'var(--input-bg)',
+                  color: 'var(--text)',
+                  borderColor: 'var(--input-border)',
+                }}
+                className="w-full px-3.5 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-[var(--btn-primary)]"
+              />
+              <datalist id="contact-countries-list">
+                {lookups?.countries.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+
+            {/* Interview Date (conditionally highlighted for Interviewed stage) */}
+            {watchedStage === 'INTERVIEWED' && (
+              <div className="md:col-span-2 p-3 rounded-lg border border-indigo-200/60 dark:border-indigo-900/40 bg-indigo-50/40 dark:bg-indigo-950/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-indigo-500" />
+                  <div>
+                    <label htmlFor="contact-interviewDate" className="block text-xs font-semibold text-indigo-950 dark:text-indigo-200">
+                      Initial Interview / Meeting Date
+                    </label>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Date when this contact was first met or interviewed.
+                    </p>
+                  </div>
+                </div>
+                <input
+                  id="contact-interviewDate"
+                  type="date"
+                  {...register('interviewDate')}
+                  style={{
+                    backgroundColor: 'var(--input-bg)',
+                    color: 'var(--text)',
+                    borderColor: 'var(--input-border)',
+                  }}
+                  className="px-3 py-1.5 text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            )}
           </div>
         </div>
 

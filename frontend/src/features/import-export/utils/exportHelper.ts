@@ -185,6 +185,9 @@ export function mapContactToExportRow(contact: import('../../../types/contact').
   return {
     'Name*': contact.name,
     'Company*': contact.companyName || '',
+    Stage: contact.stage || 'PRELIMINARY',
+    Country: contact.country || '',
+    Department: contact.department || '',
     'Target role': contact.targetRole || '',
     'Persona category': contact.personaCategory || '',
     'Role keyword': contact.roleKeyword || '',

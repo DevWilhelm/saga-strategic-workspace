@@ -10,6 +10,9 @@ export type Tier = 'TIER_1' | 'TIER_2' | 'TIER_3';
 
 export type DealSide = 'BUY_SIDE' | 'SELL_SIDE';
 
+export const ACCOUNT_STAGES = ['PRELIMINARY', 'INTERVIEWED'] as const;
+export type AccountStage = (typeof ACCOUNT_STAGES)[number];
+
 // TODO: Status values are TBD pending backend confirmation
 export const ACCOUNT_STATUS_OPTIONS = ['ACTIVE', 'INACTIVE'] as const;
 export type AccountStatus = (typeof ACCOUNT_STATUS_OPTIONS)[number];
@@ -17,6 +20,7 @@ export type AccountStatus = (typeof ACCOUNT_STATUS_OPTIONS)[number];
 export interface Account {
   id: string;
   name: string;
+  stage: AccountStage;
   businessLineId: string;
   businessLine: BusinessLineSummary;
   country: string;
@@ -39,6 +43,7 @@ export interface Account {
 export interface AccountListItem {
   id: string;
   name: string;
+  stage: AccountStage;
   businessLineId: string;
   businessLine: BusinessLineSummary;
   categoryName: string;
@@ -74,6 +79,7 @@ export interface AccountDetail extends Account {
 
 export interface AccountFilters {
   q?: string;
+  stage?: AccountStage;
   businessLineId?: string;
   businessLine?: string;
   categoryId?: string;
@@ -99,6 +105,7 @@ export interface PaginatedAccountsResponse {
 
 export interface CreateAccountDTO {
   name: string;
+  stage?: AccountStage;
   businessLineId: string;
   businessLine?: string | BusinessLineSummary;
   country?: string | null;
@@ -169,6 +176,7 @@ export interface AccountImportRowPayload {
   sourceRef?: string | null;
   note?: string | null;
   status?: AccountStatus;
+  stage?: AccountStage;
 }
 
 export interface AccountImportPayload {

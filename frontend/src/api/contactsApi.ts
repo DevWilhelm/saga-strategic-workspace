@@ -34,6 +34,9 @@ export const contactsApi = {
 
     if (filters.q) params.set('q', filters.q);
     if (filters.companyId) params.set('companyId', filters.companyId);
+    if (filters.stage) params.set('stage', filters.stage);
+    if (filters.country) params.set('country', filters.country);
+    if (filters.department) params.set('department', filters.department);
     if (filters.tier) params.set('tier', filters.tier);
     if (filters.relationshipStatus) params.set('relationshipStatus', filters.relationshipStatus);
     if (filters.status) params.set('status', filters.status);
@@ -45,6 +48,12 @@ export const contactsApi = {
     if (filters.sort) params.set('sort', filters.sort);
 
     const response = await apiClient.get<PaginatedContactsResponse>('/contacts', { params });
+    return response.data;
+  },
+
+  // 1b. GET /api/contacts/lookups (Distinct Countries & Departments)
+  getContactLookups: async (): Promise<{ countries: string[]; departments: string[] }> => {
+    const response = await apiClient.get<{ countries: string[]; departments: string[] }>('/contacts/lookups');
     return response.data;
   },
 

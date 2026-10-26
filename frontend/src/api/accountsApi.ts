@@ -20,6 +20,7 @@ export const accountsApi = {
     const params = new URLSearchParams();
 
     if (filters.q) params.set('q', filters.q);
+    if (filters.stage) params.set('stage', filters.stage);
     if (filters.businessLineId) params.set('businessLine', filters.businessLineId);
     else if (filters.businessLine) params.set('businessLine', filters.businessLine);
     if (filters.categoryId) params.set('categoryId', filters.categoryId);
@@ -93,6 +94,7 @@ export const accountsApi = {
   ): Promise<{ blob: Blob; filename: string }> => {
     const params = new URLSearchParams();
     if (filters.q) params.set('q', filters.q);
+    if (filters.stage) params.set('stage', filters.stage);
     if (filters.businessLineId) params.set('businessLine', filters.businessLineId);
     else if (filters.businessLine) params.set('businessLine', filters.businessLine);
     if (filters.categoryId) params.set('categoryId', filters.categoryId);
