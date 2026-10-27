@@ -14,6 +14,7 @@ public class AppProperties {
     private final Cors cors = new Cors();
     private final Api api = new Api();
     private final Security security = new Security();
+    private final Upload upload = new Upload();
 
     @Getter
     @Setter
@@ -53,6 +54,12 @@ public class AppProperties {
     public static class Credential {
         private String email;
         private String password;
+    }
+
+    @Getter
+    @Setter
+    public static class Upload {
+        private String dir = "uploads";
     }
 }
 
