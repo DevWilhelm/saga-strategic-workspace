@@ -1,7 +1,9 @@
 package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.CreateServiceRequest;
+import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.ServiceResponse;
+import com.rin.sagasia.dto.StatusUpdateRequest;
 import com.rin.sagasia.dto.UpdateServiceRequest;
 import com.rin.sagasia.service.ServiceEntityService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -27,10 +30,25 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Service Management", description = "CRUD operations for CRM services")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class ServiceController {
 
     private final ServiceEntityService serviceEntityService;
+
+    @GetMapping("/options")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get service options", description = "Returns active services for dropdowns.")
+    public ResponseEntity<List<LookupOptionResponse>> getServiceOptions() {
+        return ResponseEntity.ok(serviceEntityService.getServiceOptions());
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update service status", description = "Activate or deactivate a service.")
+    public ResponseEntity<ServiceResponse> updateServiceStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody StatusUpdateRequest request) {
+        return ResponseEntity.ok(serviceEntityService.updateServiceStatus(id, request.status()));
+    }
 
     @PostMapping
     @Operation(summary = "Create service", description = "Creates a new CRM service.")

@@ -29,6 +29,7 @@ public class UserDataInitializer implements CommandLineRunner {
                     .name("Administrator")
                     .code("ADM-001")
                     .displayName("Admin")
+                    .username("admin")
                     .email(adminEmail)
                     .password(passwordEncoder.encode(adminPassword))
                     .role(Role.ADMIN)

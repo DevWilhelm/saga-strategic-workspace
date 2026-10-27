@@ -12,8 +12,10 @@ import java.util.UUID;
 @Repository
 public interface FollowUpRepository extends JpaRepository<FollowUp, UUID> {
     List<FollowUp> findByContactId(UUID contactId);
+    List<FollowUp> findByContactIdOrderByDueDateAsc(UUID contactId);
     Page<FollowUp> findByContactId(UUID contactId, Pageable pageable);
     List<FollowUp> findByOwnerId(UUID ownerId);
     Page<FollowUp> findByOwnerId(UUID ownerId, Pageable pageable);
+    List<FollowUp> findByContactCompanyIdOrderByDueDateAsc(UUID companyId);
 }
 

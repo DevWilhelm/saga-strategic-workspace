@@ -1,6 +1,7 @@
 package com.rin.sagasia.service.impl;
 
 import com.rin.sagasia.dto.CreateServiceRequest;
+import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.ServiceResponse;
 import com.rin.sagasia.dto.UpdateServiceRequest;
 import com.rin.sagasia.entity.Service;
@@ -49,6 +50,24 @@ public class ServiceEntityServiceImpl implements ServiceEntityService {
     @Transactional(readOnly = true)
     public List<ServiceResponse> getAllServices() {
         return serviceRepository.findAll().stream().map(this::toServiceResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LookupOptionResponse> getServiceOptions() {
+        return serviceRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
+                .stream()
+                .map(s -> new LookupOptionResponse(s.getId().toString(), s.getName()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public ServiceResponse updateServiceStatus(UUID id, CommonStatus status) {
+        Service service = serviceRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + id));
+        service.setStatus(status);
+        return toServiceResponse(serviceRepository.save(service));
     }
 
     @Override

@@ -294,89 +294,110 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 
 ## 6. REST API Endpoints Specification
 
-### Authentication (`/api/auth/**`)
+### Authentication (`/api/auth/**`) & Current User (`/api/me/**`)
 
 | Method | Endpoint | Access | Summary |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | Public | Authenticates user via name or email; returns access token, refresh token, and user summary. |
 | `POST` | `/api/auth/refresh` | Public | Exchanges a valid refresh token for a new access token and refresh token (active users only). |
 | `GET` | `/api/auth/me` | Authenticated | Retrieves current authenticated user's profile details. |
+| `GET` | `/api/me` | Authenticated | Retrieves current authenticated user profile, permissions, and authorities. |
+| `PUT` | `/api/me` | Authenticated | Updates current authenticated user profile details. |
+| `POST` | `/api/me/change-password` | Authenticated | Changes current user's password. |
+| `POST` | `/api/me/photo` | Authenticated | Uploads current user's profile photo. |
+| `DELETE` | `/api/me/photo` | Authenticated | Removes current user's profile photo. |
 
 ### User Management (`/api/users/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/users` | `ROLE_ADMIN` | Creates a new user with BCrypt hashed password and optional code. | `201 Created` |
-| `GET` | `/api/users` | `ROLE_ADMIN` | Returns a paginated list of all users (`page`, `size`, `sort`). | `200 OK` |
-| `GET` | `/api/users/{id}` | `ROLE_ADMIN` | Retrieves a single user profile by UUID. | `200 OK` |
-| `PUT` | `/api/users/{id}` | `ROLE_ADMIN` | Updates user details, code, role, status, or resets password. | `200 OK` |
-| `DELETE` | `/api/users/{id}` | `ROLE_ADMIN` | Permanently removes a user by UUID. | `204 No Content` |
+| `POST` | `/api/users` | `ADMIN`, `SUPER_ADMIN` | Creates a new user with BCrypt hashed password and optional code. | `201 Created` |
+| `GET` | `/api/users` | `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all users (`page`, `size`, `sort`). | `200 OK` |
+| `GET` | `/api/users/options` | Authenticated | Returns active users for dropdowns (`id`, `name`, `code`, `photoUrl`). | `200 OK` |
+| `GET` | `/api/users/{id}` | `ADMIN`, `SUPER_ADMIN` | Retrieves a single user profile by UUID. | `200 OK` |
+| `PUT` | `/api/users/{id}` | `ADMIN`, `SUPER_ADMIN` | Updates user details, code, role, status, or resets password. | `200 OK` |
+| `PATCH` | `/api/users/{id}/status` | `ADMIN`, `SUPER_ADMIN` | Quick toggle between ACTIVE / INACTIVE status (prevents self-deactivation). | `200 OK` |
+| `POST` | `/api/users/{id}/reset-password` | `ADMIN`, `SUPER_ADMIN` | Resets a managed user's password. | `204 No Content` |
+| `DELETE` | `/api/users/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently removes a user by UUID. | `204 No Content` |
 
 ### Category Management (`/api/categories/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/categories` | `ROLE_ADMIN` | Creates a new industry/account category. | `201 Created` |
-| `GET` | `/api/categories` | `ROLE_ADMIN` | Returns a paginated list of all categories. | `200 OK` |
-| `GET` | `/api/categories/{id}` | `ROLE_ADMIN` | Retrieves a single category by UUID. | `200 OK` |
-| `PUT` | `/api/categories/{id}` | `ROLE_ADMIN` | Updates category name, description, or status. | `200 OK` |
-| `DELETE` | `/api/categories/{id}` | `ROLE_ADMIN` | Permanently deletes a category by UUID. | `204 No Content` |
+| `POST` | `/api/categories` | `ADMIN`, `SUPER_ADMIN` | Creates a new industry/account category. | `201 Created` |
+| `GET` | `/api/categories` | `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all categories. | `200 OK` |
+| `GET` | `/api/categories/options` | Authenticated | Returns active categories for form dropdowns. | `200 OK` |
+| `GET` | `/api/categories/{id}` | `ADMIN`, `SUPER_ADMIN` | Retrieves a single category by UUID. | `200 OK` |
+| `PUT` | `/api/categories/{id}` | `ADMIN`, `SUPER_ADMIN` | Updates category name, description, or status. | `200 OK` |
+| `PATCH` | `/api/categories/{id}/status` | `ADMIN`, `SUPER_ADMIN` | Updates category status. | `200 OK` |
+| `DELETE` | `/api/categories/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a category by UUID. | `204 No Content` |
 
 ### Sub-Category Management (`/api/sub-categories/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/sub-categories` | `ROLE_ADMIN` | Creates a new sub-category linked to a parent category. | `201 Created` |
-| `GET` | `/api/sub-categories` | `ROLE_ADMIN` | Returns a paginated list of all sub-categories. | `200 OK` |
-| `GET` | `/api/sub-categories/by-category/{categoryId}` | `ROLE_ADMIN` | Lists all sub-categories belonging to a parent category. | `200 OK` |
-| `GET` | `/api/sub-categories/{id}` | `ROLE_ADMIN` | Retrieves a single sub-category by UUID. | `200 OK` |
-| `PUT` | `/api/sub-categories/{id}` | `ROLE_ADMIN` | Updates sub-category name, parent, description, or status. | `200 OK` |
-| `DELETE` | `/api/sub-categories/{id}` | `ROLE_ADMIN` | Permanently deletes a sub-category by UUID. | `204 No Content` |
+| `POST` | `/api/sub-categories` | `ADMIN`, `SUPER_ADMIN` | Creates a new sub-category linked to a parent category. | `201 Created` |
+| `GET` | `/api/sub-categories` | `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all sub-categories. | `200 OK` |
+| `GET` | `/api/sub-categories/options` | Authenticated | Returns active sub-categories (optionally filtered by `categoryId`). | `200 OK` |
+| `GET` | `/api/sub-categories/by-category/{categoryId}` | `ADMIN`, `SUPER_ADMIN` | Lists all sub-categories belonging to a parent category. | `200 OK` |
+| `GET` | `/api/sub-categories/{id}` | `ADMIN`, `SUPER_ADMIN` | Retrieves a single sub-category by UUID. | `200 OK` |
+| `PUT` | `/api/sub-categories/{id}` | `ADMIN`, `SUPER_ADMIN` | Updates sub-category name, parent, description, or status. | `200 OK` |
+| `PATCH` | `/api/sub-categories/{id}/status` | `ADMIN`, `SUPER_ADMIN` | Updates sub-category status. | `200 OK` |
+| `DELETE` | `/api/sub-categories/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a sub-category by UUID. | `204 No Content` |
 
 ### Service Management (`/api/services/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/services` | `ROLE_ADMIN` | Creates a new CRM offering / advisory service. | `201 Created` |
-| `GET` | `/api/services` | `ROLE_ADMIN` | Returns a paginated list of all services. | `200 OK` |
-| `GET` | `/api/services/{id}` | `ROLE_ADMIN` | Retrieves a single service by UUID. | `200 OK` |
-| `PUT` | `/api/services/{id}` | `ROLE_ADMIN` | Updates service name, description, or status. | `200 OK` |
-| `DELETE` | `/api/services/{id}` | `ROLE_ADMIN` | Permanently deletes a service by UUID. | `204 No Content` |
+| `POST` | `/api/services` | `ADMIN`, `SUPER_ADMIN` | Creates a new CRM offering / advisory service. | `201 Created` |
+| `GET` | `/api/services` | `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all services. | `200 OK` |
+| `GET` | `/api/services/options` | Authenticated | Returns active services for dropdowns. | `200 OK` |
+| `GET` | `/api/services/{id}` | `ADMIN`, `SUPER_ADMIN` | Retrieves a single service by UUID. | `200 OK` |
+| `PUT` | `/api/services/{id}` | `ADMIN`, `SUPER_ADMIN` | Updates service name, description, or status. | `200 OK` |
+| `PATCH` | `/api/services/{id}/status` | `ADMIN`, `SUPER_ADMIN` | Updates service status. | `200 OK` |
+| `DELETE` | `/api/services/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a service by UUID. | `204 No Content` |
 
 ### Account Management (`/api/accounts/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/accounts` | `ROLE_ADMIN` | Creates a new account/company with category, owner, and deal side. | `201 Created` |
-| `GET` | `/api/accounts` | `ROLE_ADMIN` | Returns a paginated list of all accounts. | `200 OK` |
-| `GET` | `/api/accounts/by-owner/{ownerId}` | `ROLE_ADMIN` | Lists all accounts managed by a specific owner user. | `200 OK` |
-| `GET` | `/api/accounts/{id}` | `ROLE_ADMIN` | Retrieves a single account by UUID. | `200 OK` |
-| `PUT` | `/api/accounts/{id}` | `ROLE_ADMIN` | Updates account fields, tier, deal side, relations, and notes. | `200 OK` |
-| `DELETE` | `/api/accounts/{id}` | `ROLE_ADMIN` | Permanently deletes an account by UUID. | `204 No Content` |
+| `POST` | `/api/accounts` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new account/company with category, owner, and deal side. | `201 Created` |
+| `GET` | `/api/accounts` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all accounts. | `200 OK` |
+| `GET` | `/api/accounts/lookups` | Authenticated | Returns reference metadata for account forms and filter dropdowns. | `200 OK` |
+| `GET` | `/api/accounts/by-owner/{ownerId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all accounts managed by a specific owner user. | `200 OK` |
+| `GET` | `/api/accounts/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Retrieves a single account by UUID. | `200 OK` |
+| `GET` | `/api/accounts/{id}/contacts` | Authenticated | Retrieves contacts associated with the given account. | `200 OK` |
+| `GET` | `/api/accounts/{id}/notes` | Authenticated | Retrieves historical activity notes for the given account. | `200 OK` |
+| `POST` | `/api/accounts/{id}/notes` | Authenticated | Appends a new historical activity note to the account. | `201 Created` |
+| `GET` | `/api/accounts/{id}/deals` | Authenticated | Retrieves deal pipeline records for the account. | `200 OK` |
+| `PUT` | `/api/accounts/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates account fields, tier, deal side, relations, and notes. | `200 OK` |
+| `DELETE` | `/api/accounts/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes an account by UUID. | `204 No Content` |
 
 ### Contact Management (`/api/contacts/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/contacts` | `ROLE_ADMIN` | Creates a new business contact associated with a company. | `201 Created` |
-| `GET` | `/api/contacts` | `ROLE_ADMIN` | Returns a paginated list of all contacts. | `200 OK` |
-| `GET` | `/api/contacts/by-company/{companyId}` | `ROLE_ADMIN` | Lists all contacts belonging to an account / company. | `200 OK` |
-| `GET` | `/api/contacts/by-owner/{ownerId}` | `ROLE_ADMIN` | Lists all contacts assigned to an owner user. | `200 OK` |
-| `GET` | `/api/contacts/{id}` | `ROLE_ADMIN` | Retrieves a single contact by UUID. | `200 OK` |
-| `PUT` | `/api/contacts/{id}` | `ROLE_ADMIN` | Updates contact details, role, tier, and relationship status. | `200 OK` |
-| `DELETE` | `/api/contacts/{id}` | `ROLE_ADMIN` | Permanently deletes a contact by UUID. | `204 No Content` |
+| `POST` | `/api/contacts` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new business contact associated with a company. | `201 Created` |
+| `GET` | `/api/contacts` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all contacts. | `200 OK` |
+| `GET` | `/api/contacts/options` | Authenticated | Returns active open contacts for dropdowns. | `200 OK` |
+| `GET` | `/api/contacts/by-company/{companyId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all contacts belonging to an account / company. | `200 OK` |
+| `GET` | `/api/contacts/by-owner/{ownerId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all contacts assigned to an owner user. | `200 OK` |
+| `GET` | `/api/contacts/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Retrieves a single contact by UUID. | `200 OK` |
+| `PUT` | `/api/contacts/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates contact details, role, tier, and relationship status. | `200 OK` |
+| `DELETE` | `/api/contacts/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a contact by UUID. | `204 No Content` |
 
 ### Follow-Up Management (`/api/follow-ups/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/follow-ups` | `ROLE_ADMIN` | Logs a new follow-up activity with due date and action item. | `201 Created` |
-| `GET` | `/api/follow-ups` | `ROLE_ADMIN` | Returns a paginated list of all follow-up records. | `200 OK` |
-| `GET` | `/api/follow-ups/by-contact/{contactId}` | `ROLE_ADMIN` | Lists all follow-up records for a specific contact. | `200 OK` |
-| `GET` | `/api/follow-ups/by-owner/{ownerId}` | `ROLE_ADMIN` | Lists all follow-up records assigned to an owner user. | `200 OK` |
-| `GET` | `/api/follow-ups/{id}` | `ROLE_ADMIN` | Retrieves a single follow-up by UUID. | `200 OK` |
-| `PUT` | `/api/follow-ups/{id}` | `ROLE_ADMIN` | Updates follow-up schedule, period, action, or remarks. | `200 OK` |
-| `DELETE` | `/api/follow-ups/{id}` | `ROLE_ADMIN` | Permanently deletes a follow-up record by UUID. | `204 No Content` |
+| `POST` | `/api/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Logs a new follow-up activity with due date and action item. | `201 Created` |
+| `GET` | `/api/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all follow-up records. | `200 OK` |
+| `GET` | `/api/follow-ups/counts` | Authenticated | Returns summary counts by state (`overdue`, `today`, `week`, `upcoming`, `all`). | `200 OK` |
+| `GET` | `/api/follow-ups/by-contact/{contactId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all follow-up records for a specific contact. | `200 OK` |
+| `GET` | `/api/follow-ups/by-owner/{ownerId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all follow-up records assigned to an owner user. | `200 OK` |
+| `GET` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Retrieves a single follow-up by UUID. | `200 OK` |
+| `PUT` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates follow-up schedule, period, action, or remarks. | `200 OK` |
+| `DELETE` | `/api/follow-ups/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a follow-up record by UUID. | `204 No Content` |
 
 ---
 

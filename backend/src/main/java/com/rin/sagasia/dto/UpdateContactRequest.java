@@ -40,6 +40,9 @@ public record UpdateContactRequest(
         String email,
 
         @Schema(description = "Phone number", example = "+6591234567")
+        String phone,
+
+        @Schema(description = "Phone number (alias)", example = "+6591234567")
         String phoneNo,
 
         @Schema(description = "Target angle", example = "Cross-border tech acquisition")
@@ -71,5 +74,34 @@ public record UpdateContactRequest(
 
         @Schema(description = "Updated date", example = "2026-10-24")
         LocalDate updatedDate
-) {}
+) {
+    public UpdateContactRequest(
+            String name,
+            UUID companyId,
+            String targetRole,
+            String personaCategory,
+            String roleKeyword,
+            Tier tier,
+            String linkedinSearchName,
+            String linkedinProfileUrl,
+            String email,
+            String phoneNo,
+            String targetAngle,
+            ContactStatus status,
+            String nextStep,
+            UUID ownerId,
+            String note,
+            RelationshipStatus relationshipStatus,
+            Boolean isClosed,
+            String remark,
+            UUID updatedBy,
+            LocalDate updatedDate
+    ) {
+        this(name, companyId, targetRole, personaCategory, roleKeyword, tier, linkedinSearchName, linkedinProfileUrl, email, phoneNo, phoneNo, targetAngle, status, nextStep, ownerId, note, relationshipStatus, isClosed, remark, updatedBy, updatedDate);
+    }
+
+    public String getEffectivePhone() {
+        return phone != null && !phone.isBlank() ? phone : phoneNo;
+    }
+}
 

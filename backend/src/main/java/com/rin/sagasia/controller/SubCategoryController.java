@@ -1,6 +1,8 @@
 package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.CreateSubCategoryRequest;
+import com.rin.sagasia.dto.LookupOptionResponse;
+import com.rin.sagasia.dto.StatusUpdateRequest;
 import com.rin.sagasia.dto.SubCategoryResponse;
 import com.rin.sagasia.dto.UpdateSubCategoryRequest;
 import com.rin.sagasia.service.SubCategoryService;
@@ -28,10 +30,26 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Sub-Category Management", description = "CRUD operations for CRM sub-categories")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class SubCategoryController {
 
     private final SubCategoryService subCategoryService;
+
+    @GetMapping("/options")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get sub-category options", description = "Returns active sub-categories for dropdowns, optionally filtered by categoryId.")
+    public ResponseEntity<List<LookupOptionResponse>> getSubCategoryOptions(
+            @RequestParam(required = false) UUID categoryId) {
+        return ResponseEntity.ok(subCategoryService.getSubCategoryOptions(categoryId));
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update sub-category status", description = "Activate or deactivate a sub-category.")
+    public ResponseEntity<SubCategoryResponse> updateSubCategoryStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody StatusUpdateRequest request) {
+        return ResponseEntity.ok(subCategoryService.updateSubCategoryStatus(id, request.status()));
+    }
 
     @PostMapping
     @Operation(summary = "Create sub-category", description = "Creates a new sub-category under a parent category.")

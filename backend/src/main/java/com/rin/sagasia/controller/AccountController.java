@@ -1,8 +1,7 @@
 package com.rin.sagasia.controller;
 
-import com.rin.sagasia.dto.AccountResponse;
-import com.rin.sagasia.dto.CreateAccountRequest;
-import com.rin.sagasia.dto.UpdateAccountRequest;
+import com.rin.sagasia.dto.*;
+import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,6 +17,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -28,10 +28,47 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Account Management", description = "CRUD operations for CRM accounts / companies")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('MEMBER', 'ADMIN', 'SUPER_ADMIN')")
 public class AccountController {
 
     private final AccountService accountService;
+
+    @GetMapping("/lookups")
+    @Operation(summary = "Get account lookups", description = "Returns reference metadata for account forms and filters.")
+    public ResponseEntity<AccountLookupsResponse> getAccountLookups(
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(accountService.getAccountLookups(principal));
+    }
+
+    @GetMapping("/{id}/contacts")
+    @Operation(summary = "Get contacts of an account", description = "Returns all contacts associated with the given account.")
+    public ResponseEntity<List<AccountContactResponse>> getAccountContacts(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(accountService.getAccountContacts(id));
+    }
+
+    @GetMapping("/{id}/notes")
+    @Operation(summary = "Get account history notes", description = "Returns historical activity notes for the given account.")
+    public ResponseEntity<List<AccountNoteResponse>> getAccountNotes(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(accountService.getAccountNotes(id));
+    }
+
+    @PostMapping("/{id}/notes")
+    @Operation(summary = "Add account history note", description = "Appends a new historical activity note to the given account.")
+    public ResponseEntity<AccountNoteResponse> addAccountNote(
+            @PathVariable UUID id,
+            @Valid @RequestBody CreateAccountNoteRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(accountService.addAccountNote(id, request.text(), principal));
+    }
+
+    @GetMapping("/{id}/deals")
+    @Operation(summary = "Get account deals", description = "Returns deals associated with the given account.")
+    public ResponseEntity<List<AccountDealResponse>> getAccountDeals(
+            @PathVariable UUID id) {
+        return ResponseEntity.ok(accountService.getAccountDeals(id));
+    }
 
     @PostMapping
     @Operation(summary = "Create account", description = "Creates a new CRM account/company record.")

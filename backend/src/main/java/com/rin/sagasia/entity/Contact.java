@@ -40,7 +40,8 @@ public class Contact extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "tier")
-    private Tier tier;
+    @Builder.Default
+    private Tier tier = Tier.TIER_2;
 
     @Column(name = "linkedin_search_name")
     private String linkedinSearchName;
@@ -51,6 +52,9 @@ public class Contact extends BaseEntity {
     @Column(name = "email")
     private String email;
 
+    @Column(name = "phone")
+    private String phone;
+
     @Column(name = "phone_no")
     private String phoneNo;
 
@@ -60,7 +64,7 @@ public class Contact extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     @Builder.Default
-    private ContactStatus status = ContactStatus.TBD;
+    private ContactStatus status = ContactStatus.ACTIVE;
 
     @Column(name = "next_step")
     private String nextStep;
@@ -74,7 +78,8 @@ public class Contact extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "relationship_status")
-    private RelationshipStatus relationshipStatus;
+    @Builder.Default
+    private RelationshipStatus relationshipStatus = RelationshipStatus.WARM;
 
     @Column(name = "is_closed", nullable = false)
     @Builder.Default

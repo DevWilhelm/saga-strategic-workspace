@@ -1,8 +1,9 @@
 package com.rin.sagasia.controller;
 
-import com.rin.sagasia.dto.CreateUserRequest;
-import com.rin.sagasia.dto.UpdateUserRequest;
-import com.rin.sagasia.dto.UserResponse;
+import com.rin.sagasia.dto.*;
+import com.rin.sagasia.enums.Role;
+import com.rin.sagasia.enums.UserStatus;
+import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,8 +19,10 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -27,10 +30,36 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "User Management", description = "Admin CRUD operations for CRM user accounts")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class UserController {
 
     private final UserService userService;
+
+    @GetMapping("/options")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get user options", description = "Returns active users for dropdowns.")
+    public ResponseEntity<List<UserOptionResponse>> getUserOptions() {
+        return ResponseEntity.ok(userService.getUserOptions());
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update user status", description = "Activate or deactivate a user.")
+    public ResponseEntity<UserResponse> updateUserStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody UserStatusUpdateRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UUID currentActorId = principal != null ? principal.getId() : null;
+        return ResponseEntity.ok(userService.updateUserStatus(id, request.status(), currentActorId));
+    }
+
+    @PostMapping("/{id}/reset-password")
+    @Operation(summary = "Reset user password", description = "Reset password for a user.")
+    public ResponseEntity<Void> resetPassword(
+            @PathVariable UUID id,
+            @Valid @RequestBody ResetPasswordRequest request) {
+        userService.resetPassword(id, request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
 
     @PostMapping
     @Operation(summary = "Create user", description = "Creates a new CRM user with encoded password. Admin role required.")
@@ -53,9 +82,13 @@ public class UserController {
             @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role")
     })
     public ResponseEntity<Page<UserResponse>> getAllUsers(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Role role,
+            @RequestParam(required = false) UserStatus status,
+            @RequestParam(required = false) UUID managerId,
             @Parameter(description = "Pagination parameters (e.g. page=0, size=20, sort=createdAt,desc)")
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(userService.getAllUsers(pageable));
+        return ResponseEntity.ok(userService.getAllUsers(q, role, status, managerId, pageable));
     }
 
     @GetMapping("/{id}")

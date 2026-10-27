@@ -1,8 +1,11 @@
 package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.CreateFollowUpRequest;
+import com.rin.sagasia.dto.FollowUpCountsResponse;
 import com.rin.sagasia.dto.FollowUpResponse;
+import com.rin.sagasia.dto.LogContactRequest;
 import com.rin.sagasia.dto.UpdateFollowUpRequest;
+import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.FollowUpService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -18,6 +21,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -28,10 +32,18 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Follow-Up Management", description = "CRUD operations for contact follow-up activities and schedules")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('MEMBER', 'ADMIN', 'SUPER_ADMIN')")
 public class FollowUpController {
 
     private final FollowUpService followUpService;
+
+    @GetMapping("/counts")
+    @Operation(summary = "Get follow-up counts", description = "Returns follow-up counts by state (overdue, today, week, upcoming, all).")
+    public ResponseEntity<FollowUpCountsResponse> getFollowUpCounts(
+            @RequestParam(required = false) String ownerId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(followUpService.getFollowUpCounts(ownerId, principal));
+    }
 
     @PostMapping
     @Operation(summary = "Create follow-up", description = "Creates a new follow-up activity record.")
@@ -54,9 +66,21 @@ public class FollowUpController {
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<Page<FollowUpResponse>> getAllFollowUps(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String ownerId,
             @Parameter(description = "Pagination parameters")
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(followUpService.getAllFollowUps(pageable));
+            @PageableDefault(size = 20) Pageable pageable,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(followUpService.getAllFollowUps(q, state, ownerId, pageable, principal));
+    }
+
+    @PostMapping("/{id}/log-contact")
+    @Operation(summary = "Log contact and schedule next due date for a follow-up")
+    public ResponseEntity<FollowUpResponse> logContact(
+            @PathVariable UUID id,
+            @Valid @RequestBody LogContactRequest request) {
+        return ResponseEntity.ok(followUpService.logContact(id, request));
     }
 
     @GetMapping("/by-contact/{contactId}")

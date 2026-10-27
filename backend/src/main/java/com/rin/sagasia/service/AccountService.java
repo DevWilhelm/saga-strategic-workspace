@@ -1,8 +1,7 @@
 package com.rin.sagasia.service;
 
-import com.rin.sagasia.dto.AccountResponse;
-import com.rin.sagasia.dto.CreateAccountRequest;
-import com.rin.sagasia.dto.UpdateAccountRequest;
+import com.rin.sagasia.dto.*;
+import com.rin.sagasia.security.UserPrincipal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -14,7 +13,11 @@ public interface AccountService {
     Page<AccountResponse> getAllAccounts(Pageable pageable);
     List<AccountResponse> getAccountsByOwner(UUID ownerId);
     AccountResponse getAccountById(UUID id);
+    AccountLookupsResponse getAccountLookups(UserPrincipal principal);
+    List<AccountContactResponse> getAccountContacts(UUID accountId);
+    List<AccountNoteResponse> getAccountNotes(UUID accountId);
+    AccountNoteResponse addAccountNote(UUID accountId, String text, UserPrincipal principal);
+    List<AccountDealResponse> getAccountDeals(UUID accountId);
     AccountResponse updateAccount(UUID id, UpdateAccountRequest request);
     void deleteAccount(UUID id);
 }
-

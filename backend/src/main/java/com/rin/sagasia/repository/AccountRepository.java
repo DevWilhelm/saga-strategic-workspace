@@ -16,6 +16,7 @@ import java.util.UUID;
 public interface AccountRepository extends JpaRepository<Account, UUID> {
     List<Account> findByOwnerId(UUID ownerId);
     Page<Account> findByOwnerId(UUID ownerId, Pageable pageable);
+    long countByOwnerId(UUID ownerId);
     List<Account> findByCategoryId(UUID categoryId);
     List<Account> findBySubCategoryId(UUID subCategoryId);
     List<Account> findByTier(Tier tier);

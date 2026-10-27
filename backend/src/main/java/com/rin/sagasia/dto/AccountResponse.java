@@ -47,7 +47,7 @@ public record AccountResponse(
         @Schema(description = "Owner User name")
         String ownerName,
 
-        @Schema(description = "Account status", example = "TBD")
+        @Schema(description = "Account status", example = "ACTIVE")
         AccountStatus status,
 
         @Schema(description = "Deal side", example = "BUY_SIDE")
@@ -93,6 +93,56 @@ public record AccountResponse(
         Instant createdAt,
 
         @Schema(description = "Entity last update timestamp")
-        Instant updatedAt
-) {}
+        Instant updatedAt,
 
+        @Schema(description = "Associated contact count", example = "2")
+        Integer contactCount,
+
+        @Schema(description = "Account note count", example = "1")
+        Integer noteCount,
+
+        @Schema(description = "Associated active deal count", example = "0")
+        Integer dealCount,
+
+        @Schema(description = "Earliest upcoming follow-up date", example = "2026-04-15")
+        LocalDate nextFollowUpDate,
+
+        @Schema(description = "Next scheduled action details")
+        NextActionInfo nextAction
+) {
+    public AccountResponse(
+            UUID id,
+            String name,
+            String businessLine,
+            String country,
+            String websiteUrl,
+            UUID categoryId,
+            String categoryName,
+            UUID subCategoryId,
+            String subCategoryName,
+            Tier tier,
+            UUID ownerId,
+            String ownerName,
+            AccountStatus status,
+            DealSide dealSide,
+            UUID serviceId,
+            String serviceName,
+            String sourceRef,
+            Long contactMapping,
+            String fundInfo,
+            String note,
+            UUID createdBy,
+            String createdByName,
+            LocalDate createdDate,
+            UUID updatedBy,
+            String updatedByName,
+            LocalDate updatedDate,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, name, businessLine, country, websiteUrl, categoryId, categoryName, subCategoryId, subCategoryName,
+                tier, ownerId, ownerName, status, dealSide, serviceId, serviceName, sourceRef, contactMapping,
+                fundInfo, note, createdBy, createdByName, createdDate, updatedBy, updatedByName, updatedDate,
+                createdAt, updatedAt, 0, 0, 0, null, null);
+    }
+}

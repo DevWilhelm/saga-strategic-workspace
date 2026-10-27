@@ -2,6 +2,8 @@ package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.CategoryResponse;
 import com.rin.sagasia.dto.CreateCategoryRequest;
+import com.rin.sagasia.dto.LookupOptionResponse;
+import com.rin.sagasia.dto.StatusUpdateRequest;
 import com.rin.sagasia.dto.UpdateCategoryRequest;
 import com.rin.sagasia.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -27,10 +30,25 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Category Management", description = "CRUD operations for CRM industry / account categories")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class CategoryController {
 
     private final CategoryService categoryService;
+
+    @GetMapping("/options")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get category options", description = "Returns active categories for dropdowns.")
+    public ResponseEntity<List<LookupOptionResponse>> getCategoryOptions() {
+        return ResponseEntity.ok(categoryService.getCategoryOptions());
+    }
+
+    @PatchMapping("/{id}/status")
+    @Operation(summary = "Update category status", description = "Activate or deactivate a category.")
+    public ResponseEntity<CategoryResponse> updateCategoryStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody StatusUpdateRequest request) {
+        return ResponseEntity.ok(categoryService.updateCategoryStatus(id, request.status()));
+    }
 
     @PostMapping
     @Operation(summary = "Create category", description = "Creates a new category. Admin role required.")

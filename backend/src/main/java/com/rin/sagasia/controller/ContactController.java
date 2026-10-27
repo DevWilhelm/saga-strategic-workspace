@@ -1,5 +1,6 @@
 package com.rin.sagasia.controller;
 
+import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
 import com.rin.sagasia.dto.CreateContactRequest;
 import com.rin.sagasia.dto.UpdateContactRequest;
@@ -28,10 +29,17 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Contact Management", description = "CRUD operations for CRM business contacts")
 @SecurityRequirement(name = "bearerAuth")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('MEMBER', 'ADMIN', 'SUPER_ADMIN')")
 public class ContactController {
 
     private final ContactService contactService;
+
+    @GetMapping("/options")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get contact options", description = "Returns active open contacts for dropdowns.")
+    public ResponseEntity<List<ContactOptionResponse>> getContactOptions() {
+        return ResponseEntity.ok(contactService.getContactOptions());
+    }
 
     @PostMapping
     @Operation(summary = "Create contact", description = "Creates a new contact record.")

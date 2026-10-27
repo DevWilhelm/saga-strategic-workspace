@@ -1,6 +1,7 @@
 package com.rin.sagasia.service.impl;
 
 import com.rin.sagasia.dto.CreateSubCategoryRequest;
+import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.SubCategoryResponse;
 import com.rin.sagasia.dto.UpdateSubCategoryRequest;
 import com.rin.sagasia.entity.Category;
@@ -57,6 +58,26 @@ public class SubCategoryServiceImpl implements SubCategoryService {
     @Transactional(readOnly = true)
     public List<SubCategoryResponse> getSubCategoriesByCategory(UUID categoryId) {
         return subCategoryRepository.findByCategoryId(categoryId).stream().map(this::toSubCategoryResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LookupOptionResponse> getSubCategoryOptions(UUID categoryId) {
+        List<SubCategory> list = (categoryId != null)
+                ? subCategoryRepository.findByCategoryIdAndStatusOrderByNameAsc(categoryId, CommonStatus.ACTIVE)
+                : subCategoryRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE);
+        return list.stream()
+                .map(sc -> new LookupOptionResponse(sc.getId().toString(), sc.getName()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public SubCategoryResponse updateSubCategoryStatus(UUID id, CommonStatus status) {
+        SubCategory subCategory = subCategoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("SubCategory not found with id: " + id));
+        subCategory.setStatus(status);
+        return toSubCategoryResponse(subCategoryRepository.save(subCategory));
     }
 
     @Override

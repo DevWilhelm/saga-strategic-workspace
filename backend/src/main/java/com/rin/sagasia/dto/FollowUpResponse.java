@@ -17,6 +17,12 @@ public record FollowUpResponse(
         @Schema(description = "Contact name")
         String contactName,
 
+        @Schema(description = "Company UUID")
+        UUID companyId,
+
+        @Schema(description = "Company name")
+        String companyName,
+
         @Schema(description = "Last contacted date")
         LocalDate lastContactedDate,
 
@@ -38,10 +44,29 @@ public record FollowUpResponse(
         @Schema(description = "Action to take")
         String action,
 
+        @Schema(description = "Follow-up relative state (overdue, today, week, upcoming)", example = "today")
+        String state,
+
         @Schema(description = "Creation timestamp")
         Instant createdAt,
 
         @Schema(description = "Last update timestamp")
         Instant updatedAt
-) {}
-
+) {
+    public FollowUpResponse(
+            UUID id,
+            UUID contactId,
+            String contactName,
+            LocalDate lastContactedDate,
+            Integer period,
+            LocalDate dueDate,
+            String descriptionRemark,
+            UUID ownerId,
+            String ownerName,
+            String action,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, contactId, contactName, null, null, lastContactedDate, period, dueDate, descriptionRemark, ownerId, ownerName, action, "upcoming", createdAt, updatedAt);
+    }
+}

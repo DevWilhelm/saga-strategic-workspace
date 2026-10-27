@@ -45,12 +45,15 @@ public record ContactResponse(
         String email,
 
         @Schema(description = "Phone number")
+        String phone,
+
+        @Schema(description = "Phone number (alias)")
         String phoneNo,
 
         @Schema(description = "Target angle")
         String targetAngle,
 
-        @Schema(description = "Contact status", example = "TBD")
+        @Schema(description = "Contact status", example = "ACTIVE")
         ContactStatus status,
 
         @Schema(description = "Next step")
@@ -96,6 +99,46 @@ public record ContactResponse(
         Instant createdAt,
 
         @Schema(description = "Last update timestamp")
-        Instant updatedAt
-) {}
+        Instant updatedAt,
 
+        @Schema(description = "Earliest upcoming follow-up date", example = "2026-04-15")
+        LocalDate nextFollowUpDate
+) {
+    public ContactResponse(
+            UUID id,
+            String name,
+            UUID companyId,
+            String companyName,
+            String targetRole,
+            String personaCategory,
+            String roleKeyword,
+            Tier tier,
+            String linkedinSearchName,
+            String linkedinProfileUrl,
+            String email,
+            String phoneNo,
+            String targetAngle,
+            ContactStatus status,
+            String nextStep,
+            UUID ownerId,
+            String ownerName,
+            String note,
+            RelationshipStatus relationshipStatus,
+            Boolean isClosed,
+            String remark,
+            UUID createdBy,
+            String createdByName,
+            LocalDate createdDate,
+            UUID updatedBy,
+            String updatedByName,
+            LocalDate updatedDate,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, name, companyId, companyName, targetRole, personaCategory, roleKeyword, tier,
+                linkedinSearchName, linkedinProfileUrl, email, phoneNo, phoneNo, targetAngle,
+                status, nextStep, ownerId, ownerName, note, relationshipStatus, isClosed, remark,
+                createdBy, createdByName, createdDate, updatedBy, updatedByName, updatedDate,
+                createdAt, updatedAt, null);
+    }
+}

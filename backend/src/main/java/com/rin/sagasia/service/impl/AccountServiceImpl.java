@@ -1,24 +1,35 @@
 package com.rin.sagasia.service.impl;
 
-import com.rin.sagasia.dto.AccountResponse;
-import com.rin.sagasia.dto.CreateAccountRequest;
-import com.rin.sagasia.dto.UpdateAccountRequest;
-import com.rin.sagasia.entity.*;
+import com.rin.sagasia.dto.*;
+import com.rin.sagasia.entity.Account;
+import com.rin.sagasia.entity.AccountNote;
+import com.rin.sagasia.entity.Category;
+import com.rin.sagasia.entity.Contact;
+import com.rin.sagasia.entity.FollowUp;
+import com.rin.sagasia.entity.Service;
+import com.rin.sagasia.entity.SubCategory;
+import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.AccountStatus;
+import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.enums.Role;
+import com.rin.sagasia.enums.UserStatus;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.*;
+import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
-@Service
+@org.springframework.stereotype.Service
 @RequiredArgsConstructor
 public class AccountServiceImpl implements AccountService {
 
@@ -27,6 +38,9 @@ public class AccountServiceImpl implements AccountService {
     private final SubCategoryRepository subCategoryRepository;
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
+    private final ContactRepository contactRepository;
+    private final FollowUpRepository followUpRepository;
+    private final AccountNoteRepository accountNoteRepository;
 
     @Override
     @Transactional
@@ -37,7 +51,7 @@ public class AccountServiceImpl implements AccountService {
                 .country(request.country())
                 .websiteUrl(request.websiteUrl())
                 .tier(request.tier())
-                .status(request.status() != null ? request.status() : AccountStatus.TBD)
+                .status(request.status() != null && request.status() != AccountStatus.TBD ? request.status() : AccountStatus.ACTIVE)
                 .dealSide(request.dealSide())
                 .sourceRef(request.sourceRef())
                 .contactMapping(request.contactMapping())
@@ -60,7 +74,7 @@ public class AccountServiceImpl implements AccountService {
         }
 
         if (request.serviceId() != null) {
-            com.rin.sagasia.entity.Service service = serviceRepository.findById(request.serviceId())
+            Service service = serviceRepository.findById(request.serviceId())
                     .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + request.serviceId()));
             account.setService(service);
         }
@@ -72,15 +86,15 @@ public class AccountServiceImpl implements AccountService {
         }
 
         if (request.createdBy() != null) {
-            User createdBy = userRepository.findById(request.createdBy())
+            User createdByUser = userRepository.findById(request.createdBy())
                     .orElseThrow(() -> new ResourceNotFoundException("CreatedBy (User) not found with id: " + request.createdBy()));
-            account.setCreatedByUser(createdBy);
+            account.setCreatedByUser(createdByUser);
         }
 
         if (request.updatedBy() != null) {
-            User updatedBy = userRepository.findById(request.updatedBy())
+            User updatedByUser = userRepository.findById(request.updatedBy())
                     .orElseThrow(() -> new ResourceNotFoundException("UpdatedBy (User) not found with id: " + request.updatedBy()));
-            account.setUpdatedByUser(updatedBy);
+            account.setUpdatedByUser(updatedByUser);
         }
 
         Account saved = accountRepository.save(account);
@@ -97,6 +111,157 @@ public class AccountServiceImpl implements AccountService {
     @Transactional(readOnly = true)
     public List<AccountResponse> getAccountsByOwner(UUID ownerId) {
         return accountRepository.findByOwnerId(ownerId).stream().map(this::toAccountResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AccountLookupsResponse getAccountLookups(UserPrincipal principal) {
+        List<String> businessLines = List.of(
+                "Healthcare",
+                "Financial Advisory",
+                "Networking & Partnerships"
+        );
+
+        List<LookupOptionResponse> categories = categoryRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
+                .stream()
+                .map(c -> new LookupOptionResponse(c.getId().toString(), c.getName()))
+                .toList();
+
+        List<SubCategoryOptionResponse> subCategories = subCategoryRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
+                .stream()
+                .map(sc -> new SubCategoryOptionResponse(sc.getId().toString(), sc.getCategory().getId().toString(), sc.getName()))
+                .toList();
+
+        List<LookupOptionResponse> services = serviceRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
+                .stream()
+                .map(s -> new LookupOptionResponse(s.getId().toString(), s.getName()))
+                .toList();
+
+        List<Map<String, Object>> owners;
+        if (principal != null && principal.getRole() == Role.MEMBER) {
+            Map<String, Object> selfMap = new HashMap<>();
+            selfMap.put("id", principal.getId().toString());
+            selfMap.put("name", principal.getName());
+            selfMap.put("code", principal.getName() != null && principal.getName().length() >= 2 ? principal.getName().substring(0, 2).toUpperCase() : "ME");
+            selfMap.put("photoUrl", null);
+            owners = List.of(selfMap);
+        } else {
+            owners = userRepository.findByStatusOrderByNameAsc(UserStatus.ACTIVE)
+                    .stream()
+                    .map(u -> {
+                        Map<String, Object> map = new HashMap<>();
+                        map.put("id", u.getId().toString());
+                        map.put("name", u.getName());
+                        map.put("code", u.getCode() != null ? u.getCode() : (u.getName().length() >= 2 ? u.getName().substring(0, 2).toUpperCase() : u.getName().toUpperCase()));
+                        String username = u.getUsername() != null && !u.getUsername().isBlank()
+                                ? u.getUsername()
+                                : (u.getDisplayName() != null && !u.getDisplayName().isBlank()
+                                ? u.getDisplayName()
+                                : (u.getEmail() != null && u.getEmail().contains("@")
+                                ? u.getEmail().substring(0, u.getEmail().indexOf('@'))
+                                : u.getName().toLowerCase().replace(" ", ".")));
+                        map.put("username", username);
+                        map.put("photoUrl", u.getPhotoUrl());
+                        return map;
+                    })
+                    .toList();
+        }
+
+        List<String> tiers = List.of("TIER_1", "TIER_2", "TIER_3");
+        List<String> dealSides = List.of("BUY_SIDE", "SELL_SIDE");
+        List<String> countries = List.of(
+                "Thailand", "Singapore", "United States", "United Kingdom",
+                "Switzerland", "Germany", "Japan", "France", "Australia", "Canada"
+        );
+        List<String> statuses = List.of("ACTIVE", "INACTIVE");
+
+        return new AccountLookupsResponse(
+                businessLines,
+                categories,
+                subCategories,
+                services,
+                owners,
+                tiers,
+                dealSides,
+                countries,
+                statuses
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AccountContactResponse> getAccountContacts(UUID accountId) {
+        List<Contact> contacts = contactRepository.findByCompanyId(accountId);
+        return contacts.stream().map(c -> {
+            List<FollowUp> followUps = followUpRepository.findByContactId(c.getId());
+            LocalDate nextFollowUpDate = followUps.stream()
+                    .map(FollowUp::getDueDate)
+                    .filter(Objects::nonNull)
+                    .filter(d -> !d.isBefore(LocalDate.now()))
+                    .min(LocalDate::compareTo)
+                    .orElse(null);
+
+            return new AccountContactResponse(
+                    c.getId().toString(),
+                    accountId.toString(),
+                    c.getName(),
+                    c.getTargetRole() != null ? c.getTargetRole() : "",
+                    c.getTier() != null ? c.getTier().name() : "TIER_2",
+                    c.getRelationshipStatus() != null ? c.getRelationshipStatus().name() : "WARM",
+                    c.getNextStep() != null ? c.getNextStep() : "",
+                    nextFollowUpDate,
+                    c.getEmail() != null ? c.getEmail() : "",
+                    Boolean.TRUE.equals(c.getIsClosed())
+            );
+        }).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AccountNoteResponse> getAccountNotes(UUID accountId) {
+        return accountNoteRepository.findByAccountIdOrderByCreatedDateDesc(accountId)
+                .stream()
+                .map(n -> new AccountNoteResponse(
+                        n.getId().toString(),
+                        n.getAccount().getId().toString(),
+                        n.getAuthorName(),
+                        n.getCreatedDate(),
+                        n.getText()
+                ))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public AccountNoteResponse addAccountNote(UUID accountId, String text, UserPrincipal principal) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found with id: " + accountId));
+
+        String authorName = principal != null && principal.getName() != null
+                ? principal.getName()
+                : "System User";
+
+        AccountNote note = AccountNote.builder()
+                .account(account)
+                .authorName(authorName)
+                .createdDate(LocalDate.now())
+                .text(text)
+                .build();
+
+        AccountNote saved = accountNoteRepository.save(note);
+        return new AccountNoteResponse(
+                saved.getId().toString(),
+                saved.getAccount().getId().toString(),
+                saved.getAuthorName(),
+                saved.getCreatedDate(),
+                saved.getText()
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AccountDealResponse> getAccountDeals(UUID accountId) {
+        return List.of();
     }
 
     @Override
@@ -145,7 +310,7 @@ public class AccountServiceImpl implements AccountService {
         }
 
         if (request.serviceId() != null) {
-            com.rin.sagasia.entity.Service service = serviceRepository.findById(request.serviceId())
+            Service service = serviceRepository.findById(request.serviceId())
                     .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + request.serviceId()));
             account.setService(service);
         } else {
@@ -161,9 +326,9 @@ public class AccountServiceImpl implements AccountService {
         }
 
         if (request.updatedBy() != null) {
-            User updatedBy = userRepository.findById(request.updatedBy())
+            User updatedByUser = userRepository.findById(request.updatedBy())
                     .orElseThrow(() -> new ResourceNotFoundException("UpdatedBy (User) not found with id: " + request.updatedBy()));
-            account.setUpdatedByUser(updatedBy);
+            account.setUpdatedByUser(updatedByUser);
         }
 
         Account updated = accountRepository.save(account);
@@ -179,6 +344,24 @@ public class AccountServiceImpl implements AccountService {
     }
 
     private AccountResponse toAccountResponse(Account account) {
+        int contactCount = (int) contactRepository.countByCompanyId(account.getId());
+        int noteCount = (int) accountNoteRepository.countByAccountId(account.getId());
+        int dealCount = 0;
+
+        List<FollowUp> followUps = followUpRepository.findByContactCompanyIdOrderByDueDateAsc(account.getId());
+        LocalDate nextFollowUpDate = null;
+        NextActionInfo nextAction = null;
+
+        if (!followUps.isEmpty()) {
+            FollowUp earliest = followUps.stream()
+                    .filter(f -> f.getDueDate() != null)
+                    .findFirst()
+                    .orElse(followUps.get(0));
+            nextFollowUpDate = earliest.getDueDate();
+            String contactName = earliest.getContact() != null ? earliest.getContact().getName() : null;
+            nextAction = new NextActionInfo(earliest.getAction(), earliest.getDueDate(), contactName);
+        }
+
         return new AccountResponse(
                 account.getId(),
                 account.getName(),
@@ -207,8 +390,12 @@ public class AccountServiceImpl implements AccountService {
                 account.getUpdatedByUser() != null ? account.getUpdatedByUser().getName() : null,
                 account.getUpdatedDate(),
                 account.getCreatedAt(),
-                account.getUpdatedAt()
+                account.getUpdatedAt(),
+                contactCount,
+                noteCount,
+                dealCount,
+                nextFollowUpDate,
+                nextAction
         );
     }
 }
-

@@ -33,8 +33,18 @@ export const accountsApi = {
     if (filters.size !== undefined) params.set('size', String(filters.size));
     if (filters.sort) params.set('sort', filters.sort);
 
-    const response = await apiClient.get<PaginatedAccountsResponse>('/accounts', { params });
-    return response.data;
+    const response = await apiClient.get<any>('/accounts', { params });
+    const data = response.data;
+    if (data && typeof data === 'object' && Array.isArray(data.content)) {
+      return {
+        content: data.content,
+        page: data.page !== undefined ? data.page : (data.number !== undefined ? data.number : 0),
+        size: data.size !== undefined ? data.size : 20,
+        totalElements: data.totalElements !== undefined ? data.totalElements : data.content.length,
+        totalPages: data.totalPages !== undefined ? data.totalPages : 1,
+      };
+    }
+    return data;
   },
 
   // 2. GET /api/accounts/:id

@@ -16,11 +16,14 @@ import java.util.UUID;
 public interface ContactRepository extends JpaRepository<Contact, UUID> {
     List<Contact> findByCompanyId(UUID companyId);
     Page<Contact> findByCompanyId(UUID companyId, Pageable pageable);
+    long countByCompanyId(UUID companyId);
     List<Contact> findByOwnerId(UUID ownerId);
     Page<Contact> findByOwnerId(UUID ownerId, Pageable pageable);
+    long countByOwnerId(UUID ownerId);
     List<Contact> findByTier(Tier tier);
     List<Contact> findByStatus(ContactStatus status);
     List<Contact> findByRelationshipStatus(RelationshipStatus relationshipStatus);
     List<Contact> findByIsClosed(Boolean isClosed);
+    List<Contact> findByIsClosedFalseOrderByNameAsc();
 }
 

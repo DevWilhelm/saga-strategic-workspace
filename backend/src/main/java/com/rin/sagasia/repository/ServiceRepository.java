@@ -13,6 +13,7 @@ import java.util.UUID;
 @Repository
 public interface ServiceRepository extends JpaRepository<Service, UUID> {
     List<Service> findByStatus(CommonStatus status);
+    List<Service> findByStatusOrderByNameAsc(CommonStatus status);
     Page<Service> findByStatus(CommonStatus status, Pageable pageable);
     boolean existsByNameIgnoreCase(String name);
 }

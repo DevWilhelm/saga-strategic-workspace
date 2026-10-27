@@ -67,8 +67,22 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        String[] origins = appProperties.getCors().getAllowedOrigin().split(",");
-        configuration.setAllowedOrigins(Arrays.asList(origins));
+        java.util.Set<String> allowedOrigins = new java.util.LinkedHashSet<>();
+        if (appProperties.getCors().getAllowedOrigin() != null) {
+            String[] rawOrigins = appProperties.getCors().getAllowedOrigin().split(",");
+            for (String raw : rawOrigins) {
+                String trimmed = raw.trim();
+                if (!trimmed.isEmpty()) {
+                    allowedOrigins.add(trimmed);
+                    if (trimmed.endsWith("/")) {
+                        allowedOrigins.add(trimmed.substring(0, trimmed.length() - 1));
+                    } else {
+                        allowedOrigins.add(trimmed + "/");
+                    }
+                }
+            }
+        }
+        configuration.setAllowedOrigins(new java.util.ArrayList<>(allowedOrigins));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);

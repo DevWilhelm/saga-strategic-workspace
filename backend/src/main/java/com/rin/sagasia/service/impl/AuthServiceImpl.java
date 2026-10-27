@@ -5,6 +5,7 @@ import com.rin.sagasia.dto.LoginResponse;
 import com.rin.sagasia.dto.RefreshTokenRequest;
 import com.rin.sagasia.dto.UserResponse;
 import com.rin.sagasia.entity.User;
+import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.UserStatus;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.BearerTokenService;
@@ -65,16 +66,53 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private UserResponse toUserResponse(User user) {
+        String username = user.getDisplayName() != null && !user.getDisplayName().isBlank()
+                ? user.getDisplayName()
+                : (user.getEmail() != null && user.getEmail().contains("@")
+                ? user.getEmail().substring(0, user.getEmail().indexOf('@'))
+                : user.getName().toLowerCase().replace(" ", "."));
+
+        String managerName = null;
+        if (user.getManagerId() != null) {
+            managerName = userRepository.findById(user.getManagerId())
+                    .map(User::getName)
+                    .orElse(null);
+        }
+
+        List<String> permissions = (user.getRole() == Role.MEMBER)
+                ? List.of(
+                "dashboard.view", "accounts.view", "account.create", "account.edit",
+                "account.import", "account.template", "account.export", "contacts.view"
+        )
+                : List.of(
+                "dashboard.view", "accounts.view", "account.create", "account.edit",
+                "account.reassignOwner", "account.import", "account.template",
+                "account.export", "contacts.view", "lookup.manage", "user.manage"
+        );
+
+        String createdDate = user.getCreatedAt() != null ? user.getCreatedAt().toString().substring(0, 10) : null;
+        String updatedDate = user.getUpdatedAt() != null ? user.getUpdatedAt().toString().substring(0, 10) : null;
+
         return new UserResponse(
                 user.getId(),
                 user.getName(),
                 user.getCode(),
                 user.getDisplayName(),
+                username,
                 user.getEmail(),
                 user.getPhoneNo(),
+                user.getPhoneNo(),
+                user.getPhotoUrl(),
                 user.getRole(),
                 user.getStatus(),
-                List.of("ROLE_" + user.getRole().name())
+                user.getManagerId(),
+                managerName,
+                permissions,
+                List.of("ROLE_" + user.getRole().name()),
+                0,
+                0,
+                createdDate,
+                updatedDate
         );
     }
 }

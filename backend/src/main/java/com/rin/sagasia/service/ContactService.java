@@ -1,5 +1,6 @@
 package com.rin.sagasia.service;
 
+import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
 import com.rin.sagasia.dto.CreateContactRequest;
 import com.rin.sagasia.dto.UpdateContactRequest;
@@ -14,6 +15,7 @@ public interface ContactService {
     Page<ContactResponse> getAllContacts(Pageable pageable);
     List<ContactResponse> getContactsByCompany(UUID companyId);
     List<ContactResponse> getContactsByOwner(UUID ownerId);
+    List<ContactOptionResponse> getContactOptions();
     ContactResponse getContactById(UUID id);
     ContactResponse updateContact(UUID id, UpdateContactRequest request);
     void deleteContact(UUID id);

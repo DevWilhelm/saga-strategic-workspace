@@ -2,6 +2,7 @@ package com.rin.sagasia.service.impl;
 
 import com.rin.sagasia.dto.CategoryResponse;
 import com.rin.sagasia.dto.CreateCategoryRequest;
+import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.UpdateCategoryRequest;
 import com.rin.sagasia.entity.Category;
 import com.rin.sagasia.enums.CommonStatus;
@@ -50,6 +51,24 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
         return categoryRepository.findAll().stream().map(this::toCategoryResponse).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<LookupOptionResponse> getCategoryOptions() {
+        return categoryRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
+                .stream()
+                .map(c -> new LookupOptionResponse(c.getId().toString(), c.getName()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public CategoryResponse updateCategoryStatus(UUID id, CommonStatus status) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+        category.setStatus(status);
+        return toCategoryResponse(categoryRepository.save(category));
     }
 
     @Override

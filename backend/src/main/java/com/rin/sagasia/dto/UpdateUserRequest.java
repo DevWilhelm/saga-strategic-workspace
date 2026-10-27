@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 @Schema(description = "Request payload for updating an existing user (Admin only)")
 public record UpdateUserRequest(
         @Schema(description = "Full name of the user", example = "Jane Doe Updated")
@@ -18,7 +20,16 @@ public record UpdateUserRequest(
         @Schema(description = "Optional display name", example = "Jane D.", nullable = true)
         String displayName,
 
+        @Schema(description = "Username handle", example = "jane.doe", nullable = true)
+        String username,
+
+        @Schema(description = "Corporate email address", example = "jane.doe@sagasia.com", nullable = true)
+        String email,
+
         @Schema(description = "Optional contact phone number", example = "+1987654320", nullable = true)
+        String phone,
+
+        @Schema(description = "Optional contact phone number (alias)", example = "+1987654320", nullable = true)
         String phoneNo,
 
         @Schema(description = "Optional new password (leave blank to keep current)", example = "NewSecret123", nullable = true)
@@ -29,5 +40,30 @@ public record UpdateUserRequest(
         Role role,
 
         @Schema(description = "User account status", example = "ACTIVE")
-        UserStatus status
-) {}
+        UserStatus status,
+
+        @Schema(description = "Manager user UUID", example = "b2b3c4d5-e6f7-8a9b-0c1d-2e3f4a5b6c7d", nullable = true)
+        UUID managerId
+) {
+    public UpdateUserRequest(
+            String name,
+            String code,
+            String displayName,
+            String phoneNo,
+            String password,
+            Role role,
+            UserStatus status
+    ) {
+        this(name, code, displayName, null, null, phoneNo, phoneNo, password, role, status, null);
+    }
+
+    public String effectivePhone() {
+        return phone != null && !phone.isBlank() ? phone : phoneNo;
+    }
+
+    public String effectiveUsername() {
+        if (username != null && !username.isBlank()) return username;
+        if (displayName != null && !displayName.isBlank()) return displayName;
+        return null;
+    }
+}

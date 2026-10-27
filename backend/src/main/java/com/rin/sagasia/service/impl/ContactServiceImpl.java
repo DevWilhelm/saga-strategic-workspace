@@ -1,15 +1,20 @@
 package com.rin.sagasia.service.impl;
 
+import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
 import com.rin.sagasia.dto.CreateContactRequest;
 import com.rin.sagasia.dto.UpdateContactRequest;
 import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.Contact;
+import com.rin.sagasia.entity.FollowUp;
 import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.ContactStatus;
+import com.rin.sagasia.enums.RelationshipStatus;
+import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ContactRepository;
+import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.service.ContactService;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +34,7 @@ public class ContactServiceImpl implements ContactService {
     private final ContactRepository contactRepository;
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
+    private final FollowUpRepository followUpRepository;
 
     @Override
     @Transactional
@@ -38,16 +44,16 @@ public class ContactServiceImpl implements ContactService {
                 .targetRole(request.targetRole())
                 .personaCategory(request.personaCategory())
                 .roleKeyword(request.roleKeyword())
-                .tier(request.tier())
+                .tier(request.tier() != null ? request.tier() : Tier.TIER_2)
                 .linkedinSearchName(request.linkedinSearchName())
                 .linkedinProfileUrl(request.linkedinProfileUrl())
                 .email(request.email())
-                .phoneNo(request.phoneNo())
+                .phoneNo(request.getEffectivePhone())
                 .targetAngle(request.targetAngle())
-                .status(request.status() != null ? request.status() : ContactStatus.TBD)
+                .status(request.status() != null && request.status() != ContactStatus.TBD ? request.status() : ContactStatus.ACTIVE)
                 .nextStep(request.nextStep())
                 .note(request.note())
-                .relationshipStatus(request.relationshipStatus())
+                .relationshipStatus(request.relationshipStatus() != null ? request.relationshipStatus() : RelationshipStatus.WARM)
                 .isClosed(request.isClosed() != null ? request.isClosed() : false)
                 .remark(request.remark())
                 .createdDate(request.createdDate() != null ? request.createdDate() : LocalDate.now())
@@ -102,6 +108,19 @@ public class ContactServiceImpl implements ContactService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<ContactOptionResponse> getContactOptions() {
+        return contactRepository.findByIsClosedFalseOrderByNameAsc()
+                .stream()
+                .map(c -> new ContactOptionResponse(
+                        c.getId().toString(),
+                        c.getName(),
+                        c.getCompany() != null ? c.getCompany().getName() : null
+                ))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ContactResponse getContactById(UUID id) {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + id));
@@ -122,7 +141,9 @@ public class ContactServiceImpl implements ContactService {
         contact.setLinkedinSearchName(request.linkedinSearchName());
         contact.setLinkedinProfileUrl(request.linkedinProfileUrl());
         contact.setEmail(request.email());
-        contact.setPhoneNo(request.phoneNo());
+        if (request.getEffectivePhone() != null) {
+            contact.setPhoneNo(request.getEffectivePhone());
+        }
         contact.setTargetAngle(request.targetAngle());
         if (request.status() != null) {
             contact.setStatus(request.status());
@@ -171,6 +192,16 @@ public class ContactServiceImpl implements ContactService {
     }
 
     private ContactResponse toContactResponse(Contact contact) {
+        List<FollowUp> followUps = followUpRepository.findByContactIdOrderByDueDateAsc(contact.getId());
+        LocalDate nextFollowUpDate = null;
+        if (!followUps.isEmpty()) {
+            nextFollowUpDate = followUps.stream()
+                    .filter(f -> f.getDueDate() != null)
+                    .map(FollowUp::getDueDate)
+                    .findFirst()
+                    .orElse(null);
+        }
+
         return new ContactResponse(
                 contact.getId(),
                 contact.getName(),
@@ -183,6 +214,7 @@ public class ContactServiceImpl implements ContactService {
                 contact.getLinkedinSearchName(),
                 contact.getLinkedinProfileUrl(),
                 contact.getEmail(),
+                contact.getPhoneNo(),
                 contact.getPhoneNo(),
                 contact.getTargetAngle(),
                 contact.getStatus(),
@@ -200,7 +232,8 @@ public class ContactServiceImpl implements ContactService {
                 contact.getUpdatedByUser() != null ? contact.getUpdatedByUser().getName() : null,
                 contact.getUpdatedDate(),
                 contact.getCreatedAt(),
-                contact.getUpdatedAt()
+                contact.getUpdatedAt(),
+                nextFollowUpDate
         );
     }
 }

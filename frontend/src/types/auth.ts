@@ -9,6 +9,7 @@ export interface LoginRequest {
 export interface LoginResponse {
   tokenType: string;
   accessToken: string;
+  refreshToken?: string;
   // Profile summary; the app loads the full profile and permissions from /me.
   user: { id: string; name: string; email?: string; username?: string; role?: string };
 }

@@ -22,13 +22,83 @@ apiClient.interceptors.request.use((config) => {
 
 const isAuthEndpoint = (url?: string) => !!url && url.includes('/auth/');
 
+let isRefreshing = false;
+let failedQueue: Array<{
+  resolve: (token: string) => void;
+  reject: (err: unknown) => void;
+}> = [];
+
+const processQueue = (error: unknown, token: string | null = null) => {
+  failedQueue.forEach((prom) => {
+    if (token) {
+      prom.resolve(token);
+    } else {
+      prom.reject(error);
+    }
+  });
+  failedQueue = [];
+};
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error) => {
-    // An expired or rejected token ends the session (there is no refresh token).
-    if (error.response?.status === 401 && !isAuthEndpoint(error.config?.url) && tokenStore.getAccessToken()) {
-      tokenStore.clear();
-      tokenStore.notifySessionExpired();
+  async (error) => {
+    const originalRequest = error.config;
+
+    // Handle token expiration & refresh
+    if (
+      error.response?.status === 401 &&
+      !originalRequest?._retry &&
+      !isAuthEndpoint(originalRequest?.url)
+    ) {
+      const refreshToken = tokenStore.getRefreshToken();
+      if (refreshToken) {
+        if (isRefreshing) {
+          return new Promise((resolve, reject) => {
+            failedQueue.push({ resolve, reject });
+          })
+            .then((token) => {
+              if (originalRequest.headers) {
+                originalRequest.headers.Authorization = `Bearer ${token}`;
+              }
+              return apiClient(originalRequest);
+            })
+            .catch((err) => Promise.reject(err));
+        }
+
+        originalRequest._retry = true;
+        isRefreshing = true;
+
+        try {
+          const refreshUrl = `${baseURL.replace(/\/$/, '')}/auth/refresh`;
+          const response = await axios.post(
+            refreshUrl,
+            { refreshToken },
+            {
+              headers: { 'Content-Type': 'application/json' },
+              timeout: 10000,
+            }
+          );
+
+          const { accessToken, refreshToken: newRefreshToken } = response.data;
+          tokenStore.setTokens(accessToken, newRefreshToken);
+          processQueue(null, accessToken);
+
+          if (originalRequest.headers) {
+            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+          }
+          return apiClient(originalRequest);
+        } catch (refreshErr) {
+          processQueue(refreshErr, null);
+          tokenStore.clear();
+          tokenStore.notifySessionExpired();
+          return Promise.reject(refreshErr);
+        } finally {
+          isRefreshing = false;
+        }
+      } else if (tokenStore.getAccessToken()) {
+        tokenStore.clear();
+        tokenStore.notifySessionExpired();
+      }
     }
 
     const data = error.response?.data;

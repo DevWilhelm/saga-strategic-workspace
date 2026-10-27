@@ -1,5 +1,7 @@
 package com.rin.sagasia.enums;
 
 public enum Role {
-    ADMIN
+    SUPER_ADMIN,
+    ADMIN,
+    MEMBER
 }

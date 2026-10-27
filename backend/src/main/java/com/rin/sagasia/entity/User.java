@@ -26,6 +26,9 @@ public class User extends BaseEntity {
     @Column(name = "code")
     private String code;
 
+    @Column(name = "username")
+    private String username;
+
     @Column(name = "display_name")
     private String displayName;
 
@@ -42,8 +45,17 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Column(name = "phone")
+    private String phone;
+
     @Column(name = "phone_no")
     private String phoneNo;
+
+    @Column(name = "photo_url")
+    private String photoUrl;
+
+    @Column(name = "manager_id")
+    private UUID managerId;
 
     @Column(nullable = false)
     private String password;
