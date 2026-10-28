@@ -33,18 +33,18 @@ interface NavItem {
 const baseNavItems: NavItem[] = [
   { name: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { name: 'Accounts', to: '/accounts', icon: Building2 },
-  {
-    name: 'Business Lines',
-    to: '/business-lines',
-    icon: Network,
-    requiredAction: 'businessLine.view',
-  },
   { name: 'Contacts', to: '/contacts', icon: Users },
   { name: 'Pipeline', to: '/pipeline', icon: TrendingUp },
   { name: 'Follow-ups', to: '/follow-ups', icon: Clock },
   { name: 'Users', to: '/users', icon: UserCog, requiredAction: 'user.manage' },
   { name: 'Categories', to: '/settings/categories', icon: Tags, requiredAction: 'lookup.manage' },
   { name: 'Sub-categories', to: '/settings/sub-categories', icon: ListTree, requiredAction: 'lookup.manage' },
+  {
+    name: 'Business Lines',
+    to: '/business-lines',
+    icon: Network,
+    requiredAction: 'businessLine.view',
+  },
   { name: 'Services', to: '/settings/services', icon: Handshake, requiredAction: 'lookup.manage' },
 ];
 

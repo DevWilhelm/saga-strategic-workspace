@@ -64,6 +64,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
     resolver: zodResolver(schema),
     defaultValues: {
       name: initialData?.name || '',
+      stage: initialData?.stage || 'PRELIMINARY',
       businessLineId: initialData?.businessLineId || initialData?.businessLine?.id || '',
       categoryId: initialData?.categoryId || '',
       subCategoryId: initialData?.subCategoryId || '',
@@ -79,6 +80,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
     },
   });
 
+  const watchedStage = watch('stage');
   const selectedBusinessLineId = watch('businessLineId');
   const selectedLineHasDealSide = Boolean(
     selectedBusinessLineId && hasDealSideMap[selectedBusinessLineId]
@@ -126,7 +128,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
     try {
       const submissionData: AccountFormValues = {
         ...values,
-        stage: initialData?.stage || values.stage || 'INTERVIEWED',
+        stage: values.stage || 'PRELIMINARY',
         ownerId: !canReassignOwner ? (initialData?.ownerId || user?.id || values.ownerId) : values.ownerId,
         dealSide: selectedLineHasDealSide ? values.dealSide : null,
       };
@@ -197,6 +199,63 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
         <h3 style={{ color: 'var(--text)' }} className="text-base font-bold pb-2 border-b border-slate-100">
           Core Profile & Ownership
         </h3>
+
+        {/* Stage Selector (same pattern as the Contact form) */}
+        <div>
+          <label style={{ color: 'var(--text)' }} className="block text-xs font-semibold uppercase mb-2">
+            Account Lifecycle Stage <span className="text-red-500">*</span>
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setValue('stage', 'PRELIMINARY', { shouldDirty: true })}
+              aria-pressed={watchedStage === 'PRELIMINARY'}
+              className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                watchedStage === 'PRELIMINARY'
+                  ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/20 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30'
+                  : 'border-[var(--border)] hover:bg-[var(--table-header-bg)] text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-amber-500 shadow-xs" />
+              <div>
+                <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  Preliminary Account
+                  <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                    Unapproached
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Target company not yet met or interviewed. Stored for research, market mapping, and initial outreach.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setValue('stage', 'INTERVIEWED', { shouldDirty: true })}
+              aria-pressed={watchedStage === 'INTERVIEWED'}
+              className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                watchedStage === 'INTERVIEWED'
+                  ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/20 text-indigo-900 dark:text-indigo-200 ring-2 ring-indigo-500/30'
+                  : 'border-[var(--border)] hover:bg-[var(--table-header-bg)] text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <span className="w-3 h-3 rounded-full mt-0.5 shrink-0 bg-indigo-500 shadow-xs" />
+              <div>
+                <div className="font-semibold text-xs text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+                  Interviewed Account
+                  <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-300">
+                    Active PIC
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Company already met or interviewed. Led by an active owner for relationship building.
+                </p>
+              </div>
+            </button>
+          </div>
+          <input type="hidden" {...register('stage')} />
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           {/* Name (Required, max 200) */}
