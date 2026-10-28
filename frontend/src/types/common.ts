@@ -16,18 +16,19 @@ export interface PageMeta {
   total: number;
 }
 
-// Spring Data page, as returned by the backend and the users mock
-// (same shape as PaginatedUsersResponse). `page` is 0-based.
+// Spring Data page. The backend sends the 0-based index as `number`; the
+// mocks send `page`. toPageMeta accepts either.
 export interface PageResponse<T> {
   content: T[];
-  page: number;
+  page?: number;
+  number?: number;
   size: number;
   totalElements: number;
   totalPages: number;
 }
 
 export const toPageMeta = (page: PageResponse<unknown>): PageMeta => ({
-  page: page.page + 1,
+  page: (page.page ?? page.number ?? 0) + 1,
   pageSize: page.size,
   total: page.totalElements,
 });
