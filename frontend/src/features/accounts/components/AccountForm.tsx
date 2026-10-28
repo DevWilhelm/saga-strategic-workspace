@@ -126,6 +126,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
     try {
       const submissionData: AccountFormValues = {
         ...values,
+        stage: initialData?.stage || values.stage || 'INTERVIEWED',
         ownerId: !canReassignOwner ? (initialData?.ownerId || user?.id || values.ownerId) : values.ownerId,
         dealSide: selectedLineHasDealSide ? values.dealSide : null,
       };

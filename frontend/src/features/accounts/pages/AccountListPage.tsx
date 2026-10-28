@@ -2,7 +2,7 @@ import React, { useMemo, useCallback, useState, useRef, useEffect } from 'react'
 import { useSearchParams, Link } from 'react-router-dom';
 import { Plus, Download, Upload, MoreHorizontal, Loader2, ChevronDown, FileSpreadsheet } from 'lucide-react';
 import { useAccounts, useAccountLookups } from '../hooks/useAccounts';
-import type { AccountFilters } from '../../../types/account';
+import type { AccountFilters, AccountStage, AccountListItem } from '../../../types/account';
 import { AccountFiltersBar } from '../components/AccountFiltersBar';
 import { AccountTable } from '../components/AccountTable';
 import { LoadingSkeleton, EmptyState, ErrorState } from '../../../components/common/WidgetState';
@@ -13,6 +13,7 @@ import { downloadAccountTemplate } from '../../import-export/utils/templateBuild
 import { downloadBlob } from '../../import-export/utils/downloadHelper';
 import { accountsApi } from '../../../api/accountsApi';
 import { AccountImportDialog } from '../components/AccountImportDialog';
+import { MarkAccountInterviewedModalDialog } from '../components/MarkAccountInterviewedModalDialog';
 
 export const AccountListPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -22,6 +23,7 @@ export const AccountListPage: React.FC = () => {
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [promotingAccount, setPromotingAccount] = useState<AccountListItem | null>(null);
 
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -110,8 +112,15 @@ export const AccountListPage: React.FC = () => {
 
     const businessLineParam = searchParams.get('businessLineId') || searchParams.get('businessLine') || undefined;
 
+    const rawStage = searchParams.get('stage');
+    let stage: AccountStage | undefined = undefined;
+    if (rawStage === 'PRELIMINARY' || rawStage === 'INTERVIEWED') {
+      stage = rawStage;
+    }
+
     return {
       q: searchParams.get('q') || undefined,
+      stage,
       businessLineId: businessLineParam,
       businessLine: businessLineParam,
       categoryId,
@@ -483,18 +492,42 @@ export const AccountListPage: React.FC = () => {
           page={accountsResponse.page}
           size={accountsResponse.size}
           sort={filters.sort}
+          activeStage={filters.stage}
           onPageChange={(newPage) => updateFilters({ page: newPage })}
           onSizeChange={(newSize) => updateFilters({ size: newSize, page: 0 })}
           onSortChange={(newSort) => updateFilters({ sort: newSort, page: 0 })}
+          onMarkInterviewed={(acc) => setPromotingAccount(acc)}
         />
       ) : (
         <EmptyState
-          title="No accounts match your criteria"
-          description="Try broadening your search term or clearing active filters to view all 134 accounts."
-          actionLabel="Clear All Filters"
+          title={
+            filters.stage === 'PRELIMINARY'
+              ? 'No preliminary accounts match your criteria'
+              : filters.stage === 'INTERVIEWED'
+              ? 'No interviewed accounts match your criteria'
+              : 'No accounts match your criteria'
+          }
+          description={
+            filters.stage === 'PRELIMINARY'
+              ? 'Manage prospective target companies who have not yet been approached or interviewed.'
+              : filters.stage === 'INTERVIEWED'
+              ? 'Manage companies that have been formally interviewed and have active engagement leads.'
+              : 'Try broadening your search term or clearing active filters to view all accounts.'
+          }
+          actionLabel="Clear Filters"
           onAction={resetFilters}
         />
       )}
+
+      {/* Quick Promotion Dialog */}
+      <MarkAccountInterviewedModalDialog
+        account={promotingAccount}
+        isOpen={Boolean(promotingAccount)}
+        onClose={() => setPromotingAccount(null)}
+        onSuccess={(name) => {
+          setActionFeedback(`Account "${name}" was successfully promoted to Interviewed Account!`);
+        }}
+      />
 
       {/* Action Feedback Toast */}
       {actionFeedback && (

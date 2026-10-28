@@ -36,6 +36,54 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-sm">
           <div>
             <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
+              Lifecycle Stage
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-xs mt-1 px-2.5 py-0.5 rounded-full border">
+              {contact.stage === 'INTERVIEWED' ? (
+                <span className="text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                  Interviewed Contact
+                </span>
+              ) : (
+                <span className="text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Preliminary Contact
+                </span>
+              )}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
+              Department
+            </span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100 block mt-0.5">
+              {contact.department || '—'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
+              Country / Region
+            </span>
+            <span className="font-semibold text-slate-900 dark:text-slate-100 block mt-0.5">
+              {contact.country || '—'}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
+              Priority Tier
+            </span>
+            <div className="mt-1">
+              <TierBadge tier={contact.tier} />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-sm pt-2 border-t" style={{ borderColor: 'var(--border)' }}>
+          <div>
+            <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
               Target Role
             </span>
             <span className="font-semibold text-slate-900 dark:text-slate-100 block mt-0.5">
@@ -61,14 +109,16 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
             </span>
           </div>
 
-          <div>
-            <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
-              Priority Tier
-            </span>
-            <div className="mt-1">
-              <TierBadge tier={contact.tier} />
+          {contact.interviewDate && (
+            <div>
+              <span className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
+                Interviewed Date
+              </span>
+              <span className="font-semibold text-indigo-700 dark:text-indigo-300 block mt-0.5">
+                {contact.interviewDate}
+              </span>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Target Angle Banner */}

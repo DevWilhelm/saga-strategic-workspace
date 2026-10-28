@@ -1,7 +1,7 @@
-import type { Account, AccountNote, AccountDeal, BusinessLineSummary, Tier, DealSide, AccountStatus } from '../types/account';
+import type { Account, AccountNote, AccountDeal, BusinessLineSummary, Tier, DealSide, AccountStatus, AccountStage } from '../types/account';
 import type { Category, SubCategory, Service } from '../types/lookup';
 import type { User } from '../types/user';
-import type { Contact, FollowUp } from '../types/contact';
+import type { Contact, FollowUp, ContactStage } from '../types/contact';
 import { ROLE_PRESET_PERMISSIONS } from '../constants/users';
 import type { BusinessLine as BusinessLineEntity } from '../features/business-lines/types';
 
@@ -170,6 +170,21 @@ export const MOCK_COUNTRIES: string[] = [
   'Canada',
 ];
 
+export const MOCK_DEPARTMENTS: string[] = [
+  'Executive Office',
+  'Corporate Strategy & M&A',
+  'Clinical Operations',
+  'Regulatory Affairs & Compliance',
+  'Corporate Development',
+  'Finance & Accounting',
+  'Procurement & Supply Chain',
+  'Research & Development (R&D)',
+  'Commercial & Sales',
+  'Quality Assurance & Safety',
+  'Government Relations',
+  'Business Development',
+];
+
 export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
   {
     id: 'bl-healthcare',
@@ -310,6 +325,7 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-001',
     name: 'Siam Care',
+    stage: 'INTERVIEWED',
     businessLineId: 'bl-healthcare',
     businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
     country: 'Thailand',
@@ -332,6 +348,7 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-002',
     name: 'Northwind Pharma',
+    stage: 'INTERVIEWED',
     businessLineId: 'bl-healthcare',
     businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
     country: 'United States',
@@ -354,6 +371,7 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-003',
     name: 'Harbor Capital',
+    stage: 'PRELIMINARY',
     businessLineId: 'bl-fin-advisory',
     businessLine: { id: 'bl-fin-advisory', name: 'Financial Advisory', hasDealSide: false },
     country: 'United Kingdom',
@@ -376,6 +394,7 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-004',
     name: 'Orion Labs',
+    stage: 'INTERVIEWED',
     businessLineId: 'bl-healthcare',
     businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
     country: 'Switzerland',
@@ -398,6 +417,7 @@ const INITIAL_ACCOUNTS: Account[] = [
   {
     id: 'acc-005',
     name: 'Lumen Partners',
+    stage: 'PRELIMINARY',
     businessLineId: 'bl-networking',
     businessLine: { id: 'bl-networking', name: 'Networking & Partnerships', hasDealSide: false },
     country: 'Singapore',
@@ -456,6 +476,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     // Rule: If business line has hasDealSide, dealSide is required (BUY_SIDE / SELL_SIDE). If false, must be null.
     const dealSide: DealSide | null = lineEntity.hasDealSide ? (i % 2 === 0 ? 'BUY_SIDE' : 'SELL_SIDE') : null;
     const status: AccountStatus = i % 15 === 0 ? 'INACTIVE' : 'ACTIVE';
+    const stage: AccountStage = i % 3 === 0 ? 'PRELIMINARY' : 'INTERVIEWED';
 
     const daysAgo = (i % 30) + 1;
     const updatedDate = getRelativeDateStr(-daysAgo);
@@ -464,6 +485,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     INITIAL_ACCOUNTS.push({
       id: `acc-${paddedId}`,
       name,
+      stage,
       businessLineId,
       businessLine,
       country,
@@ -489,7 +511,7 @@ const INITIAL_ACCOUNTS: Account[] = [
 // 3. SEED CONTACTS & FOLLOW-UPS
 // ==========================================
 
-export const INITIAL_CONTACTS: Contact[] = [
+export const RAW_INITIAL_CONTACTS = [
   {
     id: 'cnt-001',
     name: 'Dr. Somchai Prasert',
@@ -1317,6 +1339,54 @@ export const INITIAL_CONTACTS: Contact[] = [
   },
 ];
 
+const CONTACT_METADATA: Record<
+  string,
+  { stage: ContactStage; country: string; department: string; interviewDate?: string | null }
+> = {
+  'cnt-001': { stage: 'INTERVIEWED', country: 'Thailand', department: 'Executive Office', interviewDate: '2026-07-10' },
+  'cnt-002': { stage: 'INTERVIEWED', country: 'Thailand', department: 'Corporate Strategy & M&A', interviewDate: '2026-07-12' },
+  'cnt-003': { stage: 'INTERVIEWED', country: 'Thailand', department: 'Clinical Operations', interviewDate: '2026-07-18' },
+  'cnt-004': { stage: 'INTERVIEWED', country: 'United Kingdom', department: 'Regulatory Affairs & Compliance', interviewDate: '2026-08-02' },
+  'cnt-005': { stage: 'INTERVIEWED', country: 'United Kingdom', department: 'Corporate Development', interviewDate: '2026-08-05' },
+  'cnt-006': { stage: 'INTERVIEWED', country: 'United Kingdom', department: 'Executive Office', interviewDate: '2026-08-12' },
+  'cnt-007': { stage: 'INTERVIEWED', country: 'Switzerland', department: 'Research & Development (R&D)', interviewDate: '2026-08-15' },
+  'cnt-008': { stage: 'INTERVIEWED', country: 'Switzerland', department: 'Commercial & Sales', interviewDate: '2026-08-20' },
+  'cnt-009': { stage: 'INTERVIEWED', country: 'Singapore', department: 'Corporate Strategy & M&A', interviewDate: '2026-08-25' },
+  'cnt-010': { stage: 'INTERVIEWED', country: 'Singapore', department: 'Finance & Accounting', interviewDate: '2026-09-01' },
+  'cnt-011': { stage: 'INTERVIEWED', country: 'United States', department: 'Commercial & Sales', interviewDate: '2026-09-05' },
+  'cnt-012': { stage: 'INTERVIEWED', country: 'United States', department: 'Procurement & Supply Chain', interviewDate: '2026-09-10' },
+  'cnt-013': { stage: 'INTERVIEWED', country: 'Germany', department: 'Clinical Operations', interviewDate: '2026-09-15' },
+  // Preliminary contacts (unapproached):
+  'cnt-014': { stage: 'PRELIMINARY', country: 'Germany', department: 'Executive Office', interviewDate: null },
+  'cnt-015': { stage: 'PRELIMINARY', country: 'Japan', department: 'Research & Development (R&D)', interviewDate: null },
+  'cnt-016': { stage: 'PRELIMINARY', country: 'Japan', department: 'Corporate Strategy & M&A', interviewDate: null },
+  'cnt-017': { stage: 'PRELIMINARY', country: 'France', department: 'Regulatory Affairs & Compliance', interviewDate: null },
+  'cnt-018': { stage: 'PRELIMINARY', country: 'Thailand', department: 'Quality Assurance & Safety', interviewDate: null },
+  'cnt-019': { stage: 'PRELIMINARY', country: 'Thailand', department: 'Government Relations', interviewDate: null },
+  'cnt-020': { stage: 'PRELIMINARY', country: 'Switzerland', department: 'Business Development', interviewDate: null },
+  'cnt-021': { stage: 'PRELIMINARY', country: 'Thailand', department: 'Finance & Accounting', interviewDate: null },
+  'cnt-022': { stage: 'PRELIMINARY', country: 'Switzerland', department: 'Corporate Strategy & M&A', interviewDate: null },
+  'cnt-023': { stage: 'PRELIMINARY', country: 'Thailand', department: 'Clinical Operations', interviewDate: null },
+  'cnt-024': { stage: 'PRELIMINARY', country: 'United Kingdom', department: 'Research & Development (R&D)', interviewDate: null },
+  'cnt-025': { stage: 'PRELIMINARY', country: 'Singapore', department: 'Corporate Development', interviewDate: null },
+};
+
+export const INITIAL_CONTACTS: Contact[] = RAW_INITIAL_CONTACTS.map((c) => {
+  const meta = CONTACT_METADATA[c.id] || {
+    stage: 'PRELIMINARY' as ContactStage,
+    country: 'Thailand',
+    department: 'General Management',
+    interviewDate: null,
+  };
+  return {
+    ...c,
+    tier: c.tier as import('../types/contact').ContactTier,
+    relationshipStatus: c.relationshipStatus as import('../types/contact').RelationshipStatus,
+    status: c.status as import('../types/contact').ContactStatus,
+    ...meta,
+  };
+});
+
 export const INITIAL_FOLLOW_UPS: FollowUp[] = [
   {
     id: 'flw-001',
@@ -1801,6 +1871,7 @@ class MockStore {
   businessLines: BusinessLineEntity[] = [...MOCK_BUSINESS_LINES];
   users: User[] = [...MOCK_USERS];
   countries: string[] = [...MOCK_COUNTRIES];
+  departments: string[] = [...MOCK_DEPARTMENTS];
 
   // Internal simulated password map for dev mock verification (never returned)
   private passwords: Map<string, string> = new Map([

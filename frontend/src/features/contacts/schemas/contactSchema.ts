@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CONTACT_TIERS, RELATIONSHIP_STATUSES, CONTACT_STATUSES } from '../../../types/contact';
+import { CONTACT_TIERS, RELATIONSHIP_STATUSES, CONTACT_STATUSES, CONTACT_STAGES } from '../../../types/contact';
 
 const httpsUrlRegex = /^https:\/\/[^\s/$.?#].[^\s]*$/i;
 
@@ -12,6 +12,23 @@ export const contactFormSchema = z.object({
   companyId: z
     .string()
     .min(1, 'Please select a company'),
+  stage: z.enum(CONTACT_STAGES, {
+    message: 'Please select a valid contact stage',
+  }),
+  country: z
+    .string()
+    .max(100, 'Country cannot exceed 100 characters')
+    .nullable()
+    .optional(),
+  department: z
+    .string()
+    .max(100, 'Department cannot exceed 100 characters')
+    .nullable()
+    .optional(),
+  interviewDate: z
+    .string()
+    .nullable()
+    .optional(),
   targetRole: z
     .string()
     .max(100, 'Target role cannot exceed 100 characters')

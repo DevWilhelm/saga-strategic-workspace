@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, X, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
-import type { AccountFilters } from '../../../types/account';
+import type { AccountFilters, AccountStage } from '../../../types/account';
 import type { AccountLookups } from '../../../types/lookup';
 import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 
@@ -19,6 +19,8 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState(filters.q || '');
   const [showMoreFilters, setShowMoreFilters] = useState(false);
+
+  const isPreliminary = filters.stage === 'PRELIMINARY';
 
   // Debounce search input (300ms)
   useEffect(() => {
@@ -54,6 +56,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
 
   // Active filter count (excluding page, size, sort, q)
   const activeFilterKeys = [
+    'stage',
     'businessLineId',
     'businessLine',
     'tier',
@@ -65,6 +68,15 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
     'country',
     'status',
   ] as const;
+
+  // Secondary filter count (excluding primary row filters: q, stage, businessLineId, tier, ownerId, country, status)
+  const secondaryFilterKeys = [
+    'categoryId',
+    'subCategoryId',
+    'serviceId',
+    'dealSide',
+  ] as const;
+  const activeSecondaryCount = secondaryFilterKeys.filter((k) => Boolean(filters[k])).length;
 
   const hasActiveFilters = activeFilterKeys.some((k) => Boolean(filters[k])) || Boolean(filters.q);
 
@@ -81,143 +93,242 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
       }}
       className="p-4 rounded-xl border shadow-xs space-y-4"
     >
-      {/* Top Row: Search + Quick Filters + More Filters Toggle */}
-      <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
-        {/* Search Input */}
-        <div className="relative flex-1 min-w-[260px]">
-          <Search
-            className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: 'var(--text-secondary)' }}
-          />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search accounts by name, website, country..."
-            style={{
-              borderColor: 'var(--border)',
-              backgroundColor: 'var(--background)',
-              color: 'var(--text)',
-            }}
-            className="w-full pl-9 pr-8 py-2 text-sm rounded-lg border outline-none focus:ring-2 focus:ring-teal-500/20"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchTerm('');
-                onFilterChange({ q: undefined, page: 0 });
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Quick Filter Selectors */}
-        <div className="flex flex-wrap items-center gap-2">
-          {/* Business Line */}
-          <select
-            value={filters.businessLineId || filters.businessLine || ''}
-            onChange={(e) => {
-              const val = e.target.value || undefined;
-              const selectedLine = linesList.find((l) => l.id === val || l.name === val);
-              const clearDealSide = selectedLine ? !selectedLine.hasDealSide : false;
-              onFilterChange({
-                businessLineId: selectedLine ? selectedLine.id : undefined,
-                businessLine: selectedLine ? selectedLine.id : undefined,
-                dealSide: clearDealSide ? undefined : filters.dealSide,
-                page: 0,
-              });
-            }}
-            style={{
-              borderColor: 'var(--border)',
-              backgroundColor: 'var(--surface)',
-              color: 'var(--text)',
-            }}
-            className="text-xs sm:text-sm px-3 py-2 rounded-lg border cursor-pointer outline-none"
-          >
-            <option value="">All Lines</option>
-            {linesList.map((line) => (
-              <option key={line.id} value={line.id}>
-                {line.name}
-              </option>
-            ))}
-          </select>
-
-          {/* Tier */}
-          <select
-            value={filters.tier || ''}
-            onChange={(e) => onFilterChange({ tier: e.target.value || undefined, page: 0 })}
-            style={{
-              borderColor: 'var(--border)',
-              backgroundColor: 'var(--surface)',
-              color: 'var(--text)',
-            }}
-            className="text-xs sm:text-sm px-3 py-2 rounded-lg border cursor-pointer outline-none"
-          >
-            <option value="">All Tiers</option>
-            {lookups?.tiers.map((t) => (
-              <option key={t} value={t}>
-                {t.replace('_', ' ')}
-              </option>
-            ))}
-          </select>
-
-          {/* Owner */}
-          <select
-            value={filters.ownerId || ''}
-            onChange={(e) => onFilterChange({ ownerId: e.target.value || undefined, page: 0 })}
-            style={{
-              borderColor: 'var(--border)',
-              backgroundColor: 'var(--surface)',
-              color: 'var(--text)',
-            }}
-            className="text-xs sm:text-sm px-3 py-2 rounded-lg border cursor-pointer outline-none max-w-[150px] truncate"
-          >
-            <option value="">All Owners</option>
-            {lookups?.owners.map((owner) => (
-              <option key={owner.id} value={owner.id}>
-                {owner.name}
-              </option>
-            ))}
-          </select>
-
-          {/* More Filters Toggle */}
+      {/* Row 1: Full-width search bar */}
+      <div className="relative w-full">
+        <Search
+          className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+          style={{ color: 'var(--text-secondary)' }}
+        />
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder={
+            filters.stage === 'PRELIMINARY'
+              ? 'Search preliminary accounts...'
+              : filters.stage === 'INTERVIEWED'
+              ? 'Search interviewed accounts...'
+              : 'Search accounts by name, website, country...'
+          }
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: 'var(--background)',
+            color: 'var(--text)',
+          }}
+          className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-lg border outline-none focus:ring-2 focus:ring-teal-500/20"
+        />
+        {searchTerm && (
           <button
             type="button"
-            onClick={() => setShowMoreFilters(!showMoreFilters)}
-            style={{
-              backgroundColor: showMoreFilters ? 'var(--tag-bg)' : 'var(--btn-secondary-bg)',
-              borderColor: 'var(--btn-secondary-border)',
-              color: showMoreFilters ? 'var(--tag-text)' : 'var(--btn-secondary-text)',
+            onClick={() => {
+              setSearchTerm('');
+              onFilterChange({ q: undefined, page: 0 });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            aria-label="Clear search input"
           >
-            <Filter className="w-3.5 h-3.5" />
-            More filters
-            {showMoreFilters ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            <X className="w-4 h-4" />
           </button>
+        )}
+      </div>
 
-          {/* Clear Filters Button */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={onResetFilters}
-              style={{
-                borderColor: 'var(--border)',
-                color: 'var(--status-overdue-text)',
-                backgroundColor: 'var(--surface)',
-              }}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium hover:bg-red-50 cursor-pointer"
-              title="Reset all filters"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Clear
-            </button>
+      {/* Row 2: Quick Filter Selectors + More Filters Toggle + Reset */}
+      <div className="flex flex-wrap items-center gap-2 w-full">
+        {/* Stage Dropdown (All Stages, Preliminary Account, Interviewed Account) */}
+        <select
+          value={filters.stage || ''}
+          onChange={(e) => {
+            const newStage = (e.target.value as AccountStage) || undefined;
+            if (newStage === 'PRELIMINARY') {
+              onFilterChange({
+                stage: newStage,
+                ownerId: undefined,
+                status: undefined,
+                page: 0,
+              });
+            } else {
+              onFilterChange({ stage: newStage, page: 0 });
+            }
+          }}
+          style={{
+            borderColor: filters.stage ? 'var(--btn-primary)' : 'var(--border)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--text)',
+          }}
+          className="text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border cursor-pointer outline-none font-normal flex-1 min-w-0"
+          aria-label="Filter by Account Stage"
+        >
+          <option value="">All Stages</option>
+          <option value="PRELIMINARY">Preliminary Account</option>
+          <option value="INTERVIEWED">Interviewed Account</option>
+        </select>
+
+        {/* Business Line */}
+        <select
+          value={filters.businessLineId || filters.businessLine || ''}
+          onChange={(e) => {
+            const val = e.target.value || undefined;
+            const selectedLine = linesList.find((l) => l.id === val || l.name === val);
+            const clearDealSide = selectedLine ? !selectedLine.hasDealSide : false;
+            onFilterChange({
+              businessLineId: selectedLine ? selectedLine.id : undefined,
+              businessLine: selectedLine ? selectedLine.id : undefined,
+              dealSide: clearDealSide ? undefined : filters.dealSide,
+              page: 0,
+            });
+          }}
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--text)',
+          }}
+          className="text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border cursor-pointer outline-none font-normal flex-1 min-w-0"
+          aria-label="Filter by Business Line"
+        >
+          <option value="">All Lines</option>
+          {linesList.map((line) => (
+            <option key={line.id} value={line.id}>
+              {line.name}
+            </option>
+          ))}
+        </select>
+
+        {/* Tier */}
+        <select
+          value={filters.tier || ''}
+          onChange={(e) => onFilterChange({ tier: e.target.value || undefined, page: 0 })}
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--text)',
+          }}
+          className="text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border cursor-pointer outline-none font-normal flex-1 min-w-0"
+          aria-label="Filter by Tier"
+        >
+          <option value="">All Tiers</option>
+          {lookups?.tiers.map((t) => (
+            <option key={t} value={t}>
+              {t.replace('_', ' ')}
+            </option>
+          ))}
+        </select>
+
+        {/* Owner / PIC */}
+        <select
+          value={filters.ownerId || ''}
+          disabled={isPreliminary}
+          onChange={(e) => onFilterChange({ ownerId: e.target.value || undefined, page: 0 })}
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: isPreliminary ? 'var(--background)' : 'var(--surface)',
+            color: isPreliminary ? 'var(--text-secondary)' : 'var(--text)',
+          }}
+          className={`text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border outline-none font-normal flex-1 min-w-0 transition-opacity ${
+            isPreliminary ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+          }`}
+          aria-label="Filter by PIC"
+          title={isPreliminary ? 'PIC filter is not applicable for preliminary accounts' : undefined}
+        >
+          <option value="">All PICs</option>
+          {lookups?.owners.map((owner) => (
+            <option key={owner.id} value={owner.id}>
+              {owner.name}
+            </option>
+          ))}
+        </select>
+
+        {/* Country */}
+        <select
+          value={filters.country || ''}
+          onChange={(e) => onFilterChange({ country: e.target.value || undefined, page: 0 })}
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: 'var(--surface)',
+            color: 'var(--text)',
+          }}
+          className="text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border cursor-pointer outline-none font-normal flex-1 min-w-0"
+          aria-label="Filter by Country"
+        >
+          <option value="">All Countries</option>
+          {lookups?.countries.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+
+        {/* Status */}
+        <select
+          value={filters.status || ''}
+          disabled={isPreliminary}
+          onChange={(e) => onFilterChange({ status: e.target.value || undefined, page: 0 })}
+          style={{
+            borderColor: 'var(--border)',
+            backgroundColor: isPreliminary ? 'var(--background)' : 'var(--surface)',
+            color: isPreliminary ? 'var(--text-secondary)' : 'var(--text)',
+          }}
+          className={`text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border outline-none font-normal flex-1 min-w-0 transition-opacity ${
+            isPreliminary ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+          }`}
+          aria-label="Filter by Status"
+          title={isPreliminary ? 'Status filter is not applicable for preliminary accounts' : undefined}
+        >
+          <option value="">All Statuses</option>
+          {lookups?.statuses ? (
+            lookups.statuses.map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))
+          ) : (
+            <>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+            </>
           )}
-        </div>
+        </select>
+
+        {/* More Filters Toggle */}
+        <button
+          type="button"
+          onClick={() => setShowMoreFilters(!showMoreFilters)}
+          style={{
+            backgroundColor: showMoreFilters ? 'var(--tag-bg)' : 'var(--btn-secondary-bg)',
+            borderColor: 'var(--btn-secondary-border)',
+            color: showMoreFilters ? 'var(--tag-text)' : 'var(--btn-secondary-text)',
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm font-normal transition-colors cursor-pointer shrink-0"
+        >
+          <Filter className="w-3.5 h-3.5" />
+          <span>More</span>
+          {activeSecondaryCount > 0 && (
+            <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-xs font-semibold bg-teal-600 text-white">
+              {activeSecondaryCount}
+            </span>
+          )}
+          {showMoreFilters ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+        </button>
+
+        {/* Clear Filters Button */}
+        {hasActiveFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm('');
+              onResetFilters();
+            }}
+            style={{
+              borderColor: 'var(--border)',
+              color: 'var(--status-overdue-text)',
+              backgroundColor: 'var(--surface)',
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-2 rounded-lg border text-xs sm:text-sm font-normal hover:bg-red-50 dark:hover:bg-red-950/20 cursor-pointer shrink-0"
+            title="Clear all active filters"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset</span>
+          </button>
+        )}
       </div>
 
       {/* Expandable Advanced Filters Panel */}
@@ -227,7 +338,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
             backgroundColor: 'var(--background)',
             borderColor: 'var(--border)',
           }}
-          className="p-4 rounded-lg border grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-3"
+          className="p-4 rounded-lg border grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-3"
         >
           {/* Category */}
           <div>
@@ -241,7 +352,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
                 onFilterChange({ categoryId: newCat, subCategoryId: undefined, page: 0 });
               }}
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none"
+              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none cursor-pointer"
             >
               <option value="">All Categories</option>
               {lookups?.categories.map((c) => (
@@ -291,7 +402,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
               value={filters.serviceId || ''}
               onChange={(e) => onFilterChange({ serviceId: e.target.value || undefined, page: 0 })}
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none"
+              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none cursor-pointer"
             >
               <option value="">All Services</option>
               {lookups?.services.map((srv) => (
@@ -323,46 +434,6 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
               </select>
             </div>
           )}
-
-          {/* Country */}
-          <div>
-            <label style={{ color: 'var(--text-secondary)' }} className="block text-xs font-medium mb-1">
-              Country
-            </label>
-            <select
-              value={filters.country || ''}
-              onChange={(e) => onFilterChange({ country: e.target.value || undefined, page: 0 })}
-              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none"
-            >
-              <option value="">All Countries</option>
-              {lookups?.countries.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Status */}
-          <div>
-            <label style={{ color: 'var(--text-secondary)' }} className="block text-xs font-medium mb-1">
-              Status
-            </label>
-            <select
-              value={filters.status || ''}
-              onChange={(e) => onFilterChange({ status: e.target.value || undefined, page: 0 })}
-              style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-              className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none"
-            >
-              <option value="">All Statuses</option>
-              {lookups?.statuses.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
       )}
 
@@ -382,6 +453,22 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
               <button
                 type="button"
                 onClick={() => onFilterChange({ q: undefined, page: 0 })}
+                className="hover:text-red-600"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
+
+          {filters.stage && (
+            <span
+              style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+            >
+              Stage: {filters.stage === 'PRELIMINARY' ? 'Preliminary Account' : 'Interviewed Account'}
+              <button
+                type="button"
+                onClick={() => onFilterChange({ stage: undefined, page: 0 })}
                 className="hover:text-red-600"
               >
                 <X className="w-3 h-3" />

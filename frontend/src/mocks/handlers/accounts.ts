@@ -53,6 +53,7 @@ export const accountHandlers = [
     const ownerId = url.searchParams.get('ownerId');
     const country = url.searchParams.get('country');
     const status = url.searchParams.get('status');
+    const stage = url.searchParams.get('stage');
 
     const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10));
     const size = Math.min(100, Math.max(1, parseInt(url.searchParams.get('size') || '10', 10)));
@@ -82,6 +83,7 @@ export const accountHandlers = [
       if (ownerId && acc.ownerId !== ownerId) return false;
       if (country && acc.country.toLowerCase() !== country.toLowerCase()) return false;
       if (status && acc.status !== status) return false;
+      if (stage && acc.stage !== stage) return false;
       return true;
     });
 
@@ -99,7 +101,12 @@ export const accountHandlers = [
         .filter((f) => contactIds.includes(f.contactId) && f.dueDate >= todayStr)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-      const nextFollowUpDate = upcomingFollowUps.length > 0 ? upcomingFollowUps[0].dueDate : null;
+        const nextFollowUpDate =
+          acc.stage === 'PRELIMINARY'
+            ? null
+            : upcomingFollowUps.length > 0
+            ? upcomingFollowUps[0].dueDate
+            : null;
 
       const blSummary: BusinessLineSummary = typeof acc.businessLine === 'object' && acc.businessLine !== null
         ? acc.businessLine
@@ -119,9 +126,10 @@ export const accountHandlers = [
         tier: acc.tier,
         dealSide: blSummary.hasDealSide ? (acc.dealSide || null) : null,
         ownerId: acc.ownerId,
-        ownerName: owner?.name || 'Unassigned',
+        ownerName: acc.stage === 'PRELIMINARY' && !acc.ownerId ? 'Unassigned' : owner?.name || 'Unassigned',
         country: acc.country,
         status: acc.status,
+        stage: acc.stage || 'INTERVIEWED',
         nextFollowUpDate,
         updatedDate: acc.updatedDate,
       };
@@ -282,6 +290,7 @@ export const accountHandlers = [
     const ownerId = url.searchParams.get('ownerId');
     const country = url.searchParams.get('country');
     const status = url.searchParams.get('status');
+    const stage = url.searchParams.get('stage');
     const sortParam = url.searchParams.get('sort') || 'updatedDate,desc';
 
     const todayStr = getTodayDateStr();
@@ -308,6 +317,7 @@ export const accountHandlers = [
       if (ownerId && acc.ownerId !== ownerId) return false;
       if (country && acc.country.toLowerCase() !== country.toLowerCase()) return false;
       if (status && acc.status !== status) return false;
+      if (stage && acc.stage !== stage) return false;
       return true;
     });
 
@@ -517,6 +527,7 @@ export const accountHandlers = [
         const newAccount: Account = {
           id: `acc-imp-${Date.now()}-${row.rowNumber}`,
           name: row.name.trim(),
+          stage: row.stage || 'INTERVIEWED',
           businessLineId: blEntity!.id,
           businessLine: { id: blEntity!.id, name: blEntity!.name, hasDealSide: blEntity!.hasDealSide },
           country: row.country?.trim() || 'Thailand',
@@ -701,6 +712,7 @@ export const accountHandlers = [
     const newAccount: Account = {
       id: `acc-${Date.now()}`,
       name: body.name.trim(),
+      stage: body.stage || 'INTERVIEWED',
       businessLineId: blEntity!.id,
       businessLine: { id: blEntity!.id, name: blEntity!.name, hasDealSide: blEntity!.hasDealSide },
       country: body.country?.trim() || 'United States',

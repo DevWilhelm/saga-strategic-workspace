@@ -133,3 +133,12 @@ export const useMarkFollowUpDone = (contactId?: string) => {
     },
   });
 };
+
+export const useContactLookups = () => {
+  return useQuery<{ countries: string[]; departments: string[] }, Error>({
+    queryKey: ['contacts', 'lookups'],
+    queryFn: () => contactsApi.getContactLookups(),
+    staleTime: 5 * 60 * 1000,
+  });
+};
+

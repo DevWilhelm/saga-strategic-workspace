@@ -229,6 +229,9 @@ export async function downloadContactTemplate(options?: {
     [
       'Dr. Somchai Prasert',
       options?.companies?.[0]?.name || 'Siam Care Group',
+      'INTERVIEWED',
+      'Thailand',
+      'Clinical Operations',
       'Chief Medical Officer',
       'C-Suite',
       'Medical Officer',
@@ -249,6 +252,9 @@ export async function downloadContactTemplate(options?: {
     [
       'Anong Kittisuk',
       options?.companies?.[0]?.name || 'Siam Care Group',
+      'PRELIMINARY',
+      'Thailand',
+      'M&A / Strategy',
       'VP Strategic Planning & M&A',
       'M&A / Strategy',
       'Corporate Strategy',
@@ -273,6 +279,9 @@ export async function downloadContactTemplate(options?: {
   contactsWs['!cols'] = [
     { wch: 24 }, // Name*
     { wch: 24 }, // Company*
+    { wch: 16 }, // Stage
+    { wch: 18 }, // Country
+    { wch: 22 }, // Department
     { wch: 24 }, // Target role
     { wch: 20 }, // Persona category
     { wch: 20 }, // Role keyword

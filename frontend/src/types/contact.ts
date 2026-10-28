@@ -6,6 +6,9 @@
 export const CONTACT_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
 export type ContactStatus = (typeof CONTACT_STATUSES)[number];
 
+export const CONTACT_STAGES = ['PRELIMINARY', 'INTERVIEWED'] as const;
+export type ContactStage = (typeof CONTACT_STAGES)[number];
+
 export const CONTACT_TIERS = ['TIER_1', 'TIER_2', 'TIER_3'] as const;
 export type ContactTier = (typeof CONTACT_TIERS)[number];
 
@@ -31,6 +34,10 @@ export interface Contact {
   name: string; // max 100
   companyId: string; // FK to Account, required
   companyName?: string; // Denormalized account name for displays
+  stage: ContactStage; // 'PRELIMINARY' | 'INTERVIEWED'
+  country: string | null; // Country location
+  department: string | null; // Division / Department
+  interviewDate?: string | null; // YYYY-MM-DD
   targetRole: string | null;
   personaCategory: string | null;
   roleKeyword: string | null;
@@ -99,6 +106,10 @@ export interface FollowUp {
 export interface CreateContactDTO {
   name: string;
   companyId: string;
+  stage?: ContactStage;
+  country?: string | null;
+  department?: string | null;
+  interviewDate?: string | null;
   targetRole?: string | null;
   personaCategory?: string | null;
   roleKeyword?: string | null;
@@ -152,6 +163,9 @@ export interface MarkFollowUpDoneDTO {
 export interface ContactFilterParams {
   q?: string;
   companyId?: string;
+  stage?: ContactStage;
+  country?: string;
+  department?: string;
   tier?: ContactTier;
   relationshipStatus?: RelationshipStatus;
   status?: ContactStatus;
