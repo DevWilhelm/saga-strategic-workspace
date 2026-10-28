@@ -24,6 +24,7 @@ import { CategoryListPage } from './features/categories/pages/CategoryListPage';
 import { SubCategoryListPage } from './features/sub-categories/pages/SubCategoryListPage';
 import { ServiceListPage } from './features/services/pages/ServiceListPage';
 import { FollowUpListPage } from './features/follow-ups/pages/FollowUpListPage';
+import { FileListPage } from './features/files/pages/FileListPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -132,6 +133,7 @@ export const App: React.FC = () => {
                   }
                 />
                 <Route path="/follow-ups" element={<FollowUpListPage />} />
+                <Route path="/files" element={<FileListPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

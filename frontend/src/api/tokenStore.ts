@@ -1,7 +1,5 @@
-// The backend issues one access token at sign-in and no refresh token
-// (POST /api/auth/login on feature/be-auth). It is kept in sessionStorage so a
-// reload in the same tab stays signed in; closing the tab signs the user out.
 const ACCESS_TOKEN_KEY = 'crm.accessToken';
+const REFRESH_TOKEN_KEY = 'crm.refreshToken';
 
 const sessionExpiredListeners = new Set<() => void>();
 
@@ -22,9 +20,33 @@ export const tokenStore = {
     }
   },
 
+  getRefreshToken: (): string | null => {
+    try {
+      return sessionStorage.getItem(REFRESH_TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+
+  setRefreshToken: (token: string) => {
+    try {
+      sessionStorage.setItem(REFRESH_TOKEN_KEY, token);
+    } catch {
+      // Storage blocked.
+    }
+  },
+
+  setTokens: (accessToken: string, refreshToken?: string) => {
+    tokenStore.setAccessToken(accessToken);
+    if (refreshToken) {
+      tokenStore.setRefreshToken(refreshToken);
+    }
+  },
+
   clear: () => {
     try {
       sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+      sessionStorage.removeItem(REFRESH_TOKEN_KEY);
     } catch {
       // Nothing stored.
     }

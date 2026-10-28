@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosHeaders, type AxiosAdapter, type InternalAxiosRequestConfig } from 'axios';
 import { apiClient } from '../client';
 import { tokenStore } from '../tokenStore';
 import { getApiErrorInfo } from '../errors';
@@ -55,6 +55,33 @@ describe('apiClient', () => {
     expect(onExpired).toHaveBeenCalledTimes(1);
     expect(tokenStore.getAccessToken()).toBeNull();
     unsubscribe();
+  });
+
+  it('refreshes token on 401 and retries original request when refresh token is present', async () => {
+    tokenStore.setTokens('expired-access-token', 'valid-refresh-token');
+    const spy = vi.spyOn(axios, 'post').mockResolvedValueOnce({
+      data: {
+        accessToken: 'new-access-token',
+        refreshToken: 'new-refresh-token',
+      },
+    });
+
+    let attempt = 0;
+    const calls = useFakeServer(() => {
+      attempt++;
+      if (attempt === 1) {
+        return { status: 401, data: { message: 'Token expired' } };
+      }
+      return { status: 200, data: { ok: true } };
+    });
+
+    const res = await apiClient.get('/accounts');
+    expect(res.data).toEqual({ ok: true });
+    expect(tokenStore.getAccessToken()).toBe('new-access-token');
+    expect(tokenStore.getRefreshToken()).toBe('new-refresh-token');
+    expect(calls).toHaveLength(2);
+    expect(calls[1].headers.Authorization).toBe('Bearer new-access-token');
+    spy.mockRestore();
   });
 
   it('does not end the session when the login call itself returns 401', async () => {

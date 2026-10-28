@@ -10,6 +10,7 @@ import { followUpHandlers } from './handlers/followUps';
 import { dashboardHandlers } from './handlers/dashboard';
 import { contactHandlers } from './handlers/contacts';
 import { businessLineHandlers } from './handlers/businessLines';
+import { fileHandlers } from './handlers/files';
 import type {
   Account,
   Contact,
@@ -35,6 +36,7 @@ export const handlers = [
   ...accountHandlers,
   ...contactHandlers,
   ...businessLineHandlers,
+  ...fileHandlers,
   // --- ACCOUNTS ENDPOINTS (/api/v1/accounts) ---
 
   // GET /api/v1/accounts (paginated list with search)
