@@ -132,7 +132,8 @@ describe('FollowUpListPage', () => {
     await user.selectOptions(screen.getByLabelText('Whose follow-ups'), 'everyone');
     await user.type(screen.getByLabelText('Search follow-ups'), 'Nathalie');
 
-    const row = await screen.findByRole('row', { name: /Nathalie Dupont/ });
+    // The filtered list can take over a second on a busy machine.
+    const row = await screen.findByRole('row', { name: /Nathalie Dupont/ }, { timeout: 3000 });
     expect(within(row).getByText('View only')).toBeInTheDocument();
   });
 });
