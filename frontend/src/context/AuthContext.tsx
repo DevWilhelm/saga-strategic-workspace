@@ -9,7 +9,6 @@ export interface AuthContextType {
   permissions: PermissionAction[];
   isAuthenticated: boolean;
   isLoading: boolean;
-  switchDevUser: (userId: string) => Promise<void>;
   refetchUser: () => Promise<void>;
 }
 
@@ -19,7 +18,6 @@ const AuthContext = createContext<AuthContextType>({
   permissions: [],
   isAuthenticated: false,
   isLoading: true,
-  switchDevUser: async () => { },
   refetchUser: async () => { },
 });
 
@@ -113,16 +111,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const switchDevUser = useCallback(
-    async (userId: string) => {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem('dev_mock_user_id', userId);
-      }
-      await fetchMe();
-    },
-    [fetchMe]
-  );
-
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -130,10 +118,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       permissions: user?.permissions || [],
       isAuthenticated: Boolean(user),
       isLoading,
-      switchDevUser,
       refetchUser: fetchMe,
     }),
-    [user, isLoading, switchDevUser, fetchMe]
+    [user, isLoading, fetchMe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
