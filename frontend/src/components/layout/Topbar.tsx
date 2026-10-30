@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, ChevronDown, User as UserIcon, UserCheck, LogOut } from 'lucide-react';
+import { Menu, ChevronDown, User as UserIcon, LogOut } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { UserRole } from '../../constants/users';
 
@@ -8,22 +8,9 @@ interface TopbarProps {
   onToggleSidebar: () => void;
 }
 
-const DEV_PERSONAS: Array<{
-  id: string;
-  name: string;
-  username: string;
-  role: UserRole;
-  desc: string;
-}> = [
-  { id: 'usr-super', name: 'Alex Mercer', username: 'alex.mercer', role: 'SUPER_ADMIN', desc: 'Single Super Admin' },
-  { id: 'usr-ploy', name: 'Ploy S.', username: 'ploy.s', role: 'ADMIN', desc: 'Senior Administrator' },
-  { id: 'usr-1', name: 'Danai K.', username: 'danai.k', role: 'MEMBER', desc: 'Member (Reports to Ploy S.)' },
-];
-
 export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
-  const { user, switchDevUser, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [isSwitching, setIsSwitching] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
 
@@ -41,21 +28,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [dropdownOpen]);
-
-  // Handle switching persona
-  const handleSelectPersona = async (personaId: string) => {
-    if (personaId === user?.id) {
-      setDropdownOpen(false);
-      return;
-    }
-    try {
-      setIsSwitching(true);
-      await switchDevUser(personaId);
-    } finally {
-      setIsSwitching(false);
-      setDropdownOpen(false);
-    }
-  };
 
   const getRoleBadgeClasses = (role?: UserRole) => {
     switch (role) {
@@ -148,7 +120,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
             </div>
 
             {/* Profile Action */}
-            <div className="py-1">
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -172,52 +144,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
                 <LogOut className="h-4 w-4" />
                 <span>Sign out</span>
               </button>
-            </div>
-
-            {/* DEV Mock Role Switcher Section */}
-            <div className="border-t border-[var(--border)] pt-2 mt-1">
-              <div className="flex items-center justify-between px-3 py-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  Dev Role Switcher
-                </span>
-                {isSwitching && (
-                  <span className="text-[10px] text-[var(--link)] animate-pulse">Switching...</span>
-                )}
-              </div>
-
-              <div className="mt-1 space-y-1">
-                {DEV_PERSONAS.map((persona) => {
-                  const isActive = persona.id === user?.id;
-                  return (
-                    <button
-                      key={persona.id}
-                      type="button"
-                      disabled={isSwitching}
-                      onClick={() => handleSelectPersona(persona.id)}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[var(--tag-bg)] text-[var(--tag-text)] font-semibold'
-                          : 'text-[var(--text)] hover:bg-[var(--background)]'
-                      }`}
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate">{persona.name}</span>
-                          <span
-                            className={`px-1.5 py-0.2 rounded text-[9px] font-bold ${getRoleBadgeClasses(
-                              persona.role
-                            )}`}
-                          >
-                            {persona.role}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-[var(--text-secondary)] truncate">{persona.desc}</p>
-                      </div>
-                      {isActive && <UserCheck className="h-4 w-4 shrink-0 text-[var(--tag-text)]" />}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
         )}
