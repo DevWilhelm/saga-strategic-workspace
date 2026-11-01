@@ -13,7 +13,11 @@ import java.util.UUID;
 
 public interface FileService {
 
+    FileResponse uploadFile(MultipartFile file, UUID accountId, UUID contactId, UserPrincipal principal);
+
     FileResponse uploadFile(MultipartFile file, UserPrincipal principal);
+
+    List<FileResponse> uploadMultipleFiles(List<MultipartFile> files, UUID accountId, UUID contactId, UserPrincipal principal);
 
     List<FileResponse> uploadMultipleFiles(List<MultipartFile> files, UserPrincipal principal);
 

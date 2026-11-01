@@ -21,5 +21,9 @@ public interface FileRepository extends JpaRepository<FileEntity, UUID> {
     List<FileEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
     Page<FileEntity> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
+
+    List<FileEntity> findByAccountIdOrderByCreatedAtDesc(UUID accountId);
+
+    List<FileEntity> findByContactIdOrderByCreatedAtDesc(UUID contactId);
 }
 

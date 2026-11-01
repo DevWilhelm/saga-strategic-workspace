@@ -1,11 +1,23 @@
 import { apiClient } from './client';
-import type { FileAsset, PaginatedFilesResponse, UpdateFileNameDTO } from '../types/file';
+import type {
+  FileAsset,
+  PaginatedFilesResponse,
+  UpdateFileNameDTO,
+  UploadFileInput,
+  UploadMultipleFilesInput,
+} from '../types/file';
 
 export const filesApi = {
   // 1. Upload single file
-  uploadFile: async (file: File): Promise<FileAsset> => {
+  uploadFile: async (payload: UploadFileInput | File): Promise<FileAsset> => {
     const formData = new FormData();
-    formData.append('file', file);
+    if (payload instanceof File) {
+      formData.append('file', payload);
+    } else {
+      formData.append('file', payload.file);
+      if (payload.accountId) formData.append('accountId', payload.accountId);
+      if (payload.contactId) formData.append('contactId', payload.contactId);
+    }
 
     const response = await apiClient.post<FileAsset>('/files/upload', formData, {
       headers: {
@@ -16,9 +28,15 @@ export const filesApi = {
   },
 
   // 2. Upload multiple files
-  uploadMultipleFiles: async (files: File[]): Promise<FileAsset[]> => {
+  uploadMultipleFiles: async (payload: UploadMultipleFilesInput | File[]): Promise<FileAsset[]> => {
     const formData = new FormData();
-    files.forEach((f) => formData.append('files', f));
+    if (Array.isArray(payload)) {
+      payload.forEach((f) => formData.append('files', f));
+    } else {
+      payload.files.forEach((f) => formData.append('files', f));
+      if (payload.accountId) formData.append('accountId', payload.accountId);
+      if (payload.contactId) formData.append('contactId', payload.contactId);
+    }
 
     const response = await apiClient.post<FileAsset[]>('/files/upload-multiple', formData, {
       headers: {
