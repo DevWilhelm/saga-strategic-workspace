@@ -18,6 +18,7 @@ import {
   History,
   ListTodo,
   Sparkles,
+  TrendingUp,
 } from 'lucide-react';
 import { LinkedInIcon } from '../components/LinkedInIcon';
 import {
@@ -34,6 +35,7 @@ import { ContactOverviewCard } from '../components/ContactOverviewCard';
 import { ContactFollowUpsTab } from '../components/ContactFollowUpsTab';
 import { FollowUpModalDialog } from '../components/FollowUpModalDialog';
 import { MarkInterviewedModalDialog } from '../components/MarkInterviewedModalDialog';
+import { OpportunityFormModal } from '../../pipeline/components/OpportunityFormModal';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { LoadingSkeleton, ErrorState } from '../../../components/common/WidgetState';
 import {
@@ -42,6 +44,7 @@ import {
   canCloseContact,
   canDeleteContact,
   canManageFollowUp,
+  canManageOpportunity,
 } from '../../../lib/permissions';
 import { getFollowUpUrgency } from '../utils/followUpHelpers';
 import type { CreateFollowUpDTO } from '../../../types/contact';
@@ -56,6 +59,7 @@ export const ContactDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [isMarkInterviewedModalOpen, setIsMarkInterviewedModalOpen] = useState(false);
+  const [isPipelineModalOpen, setIsPipelineModalOpen] = useState(false);
   const [showCloseDialog, setShowCloseDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
@@ -70,6 +74,13 @@ export const ContactDetailPage: React.FC = () => {
   const mayClose = contact ? canCloseContact({ ownerId: contact.ownerId }, user) : false;
   const mayDelete = contact ? canDeleteContact({ ownerId: contact.ownerId }, user) : false;
   const mayManageFollowUp = contact ? canManageFollowUp({ ownerId: contact.ownerId }, user) : false;
+  // Pipeline deals start from interviewed, open, active contacts.
+  const mayMoveToPipeline = contact
+    ? contact.stage === 'INTERVIEWED' &&
+      !contact.isClosed &&
+      contact.status === 'ACTIVE' &&
+      canManageOpportunity({ ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId }, user)
+    : false;
 
   // Auto-dismiss feedback toast
   React.useEffect(() => {
@@ -273,6 +284,23 @@ export const ContactDetailPage: React.FC = () => {
               >
                 <Sparkles className="w-4 h-4" />
                 <span>Mark Interviewed</span>
+              </button>
+            )}
+
+            {mayMoveToPipeline && (
+              <button
+                type="button"
+                onClick={() => setIsPipelineModalOpen(true)}
+                style={{
+                  backgroundColor: 'var(--surface)',
+                  borderColor: 'var(--btn-primary)',
+                  color: 'var(--btn-primary)',
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-semibold shadow-2xs hover:bg-[var(--tag-bg)] transition-colors cursor-pointer"
+                title="Start a pipeline deal for a service this contact may buy"
+              >
+                <TrendingUp className="w-4 h-4" />
+                <span>Move to pipeline</span>
               </button>
             )}
 
@@ -729,6 +757,19 @@ export const ContactDetailPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* New pipeline deal from this contact */}
+      {isPipelineModalOpen && (
+        <OpportunityFormModal
+          deal={null}
+          fixedContact={{ id: contact.id, name: contact.name, companyName: contact.companyName ?? null }}
+          onClose={() => setIsPipelineModalOpen(false)}
+          onSaved={(saved) => {
+            setIsPipelineModalOpen(false);
+            setActionFeedback(`${saved.name} added to the pipeline (Qualified).`);
+          }}
+        />
       )}
 
       {/* Schedule Follow-up Dialog */}

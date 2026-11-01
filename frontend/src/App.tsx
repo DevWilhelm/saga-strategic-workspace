@@ -7,7 +7,6 @@ import { AccountListPage } from './features/accounts/pages/AccountListPage';
 import { AccountDetailPage } from './features/accounts/pages/AccountDetailPage';
 import { AccountFormPage } from './features/accounts/pages/AccountFormPage';
 import { BusinessLineListPage } from './features/business-lines/pages/BusinessLineListPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { PermissionRoute } from './components/common/PermissionRoute';
 import { UserListPage } from './features/users/pages/UserListPage';
 import { UserFormPage } from './features/users/pages/UserFormPage';
@@ -24,6 +23,7 @@ import { CategoryListPage } from './features/categories/pages/CategoryListPage';
 import { SubCategoryListPage } from './features/sub-categories/pages/SubCategoryListPage';
 import { ServiceListPage } from './features/services/pages/ServiceListPage';
 import { FollowUpListPage } from './features/follow-ups/pages/FollowUpListPage';
+import { PipelinePage } from './features/pipeline/pages/PipelinePage';
 import { FileListPage } from './features/files/pages/FileListPage';
 
 const queryClient = new QueryClient({
@@ -77,10 +77,9 @@ export const App: React.FC = () => {
                 <Route
                   path="/pipeline"
                   element={
-                    <PlaceholderPage
-                      title="Pipeline"
-                      description="Deal flow progression, stage probability, and advisory transaction lifecycle."
-                    />
+                    <PermissionRoute action="pipeline.view">
+                      <PipelinePage />
+                    </PermissionRoute>
                   }
                 />
                 <Route

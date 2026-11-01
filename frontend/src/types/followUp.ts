@@ -1,5 +1,5 @@
 import type { SortState } from './common';
-import type { FollowUp } from './contact';
+import type { ContactStage, FollowUp } from './contact';
 
 // Where an open follow-up's due date falls relative to today, or 'done'.
 export type FollowUpState = 'overdue' | 'today' | 'week' | 'upcoming' | 'done';
@@ -32,7 +32,9 @@ export type FollowUpCounts = Record<FollowUpState | 'all', number>;
 export interface ContactOption {
   id: string;
   name: string;
+  companyId: string | null;
   companyName: string | null;
+  stage: ContactStage; // only INTERVIEWED contacts can start a pipeline deal
   ownerId: string;
   ownerManagerId: string | null;
 }

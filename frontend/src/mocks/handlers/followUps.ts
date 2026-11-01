@@ -54,7 +54,9 @@ export const followUpHandlers = [
       .map((c) => ({
         id: c.id,
         name: c.name,
+        companyId: c.companyId,
         companyName: mockStore.accounts.find((a) => a.id === c.companyId)?.name ?? null,
+        stage: c.stage,
         ownerId: c.ownerId,
         ownerManagerId: c.ownerManagerId ?? managerOf(c.ownerId),
       }))

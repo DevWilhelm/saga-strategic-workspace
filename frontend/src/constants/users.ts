@@ -29,13 +29,16 @@ export const PERMISSION_ACTIONS = [
   'businessLine.create',
   'businessLine.edit',
   'businessLine.toggleStatus',
+  'pipeline.view',
+  'opportunity.manage',
+  'pipeline.settings',
 ] as const;
 
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
 export interface PermissionDefinition {
   action: PermissionAction;
-  category: 'Analytics' | 'Accounts' | 'Contacts' | 'Metadata' | 'Administration';
+  category: 'Analytics' | 'Accounts' | 'Contacts' | 'Pipeline' | 'Metadata' | 'Administration';
   label: string;
   description: string;
 }
@@ -150,6 +153,24 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     description: 'Schedule, update, complete, and delete contact follow-up tasks.',
   },
   {
+    action: 'pipeline.view',
+    category: 'Pipeline',
+    label: 'View Pipeline',
+    description: 'See pipeline deals, stage totals and the forecast.',
+  },
+  {
+    action: 'opportunity.manage',
+    category: 'Pipeline',
+    label: 'Manage Deals',
+    description: 'Create deals from interviewed contacts, edit them and move them between stages (Super Admins: all; Admins: own and team; Members: own).',
+  },
+  {
+    action: 'pipeline.settings',
+    category: 'Pipeline',
+    label: 'Pipeline Settings',
+    description: 'Set the USD to THB exchange rate used for pipeline totals.',
+  },
+  {
     action: 'lookup.manage',
     category: 'Metadata',
     label: 'Manage Lookups',
@@ -212,6 +233,9 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'businessLine.create',
     'businessLine.edit',
     'businessLine.toggleStatus',
+    'pipeline.view',
+    'opportunity.manage',
+    'pipeline.settings',
     'user.manage',
   ],
   ADMIN: [
@@ -238,6 +262,9 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'businessLine.create',
     'businessLine.edit',
     'businessLine.toggleStatus',
+    'pipeline.view',
+    'opportunity.manage',
+    'pipeline.settings',
     'user.manage',
   ],
   MEMBER: [
@@ -256,5 +283,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'contact.import',
     'contact.export',
     'followup.manage',
+    'pipeline.view',
+    'opportunity.manage',
   ],
 };

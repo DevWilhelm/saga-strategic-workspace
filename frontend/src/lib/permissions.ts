@@ -34,6 +34,10 @@ export interface ResourceOwnershipContext {
  *      - SUPER_ADMIN: can manage all follow-ups.
  *      - ADMIN: can manage follow-ups owned by self or team members.
  *      - MEMBER: can manage follow-ups ONLY on contacts they own (ownerId === user.id).
+ *    - 'opportunity.manage' (pipeline deals, checked against the deal's owner):
+ *      - SUPER_ADMIN: can manage all deals.
+ *      - ADMIN: can manage deals owned by self or team members.
+ *      - MEMBER: can manage ONLY deals they own.
  */
 export function can(
   action: PermissionAction,
@@ -87,8 +91,8 @@ export function can(
     return user.role === 'SUPER_ADMIN' || user.role === 'ADMIN';
   }
 
-  // Follow-up management
-  if (action === 'followup.manage' && resource.ownerId) {
+  // Follow-up and pipeline deal management
+  if ((action === 'followup.manage' || action === 'opportunity.manage') && resource.ownerId) {
     if (user.role === 'SUPER_ADMIN') return true;
     if (user.role === 'ADMIN') {
       return resource.ownerId === user.id || resource.ownerManagerId === user.id;
@@ -130,6 +134,13 @@ export function canManageFollowUp(
   user: CurrentUser | null
 ): boolean {
   return can('followup.manage', resource, user);
+}
+
+export function canManageOpportunity(
+  resource: { ownerId: string; ownerManagerId?: string | null },
+  user: CurrentUser | null
+): boolean {
+  return can('opportunity.manage', resource, user);
 }
 
 export function canViewBusinessLine(user: CurrentUser | null): boolean {

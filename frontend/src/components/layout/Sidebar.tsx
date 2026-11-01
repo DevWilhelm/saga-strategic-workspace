@@ -35,7 +35,7 @@ const baseNavItems: NavItem[] = [
   { name: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { name: 'Accounts', to: '/accounts', icon: Building2 },
   { name: 'Contacts', to: '/contacts', icon: Users },
-  { name: 'Pipeline', to: '/pipeline', icon: TrendingUp },
+  { name: 'Pipeline', to: '/pipeline', icon: TrendingUp, requiredAction: 'pipeline.view' },
   { name: 'Follow-ups', to: '/follow-ups', icon: Clock },
   { name: 'Files & Assets', to: '/files', icon: FolderOpen },
   { name: 'Users', to: '/users', icon: UserCog, requiredAction: 'user.manage' },
