@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
   Download,
   Eye,
@@ -13,16 +14,19 @@ import {
   Pencil,
   Search,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { FileUploadZone } from '../components/FileUploadZone';
 import { FileRenameModal } from '../components/FileRenameModal';
+import { FileUploadPreviewModal } from '../components/FileUploadPreviewModal';
 import {
   useDeleteFile,
   useFiles,
   useRenameFile,
+  useUploadFile,
   useUploadMultipleFiles,
 } from '../hooks/useFiles';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
@@ -104,6 +108,8 @@ export const FileListPage: React.FC = () => {
   const [page, setPage] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<FileAsset | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileAsset | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -115,9 +121,12 @@ export const FileListPage: React.FC = () => {
     size: PAGE_SIZE,
   });
 
+  const uploadSingleMutation = useUploadFile();
   const uploadMultipleMutation = useUploadMultipleFiles();
   const deleteMutation = useDeleteFile();
   const renameMutation = useRenameFile();
+
+  const isUploading = uploadSingleMutation.isPending || uploadMultipleMutation.isPending;
 
   useEffect(() => {
     if (!notice) return;
@@ -126,19 +135,39 @@ export const FileListPage: React.FC = () => {
   }, [notice]);
 
   const handleFilesSelected = (files: File[]) => {
+    if (!files || files.length === 0) return;
     setPageError(null);
-    uploadMultipleMutation.mutate(files, {
-      onSuccess: (uploaded) => {
-        setNotice(
-          uploaded.length === 1
-            ? `File "${uploaded[0].fileName}" uploaded successfully.`
-            : `${uploaded.length} files uploaded successfully.`
-        );
-      },
-      onError: (err) => {
-        setPageError(getApiErrorInfo(err).message);
-      },
-    });
+    setPendingFiles(files);
+    setIsPreviewModalOpen(true);
+  };
+
+  const handleConfirmUpload = async (
+    filesToUpload: File[],
+    accountId?: string | null,
+    contactId?: string | null
+  ) => {
+    setPageError(null);
+    try {
+      if (filesToUpload.length === 1) {
+        const uploaded = await uploadSingleMutation.mutateAsync({
+          file: filesToUpload[0],
+          accountId,
+          contactId,
+        });
+        setNotice(`File "${uploaded.fileName}" uploaded and assigned successfully.`);
+      } else {
+        const uploaded = await uploadMultipleMutation.mutateAsync({
+          files: filesToUpload,
+          accountId,
+          contactId,
+        });
+        setNotice(`${uploaded.length} files uploaded and assigned successfully.`);
+      }
+      setIsPreviewModalOpen(false);
+      setPendingFiles([]);
+    } catch (err) {
+      setPageError(getApiErrorInfo(err).message);
+    }
   };
 
   const confirmDelete = () => {
@@ -196,6 +225,35 @@ export const FileListPage: React.FC = () => {
                 {f.formattedSize || '0 B'}
               </span>
             </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'associatedTo',
+      header: 'Associated To',
+      render: (f) => {
+        if (!f.accountName && !f.contactName) {
+          return <span className="text-xs text-[var(--text-secondary)]">—</span>;
+        }
+        return (
+          <div className="flex flex-col gap-1 items-start">
+            {f.accountName && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-[var(--link)] border border-blue-500/20">
+                <Building2 className="h-3 w-3 shrink-0" />
+                <span className="truncate max-w-[130px]" title={f.accountName}>
+                  {f.accountName}
+                </span>
+              </span>
+            )}
+            {f.contactName && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-slate-500/10 px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] border border-[var(--border)]">
+                <User className="h-3 w-3 shrink-0" />
+                <span className="truncate max-w-[130px]" title={f.contactName}>
+                  {f.contactName}
+                </span>
+              </span>
+            )}
           </div>
         );
       },
@@ -329,7 +387,7 @@ export const FileListPage: React.FC = () => {
       {/* Upload Drop Zone Area */}
       <FileUploadZone
         onFilesSelected={handleFilesSelected}
-        isUploading={uploadMultipleMutation.isPending}
+        isUploading={isUploading}
       />
 
       {/* Success Notification Banner */}
@@ -445,6 +503,20 @@ export const FileListPage: React.FC = () => {
         isLoading={renameMutation.isPending}
         onClose={() => setRenameTarget(null)}
         onSave={handleRenameSave}
+      />
+
+      {/* File Preview & Assignment Modal */}
+      <FileUploadPreviewModal
+        open={isPreviewModalOpen}
+        files={pendingFiles}
+        isUploading={isUploading}
+        onClose={() => {
+          if (!isUploading) {
+            setIsPreviewModalOpen(false);
+            setPendingFiles([]);
+          }
+        }}
+        onConfirm={handleConfirmUpload}
       />
     </div>
   );

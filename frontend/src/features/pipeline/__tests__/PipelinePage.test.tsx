@@ -33,6 +33,9 @@ const renderPage = () =>
 
 const column = (stage: RegExp) => screen.getByRole('region', { name: stage });
 
+// The first board render can take over a second when the whole suite runs at once.
+const findFirstCard = (name: string) => screen.findByRole('article', { name }, { timeout: 3000 });
+
 describe('PipelinePage', () => {
   beforeEach(() => {
     apiClient.defaults.adapter = createMswAdapter([
@@ -52,7 +55,7 @@ describe('PipelinePage', () => {
   it('shows the summary and every deal in its stage column', async () => {
     renderPage();
 
-    expect(await screen.findByRole('article', { name: 'Siam Care – Strategic Partnerships' })).toBeInTheDocument();
+    expect(await findFirstCard('Siam Care – Strategic Partnerships')).toBeInTheDocument();
     expect(column(/^Qualified: 3 deals/)).toBeInTheDocument();
     expect(column(/^Proposal: 2 deals/)).toBeInTheDocument();
     expect(column(/^Negotiation: 2 deals/)).toBeInTheDocument();
@@ -67,7 +70,7 @@ describe('PipelinePage', () => {
   it('moves a deal between open stages from its menu', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await screen.findByRole('article', { name: 'Harbor Capital – Commercial Due Diligence' });
+    const card = await findFirstCard('Harbor Capital – Commercial Due Diligence');
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'PROPOSAL');
 
@@ -80,7 +83,7 @@ describe('PipelinePage', () => {
   it('asks for the final value before marking a deal won', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await screen.findByRole('article', { name: 'Harbor Capital – Strategic Partnerships' });
+    const card = await findFirstCard('Harbor Capital – Strategic Partnerships');
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'WON');
     const dialog = await screen.findByRole('dialog', { name: 'Mark deal as won' });
@@ -98,7 +101,7 @@ describe('PipelinePage', () => {
     signInAs('usr-1');
     renderPage();
 
-    expect(await screen.findByRole('article', { name: 'Northwind Pharma – M&A Advisory' })).toBeInTheDocument();
+    expect(await findFirstCard('Northwind Pharma – M&A Advisory')).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Siam Care – Strategic Partnerships' })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Whose deals'), 'everyone');
