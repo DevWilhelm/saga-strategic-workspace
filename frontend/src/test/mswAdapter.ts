@@ -1,6 +1,9 @@
 import { getResponse, type RequestHandler } from 'msw';
 import axios, { AxiosError, AxiosHeaders, type AxiosAdapter } from 'axios';
 
+// Stores FormData instances for jsdom tests where undici cannot parse jsdom FormData boundaries
+export const mswFormDataStore = new Map<string, FormData>();
+
 // Sends axios requests straight to MSW handlers, without intercepting the
 // network. (In jsdom, MSW's network interception trips over jsdom's own
 // AbortSignal, so tests use this instead of setupServer.)
@@ -10,15 +13,31 @@ export const createMswAdapter = (handlers: RequestHandler[]): AxiosAdapter => as
   Object.entries(AxiosHeaders.from(config.headers).toJSON()).forEach(([name, value]) => {
     if (value != null) headers.set(name, String(value));
   });
+
+  const isFormData = Boolean(
+    config.data &&
+      ((typeof FormData !== 'undefined' && config.data instanceof FormData) ||
+        (typeof config.data === 'object' && typeof (config.data as any).append === 'function'))
+  );
+
+  if (isFormData) {
+    const formId = Math.random().toString(36).slice(2);
+    mswFormDataStore.set(formId, config.data as FormData);
+    headers.set('x-msw-form-id', formId);
+    headers.delete('content-type');
+  }
+
   const method = (config.method ?? 'get').toUpperCase();
   const request = new Request(url, {
     method,
     headers,
-    body: method === 'GET' || method === 'HEAD' ? undefined : (config.data as BodyInit | undefined),
+    body: method === 'GET' || method === 'HEAD' || isFormData ? undefined : (config.data as BodyInit | undefined),
   });
 
   const response = await getResponse(handlers, request);
-  if (!response) throw new Error(`No mock handler for ${method} ${url.pathname}`);
+  if (!response) {
+    throw new Error(`No mock handler for ${method} ${url.pathname}`);
+  }
 
   const text = await response.text();
   const axiosResponse = {
