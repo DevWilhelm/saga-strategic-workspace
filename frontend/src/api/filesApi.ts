@@ -1,6 +1,7 @@
 import { apiClient } from './client';
 import type {
   FileAsset,
+  FileListParams,
   PaginatedFilesResponse,
   UpdateFileNameDTO,
   UploadFileInput,
@@ -47,10 +48,15 @@ export const filesApi = {
   },
 
   // 3. List all files (with search and pagination)
-  getFiles: async (params?: { q?: string; userId?: string; page?: number; size?: number }): Promise<PaginatedFilesResponse> => {
+  getFiles: async (params?: FileListParams): Promise<PaginatedFilesResponse> => {
     const searchParams = new URLSearchParams();
     if (params?.q) searchParams.set('q', params.q);
     if (params?.userId) searchParams.set('userId', params.userId);
+    if (params?.accountId) searchParams.set('accountId', params.accountId);
+    if (params?.linked !== undefined) searchParams.set('linked', String(params.linked));
+    if (params?.minSize !== undefined) searchParams.set('minSize', String(params.minSize));
+    if (params?.maxSize !== undefined) searchParams.set('maxSize', String(params.maxSize));
+    if (params?.modifiedFrom) searchParams.set('modifiedFrom', params.modifiedFrom);
     if (params?.page !== undefined) searchParams.set('page', String(params.page));
     if (params?.size !== undefined) searchParams.set('size', String(params.size));
 

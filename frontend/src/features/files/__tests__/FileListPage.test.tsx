@@ -40,13 +40,65 @@ describe('FileListPage', () => {
 
     expect(await screen.findByText('Research Vol 02.pdf')).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText('Search files...');
+    const searchInput = screen.getByLabelText('Search files');
     await user.type(searchInput, 'Invoice');
 
     await waitFor(() => {
       expect(screen.getByText('Invoice-Dec-23.doc')).toBeInTheDocument();
       expect(screen.queryByText('Research Vol 02.pdf')).not.toBeInTheDocument();
     });
+  });
+
+  it('searches the account, contact and uploader too', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText('Research Vol 02.pdf')).toBeInTheDocument();
+    const searchInput = screen.getByLabelText('Search files');
+
+    // Invoice-Dec-23.doc is linked to Northwind Pharma.
+    await user.type(searchInput, 'northwind');
+    await waitFor(() => expect(screen.queryByText('Research Vol 02.pdf')).not.toBeInTheDocument());
+    expect(screen.getByText('Invoice-Dec-23.doc')).toBeInTheDocument();
+
+    // Research Vol 02.pdf: contact Dr. Somchai Prasert, uploaded by Ploy S.
+    await user.clear(searchInput);
+    await user.type(searchInput, 'somchai');
+    expect(await screen.findByText('Research Vol 02.pdf')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Invoice-Dec-23.doc')).not.toBeInTheDocument());
+
+    await user.clear(searchInput);
+    await user.type(searchInput, 'Elena');
+    expect(await screen.findByText('React Component.zip')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Research Vol 02.pdf')).not.toBeInTheDocument());
+  });
+
+  it('filters by association, uploader, size and last modified, and clears them', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByText('Research Vol 02.pdf')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Associated to'), 'Not linked to an account');
+    await waitFor(() => expect(screen.queryByText('Research Vol 02.pdf')).not.toBeInTheDocument());
+    expect(screen.getByText('Screenshot 23.jpg')).toBeInTheDocument();
+    expect(screen.getByText('Landing Page.html')).toBeInTheDocument();
+
+    // Not linked + under 1 MB: only the 512 KB page.
+    await user.selectOptions(screen.getByLabelText('File size'), 'Under 1 MB');
+    await waitFor(() => expect(screen.queryByText('Screenshot 23.jpg')).not.toBeInTheDocument());
+    expect(screen.getByText('Landing Page.html')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await screen.findByText('Research Vol 02.pdf')).toBeInTheDocument();
+
+    // Modified 3 and 12 days ago; the others are older.
+    await user.selectOptions(screen.getByLabelText('Last modified'), 'Last 30 days');
+    await waitFor(() => expect(screen.queryByText('Screenshot 23.jpg')).not.toBeInTheDocument());
+    expect(screen.getByText('Research Vol 02.pdf')).toBeInTheDocument();
+    expect(screen.getByText('Invoice-Dec-23.doc')).toBeInTheDocument();
+
+    await user.selectOptions(await screen.findByLabelText('Uploaded by'), 'Danai K.');
+    await waitFor(() => expect(screen.queryByText('Research Vol 02.pdf')).not.toBeInTheDocument());
+    expect(screen.getByText('Invoice-Dec-23.doc')).toBeInTheDocument();
   });
 
   it('deletes a file after user confirmation', async () => {

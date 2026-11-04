@@ -30,11 +30,24 @@ import {
   useUploadMultipleFiles,
 } from '../hooks/useFiles';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { useUserOptions } from '../../users/hooks/useUsers';
+import {
+  ASSOCIATION_FILTERS,
+  EMPTY_FILE_FILTERS,
+  MODIFIED_FILTERS,
+  SIZE_FILTERS,
+  hasFileFilters,
+  toFileListParams,
+  type FileFilterValues,
+} from '../utils/fileFilters';
 import { getApiErrorInfo } from '../../../api/errors';
 import { toPageMeta } from '../../../types/common';
 import type { FileAsset } from '../../../types/file';
 
 const PAGE_SIZE = 10;
+
+const filterSelectClass =
+  'w-full cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--background)] py-2 pl-3 pr-8 text-sm text-[var(--text)] outline-hidden transition focus:border-[var(--link)] focus:ring-1 focus:ring-[var(--link)]';
 
 function getFileIcon(fileName: string, contentType?: string) {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
@@ -105,6 +118,7 @@ function formatDate(dateStr?: string) {
 
 export const FileListPage: React.FC = () => {
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<FileFilterValues>(EMPTY_FILE_FILTERS);
   const [page, setPage] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<FileAsset | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileAsset | null>(null);
@@ -117,9 +131,17 @@ export const FileListPage: React.FC = () => {
 
   const { data, isLoading, isError, error, refetch } = useFiles({
     q: debouncedSearch,
+    ...toFileListParams(filters),
     page,
     size: PAGE_SIZE,
   });
+  const users = useUserOptions();
+  const filtering = Boolean(search) || hasFileFilters(filters);
+
+  const setFilter = (key: keyof FileFilterValues) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFilters((prev) => ({ ...prev, [key]: e.target.value }));
+    setPage(0);
+  };
 
   const uploadSingleMutation = useUploadFile();
   const uploadMultipleMutation = useUploadMultipleFiles();
@@ -448,7 +470,7 @@ export const FileListPage: React.FC = () => {
           </div>
 
           {/* Search Box */}
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)] opacity-60" />
             <input
               type="search"
@@ -457,10 +479,75 @@ export const FileListPage: React.FC = () => {
                 setSearch(e.target.value);
                 setPage(0);
               }}
-              placeholder="Search files..."
+              placeholder="Search file, account, contact or uploader"
+              aria-label="Search files"
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] py-2 pl-9 pr-3 text-sm text-[var(--text)] placeholder-[var(--text-secondary)]/60 outline-hidden transition focus:border-[var(--link)] focus:ring-1 focus:ring-[var(--link)]"
             />
           </div>
+        </div>
+
+        {/* Filters: one per column the search box can't cover */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Associated to</span>
+              <select value={filters.associatedTo} onChange={setFilter('associatedTo')} className={filterSelectClass}>
+                <option value="">Any</option>
+                {ASSOCIATION_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Uploaded by</span>
+              <select value={filters.uploadedBy} onChange={setFilter('uploadedBy')} className={filterSelectClass}>
+                <option value="">Anyone</option>
+                {(users.data ?? []).map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">File size</span>
+              <select value={filters.size} onChange={setFilter('size')} className={filterSelectClass}>
+                <option value="">Any size</option>
+                {SIZE_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Last modified</span>
+              <select value={filters.modified} onChange={setFilter('modified')} className={filterSelectClass}>
+                <option value="">Any time</option>
+                {MODIFIED_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {filtering && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setFilters(EMPTY_FILE_FILTERS);
+                setPage(0);
+              }}
+              className="inline-flex items-center gap-1 self-start rounded-md px-2 py-2 text-xs font-semibold text-[var(--link)] transition hover:bg-[var(--table-header-bg)] cursor-pointer lg:self-auto"
+            >
+              <X className="h-3.5 w-3.5" />
+              Clear filters
+            </button>
+          )}
         </div>
 
         {/* Data Table */}
@@ -473,8 +560,8 @@ export const FileListPage: React.FC = () => {
           error={error}
           onRetry={refetch}
           emptyMessage={
-            search
-              ? 'No files match your search query.'
+            filtering
+              ? 'No files match your search or filters.'
               : 'No files uploaded yet. Drag and drop files above to get started!'
           }
           meta={pageMeta}

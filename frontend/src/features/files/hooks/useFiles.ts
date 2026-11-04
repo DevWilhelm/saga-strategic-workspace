@@ -3,17 +3,13 @@ import { filesApi } from '../../../api/filesApi';
 import type { PageResponse } from '../../../types/common';
 import type {
   FileAsset,
+  FileListParams,
   UpdateFileNameDTO,
   UploadFileInput,
   UploadMultipleFilesInput,
 } from '../../../types/file';
 
-export interface FileListParams {
-  q?: string;
-  userId?: string;
-  page?: number;
-  size?: number;
-}
+export type { FileListParams };
 
 export const fileKeys = {
   all: ['files'] as const,

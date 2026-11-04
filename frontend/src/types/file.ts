@@ -22,6 +22,20 @@ export interface FileAsset {
 
 export type PaginatedFilesResponse = PageResponse<FileAsset>;
 
+// GET /api/files query. q matches file name, account, contact and uploader
+// name/email; the rest narrow the list (docs/files-filter-api.md).
+export interface FileListParams {
+  q?: string;
+  userId?: string; // uploader
+  accountId?: string;
+  linked?: boolean; // false: files with no account
+  minSize?: number; // bytes, inclusive
+  maxSize?: number; // bytes, exclusive
+  modifiedFrom?: string; // YYYY-MM-DD, inclusive
+  page?: number;
+  size?: number;
+}
+
 export interface UpdateFileNameDTO {
   fileName: string;
 }
