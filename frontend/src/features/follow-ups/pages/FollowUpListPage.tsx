@@ -1,49 +1,55 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck, CheckCircle2, Clock, Pencil, Plus, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2, CircleCheckBig, Clock, Pencil, Plus, Search } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { Button } from '../../../components/common/Button';
 import { FollowUpDateBadge } from '../../accounts/components/FollowUpDateBadge';
+import { MarkFollowUpDoneDialog } from '../../contacts/components/MarkFollowUpDoneDialog';
 import { FollowUpFormModal } from '../components/FollowUpFormModal';
-import { LogContactModal } from '../components/LogContactModal';
-import { useFollowUpCounts, useFollowUps } from '../hooks/useFollowUps';
+import { useFollowUpCounts, useFollowUps, useMarkFollowUpDone } from '../hooks/useFollowUps';
 import { useAuth } from '../../../context/AuthContext';
+import { canManageFollowUp, usePermissions } from '../../../lib/permissions';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { formatISODate } from '../../../utils/dates';
 import { toPageMeta, type SortState } from '../../../types/common';
+import type { MarkFollowUpDoneDTO } from '../../../types/contact';
 import type { FollowUpCounts, FollowUpRecord, FollowUpState } from '../../../types/followUp';
 
 const PAGE_SIZE = 10;
 
 type Tab = FollowUpState | 'all';
 
-// Colors from the CRM color code: overdue red, due today amber, next 7 days blue.
+// Colors from the CRM color code: overdue red, due today amber, next 7 days blue, done green.
 const TABS: { id: Tab; label: string; activeClass: string; countClass: string }[] = [
-  { id: 'all', label: 'All', activeClass: 'border-[var(--btn-primary)] bg-[var(--tag-bg)] text-[var(--tag-text)]', countClass: 'bg-[var(--table-header-bg)] text-[var(--text-secondary)]' },
+  { id: 'all', label: 'All open', activeClass: 'border-[var(--btn-primary)] bg-[var(--tag-bg)] text-[var(--tag-text)]', countClass: 'bg-[var(--table-header-bg)] text-[var(--text-secondary)]' },
   { id: 'overdue', label: 'Overdue', activeClass: 'border-[var(--status-overdue-text)] bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]', countClass: 'bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]' },
   { id: 'today', label: 'Today', activeClass: 'border-[var(--status-warning-text)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]', countClass: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]' },
   { id: 'week', label: 'This week', activeClass: 'border-[var(--status-info-text)] bg-[var(--status-info-bg)] text-[var(--status-info-text)]', countClass: 'bg-[var(--status-info-bg)] text-[var(--status-info-text)]' },
   { id: 'upcoming', label: 'Later', activeClass: 'border-[var(--btn-primary)] bg-[var(--tag-bg)] text-[var(--tag-text)]', countClass: 'bg-[var(--table-header-bg)] text-[var(--text-secondary)]' },
+  { id: 'done', label: 'Done', activeClass: 'border-[var(--status-success-text)] bg-[var(--status-success-bg)] text-[var(--status-success-text)]', countClass: 'bg-[var(--status-success-bg)] text-[var(--status-success-text)]' },
 ];
 
 const EMPTY_MESSAGES: Record<Tab, string> = {
-  all: 'No follow-ups yet. Add one to plan the next contact with someone.',
+  all: 'No open follow-ups. Add one to plan the next contact with someone.',
   overdue: 'Nothing overdue. Nice work.',
   today: 'Nothing due today.',
   week: 'Nothing due in the next 7 days.',
   upcoming: 'Nothing planned beyond the next 7 days.',
+  done: 'No completed follow-ups yet.',
 };
 
 type FormState = { mode: 'closed' } | { mode: 'create' } | { mode: 'edit'; followUp: FollowUpRecord };
 
 export const FollowUpListPage: React.FC = () => {
-  const { user, role } = useAuth();
+  const { user } = useAuth();
+  const { can } = usePermissions();
   const [tab, setTab] = useState<Tab>('all');
   const [scope, setScope] = useState<'me' | 'everyone'>('me');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<SortState>({ field: 'dueDate', direction: 'asc' });
   const [page, setPage] = useState(0);
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
-  const [logTarget, setLogTarget] = useState<FollowUpRecord | null>(null);
+  const [doneTarget, setDoneTarget] = useState<FollowUpRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const ownerId = scope === 'me' ? 'me' : undefined;
@@ -57,6 +63,7 @@ export const FollowUpListPage: React.FC = () => {
     sort,
   });
   const counts = useFollowUpCounts(ownerId);
+  const markDone = useMarkFollowUpDone();
 
   useEffect(() => {
     if (!notice) return;
@@ -64,15 +71,33 @@ export const FollowUpListPage: React.FC = () => {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  // Members work on their own follow-ups; Admins and Super Admins on anyone's.
-  const canWorkOn = (f: FollowUpRecord) => role === 'SUPER_ADMIN' || role === 'ADMIN' || f.ownerId === user?.id;
+  // Same rule as the contact page: followup.manage, checked against the contact's owner.
+  const canManage = (f: FollowUpRecord) =>
+    !f.isDone && canManageFollowUp({ ownerId: f.contactOwnerId, ownerManagerId: f.contactOwnerManagerId }, user);
+
+  const confirmDone = async (dto: MarkFollowUpDoneDTO) => {
+    if (!doneTarget) return;
+    const target = doneTarget;
+    await markDone.mutateAsync({ id: target.id, input: dto });
+    setDoneTarget(null);
+    setNotice(
+      dto.scheduleNext
+        ? `Done: ${target.action}. Next follow-up with ${target.contactName} due ${formatISODate(dto.scheduleNext.dueDate)}.`
+        : `Done: ${target.action}.`
+    );
+  };
 
   const columns: Column<FollowUpRecord>[] = [
     {
       key: 'dueDate',
       header: 'Due',
       sortField: 'dueDate',
-      render: (f) => <FollowUpDateBadge dateStr={f.dueDate} />,
+      render: (f) =>
+        f.isDone ? (
+          <span className="text-xs text-[var(--text-secondary)] whitespace-nowrap">{formatISODate(f.dueDate)}</span>
+        ) : (
+          <FollowUpDateBadge dateStr={f.dueDate} />
+        ),
     },
     {
       key: 'contact',
@@ -80,7 +105,9 @@ export const FollowUpListPage: React.FC = () => {
       sortField: 'contactName',
       render: (f) => (
         <div className="min-w-0">
-          <p className="font-semibold text-[var(--text)]">{f.contactName}</p>
+          <Link to={`/contacts/${f.contactId}`} className="font-semibold text-[var(--link)] hover:underline">
+            {f.contactName}
+          </Link>
           {f.companyName && <p className="text-xs text-[var(--text-secondary)]">{f.companyName}</p>}
         </div>
       ),
@@ -92,8 +119,12 @@ export const FollowUpListPage: React.FC = () => {
       render: (f) => (
         <div className="min-w-0">
           <p className="text-[var(--text)]">{f.action}</p>
-          {f.descriptionRemark && (
-            <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-secondary)]">{f.descriptionRemark}</p>
+          {f.isDone && f.resultNote ? (
+            <p className="mt-0.5 line-clamp-2 text-xs text-[var(--status-success-text)]">Result: {f.resultNote}</p>
+          ) : (
+            f.descriptionRemark && (
+              <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-secondary)]">{f.descriptionRemark}</p>
+            )
           )}
         </div>
       ),
@@ -106,11 +137,11 @@ export const FollowUpListPage: React.FC = () => {
     },
     {
       key: 'lastContacted',
-      header: 'Last contacted',
+      header: tab === 'done' ? 'Done on' : 'Last contacted',
       render: (f) => (
         <div className="whitespace-nowrap text-xs text-[var(--text-secondary)]">
-          <p>{formatISODate(f.lastContactedDate)}</p>
-          {f.period && <p className="mt-0.5">Every {f.period} days</p>}
+          <p>{formatISODate(f.isDone ? f.doneDate : f.lastContactedDate)}</p>
+          {!f.isDone && f.period && <p className="mt-0.5">Every {f.period} days</p>}
         </div>
       ),
     },
@@ -119,16 +150,21 @@ export const FollowUpListPage: React.FC = () => {
       header: 'Actions',
       align: 'right',
       render: (f) =>
-        canWorkOn(f) ? (
+        f.isDone ? (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-success-text)]">
+            <CircleCheckBig className="h-3.5 w-3.5" />
+            Done
+          </span>
+        ) : canManage(f) ? (
           <div className="flex justify-end gap-1.5 whitespace-nowrap">
             <button
               type="button"
-              onClick={() => setLogTarget(f)}
-              aria-label={`Log contact for ${f.action}`}
+              onClick={() => setDoneTarget(f)}
+              aria-label={`Mark done: ${f.action}`}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--btn-primary)] transition hover:bg-[var(--tag-bg)] cursor-pointer"
             >
-              <CalendarCheck className="h-3.5 w-3.5" />
-              Log contact
+              <CircleCheckBig className="h-3.5 w-3.5" />
+              Mark done
             </button>
             <button
               type="button"
@@ -158,12 +194,14 @@ export const FollowUpListPage: React.FC = () => {
             Follow-ups
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
-            Next contacts planned with each person, by due date. Log a contact to move it to the next date.
+            Next contacts planned across all contacts, by due date. Mark one done to record the result and plan the next.
           </p>
         </div>
-        <Button icon={Plus} onClick={() => setForm({ mode: 'create' })} className="self-start sm:self-auto">
-          Add follow-up
-        </Button>
+        {can('followup.manage') && (
+          <Button icon={Plus} onClick={() => setForm({ mode: 'create' })} className="self-start sm:self-auto">
+            Add follow-up
+          </Button>
+        )}
       </div>
 
       {notice && (
@@ -196,9 +234,7 @@ export const FollowUpListPage: React.FC = () => {
                 }`}
               >
                 {t.label}
-                <span
-                  className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums ${t.countClass}`}
-                >
+                <span className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold tabular-nums ${t.countClass}`}>
                   {count ?? '–'}
                 </span>
               </button>
@@ -258,9 +294,7 @@ export const FollowUpListPage: React.FC = () => {
           isError={isError}
           error={error}
           onRetry={() => refetch()}
-          emptyMessage={
-            debouncedSearch ? 'No follow-ups match your search. Try another word.' : EMPTY_MESSAGES[tab]
-          }
+          emptyMessage={debouncedSearch ? 'No follow-ups match your search. Try another word.' : EMPTY_MESSAGES[tab]}
           sort={sort}
           onSortChange={setSort}
           meta={data ? toPageMeta(data) : undefined}
@@ -273,26 +307,27 @@ export const FollowUpListPage: React.FC = () => {
           key={form.mode === 'edit' ? form.followUp.id : 'new'}
           followUp={form.mode === 'edit' ? form.followUp : null}
           onClose={() => setForm({ mode: 'closed' })}
-          onSaved={(saved, mode) => {
+          onSaved={(saved, contactName, mode) => {
             setForm({ mode: 'closed' });
             setNotice(
               mode === 'created'
-                ? `Follow-up with ${saved.contactName} added, due ${formatISODate(saved.dueDate)}.`
-                : `Follow-up with ${saved.contactName} updated.`
+                ? `Follow-up with ${contactName} added, due ${formatISODate(saved.dueDate)}.`
+                : `Follow-up with ${contactName} updated.`
             );
           }}
         />
       )}
 
-      {logTarget && (
-        <LogContactModal
-          key={logTarget.id}
-          followUp={logTarget}
-          onClose={() => setLogTarget(null)}
-          onLogged={(saved) => {
-            setLogTarget(null);
-            setNotice(`Contact with ${saved.contactName} logged. Next due ${formatISODate(saved.dueDate)}.`);
-          }}
+      {/* Bside's dialog from the contact page, so marking done works the same everywhere.
+          Mounted per follow-up: it reads its default values when it first renders. */}
+      {doneTarget && (
+        <MarkFollowUpDoneDialog
+          key={doneTarget.id}
+          isOpen
+          followUp={doneTarget}
+          onClose={() => setDoneTarget(null)}
+          onConfirm={confirmDone}
+          isLoading={markDone.isPending}
         />
       )}
     </div>

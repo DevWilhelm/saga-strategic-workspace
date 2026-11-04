@@ -1,8 +1,8 @@
 import React from 'react';
-import type { BusinessLine } from '../../../types/account';
+import type { BusinessLineSummary } from '../../../types/account';
 
 interface BusinessLineDotProps {
-  businessLine: BusinessLine | string;
+  businessLine: BusinessLineSummary | string;
   showLabel?: boolean;
   className?: string;
 }
@@ -12,26 +12,48 @@ export const BusinessLineDot: React.FC<BusinessLineDotProps> = ({
   showLabel = true,
   className = '',
 }) => {
-  let dotColor = 'var(--business-healthcare)';
+  const lineName =
+    typeof businessLine === 'object' && businessLine !== null
+      ? businessLine.name
+      : String(businessLine || '');
 
-  if (businessLine === 'Financial Advisory') {
+  let dotColor = '#1BAE9E'; // Healthcare default fallback
+
+  const lower = lineName.toLowerCase();
+  if (lower.includes('healthcare')) {
+    dotColor = 'var(--business-healthcare)';
+  } else if (lower.includes('financial')) {
     dotColor = 'var(--business-financial)';
-  } else if (businessLine === 'Networking & Partnerships') {
+  } else if (lower.includes('network') || lower.includes('partner')) {
     dotColor = 'var(--business-networking)';
+  } else if (lower.includes('equity') || lower.includes('fund')) {
+    dotColor = '#7C3AED'; // Distinct visible violet
+  } else if (lower.includes('tech') || lower.includes('digital')) {
+    dotColor = '#0284C7'; // Distinct visible sky blue
+  } else if (lower.includes('infra')) {
+    dotColor = '#64748B'; // Slate
   }
 
   return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap ${className}`}>
+    <div
+      className={`flex items-center gap-2 min-w-0 max-w-full overflow-hidden ${className}`}
+      title={lineName}
+    >
       <span
         style={{ backgroundColor: dotColor }}
-        className="w-2.5 h-2.5 rounded-full shrink-0"
-        title={businessLine}
+        className="w-2 h-2 rounded-full shrink-0"
+        aria-hidden="true"
       />
       {showLabel && (
-        <span style={{ color: 'var(--text)' }} className="text-sm font-normal">
-          {businessLine}
+        <span
+          style={{ color: 'var(--text)' }}
+          className="text-xs font-normal truncate block"
+          title={lineName}
+        >
+          {lineName}
         </span>
       )}
-    </span>
+    </div>
   );
 };
+

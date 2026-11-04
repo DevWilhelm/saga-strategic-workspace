@@ -6,11 +6,14 @@ import { DashboardLayout } from './components/layout/DashboardLayout';
 import { AccountListPage } from './features/accounts/pages/AccountListPage';
 import { AccountDetailPage } from './features/accounts/pages/AccountDetailPage';
 import { AccountFormPage } from './features/accounts/pages/AccountFormPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { BusinessLineListPage } from './features/business-lines/pages/BusinessLineListPage';
 import { PermissionRoute } from './components/common/PermissionRoute';
 import { UserListPage } from './features/users/pages/UserListPage';
 import { UserFormPage } from './features/users/pages/UserFormPage';
 import { ProfilePage } from './features/users/pages/ProfilePage';
+import { ContactListPage } from './features/contacts/pages/ContactListPage';
+import { ContactDetailPage } from './features/contacts/pages/ContactDetailPage';
+import { ContactFormPage } from './features/contacts/pages/ContactFormPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
@@ -56,22 +59,26 @@ export const App: React.FC = () => {
                 <Route path="/accounts/new" element={<AccountFormPage />} />
                 <Route path="/accounts/:id" element={<AccountDetailPage />} />
                 <Route path="/accounts/:id/edit" element={<AccountFormPage />} />
+                {/* Business Lines Route */}
                 <Route
-                  path="/contacts"
+                  path="/business-lines"
                   element={
-                    <PlaceholderPage
-                      title="Contacts"
-                      description="Key decision-makers, senior leadership, and stakeholder relationships."
-                    />
+                    <PermissionRoute action="businessLine.view">
+                      <BusinessLineListPage />
+                    </PermissionRoute>
                   }
                 />
+                {/* Contacts Module Routes */}
+                <Route path="/contacts" element={<ContactListPage />} />
+                <Route path="/contacts/new" element={<ContactFormPage />} />
+                <Route path="/contacts/:id" element={<ContactDetailPage />} />
+                <Route path="/contacts/:id/edit" element={<ContactFormPage />} />
                 <Route
                   path="/pipeline"
                   element={
-                    <PlaceholderPage
-                      title="Pipeline"
-                      description="Deal flow progression, stage probability, and advisory transaction lifecycle."
-                    />
+                    <PermissionRoute action="pipeline.view">
+                      <PipelinePage />
+                    </PermissionRoute>
                   }
                 />
                 <Route

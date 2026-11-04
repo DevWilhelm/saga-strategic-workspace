@@ -41,23 +41,25 @@ export const AccountOverviewCard: React.FC<AccountOverviewCardProps> = ({ accoun
           </span>
         </div>
 
-        {/* Deal Side */}
-        <div>
-          <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-medium block mb-1">
-            Deal Orientation
-          </span>
-          <span
-            style={{
-              backgroundColor:
-                account.dealSide === 'BUY_SIDE' ? 'var(--status-info-bg)' : 'var(--tag-bg)',
-              color:
-                account.dealSide === 'BUY_SIDE' ? 'var(--status-info-text)' : 'var(--tag-text)',
-            }}
-            className="inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full"
-          >
-            {account.dealSide === 'BUY_SIDE' ? 'Buy-Side' : account.dealSide === 'SELL_SIDE' ? 'Sell-Side' : 'Unspecified'}
-          </span>
-        </div>
+        {/* Deal Side (Only rendered if business line has deal side enabled) */}
+        {Boolean(typeof account.businessLine === 'object' && account.businessLine?.hasDealSide) && (
+          <div>
+            <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-medium block mb-1">
+              Deal Orientation
+            </span>
+            <span
+              style={{
+                backgroundColor:
+                  account.dealSide === 'BUY_SIDE' ? 'var(--status-info-bg)' : 'var(--tag-bg)',
+                color:
+                  account.dealSide === 'BUY_SIDE' ? 'var(--status-info-text)' : 'var(--tag-text)',
+              }}
+              className="inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full"
+            >
+              {account.dealSide === 'BUY_SIDE' ? 'Buy-Side' : account.dealSide === 'SELL_SIDE' ? 'Sell-Side' : 'Unspecified'}
+            </span>
+          </div>
+        )}
 
         {/* Country */}
         <div>

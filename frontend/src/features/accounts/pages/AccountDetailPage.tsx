@@ -85,6 +85,17 @@ export const AccountDetailPage: React.FC = () => {
             <h1 style={{ color: 'var(--text)' }} className="text-2xl font-bold tracking-tight">
               {account.name}
             </h1>
+            {account.stage === 'PRELIMINARY' ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                Preliminary Account
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                Interviewed Account
+              </span>
+            )}
             <TierBadge tier={account.tier} />
             <StatusBadge status={account.status} />
           </div>

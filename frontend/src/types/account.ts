@@ -1,8 +1,17 @@
-export type BusinessLine = 'Healthcare' | 'Financial Advisory' | 'Networking & Partnerships';
+export interface BusinessLineSummary {
+  id: string;
+  name: string;
+  hasDealSide: boolean;
+}
+
+export type BusinessLine = BusinessLineSummary | string;
 
 export type Tier = 'TIER_1' | 'TIER_2' | 'TIER_3';
 
 export type DealSide = 'BUY_SIDE' | 'SELL_SIDE';
+
+export const ACCOUNT_STAGES = ['PRELIMINARY', 'INTERVIEWED'] as const;
+export type AccountStage = (typeof ACCOUNT_STAGES)[number];
 
 // TODO: Status values are TBD pending backend confirmation
 export const ACCOUNT_STATUS_OPTIONS = ['ACTIVE', 'INACTIVE'] as const;
@@ -11,7 +20,9 @@ export type AccountStatus = (typeof ACCOUNT_STATUS_OPTIONS)[number];
 export interface Account {
   id: string;
   name: string;
-  businessLine: BusinessLine;
+  stage: AccountStage;
+  businessLineId: string;
+  businessLine: BusinessLineSummary;
   country: string;
   websiteUrl?: string | null;
   categoryId: string;
@@ -32,7 +43,9 @@ export interface Account {
 export interface AccountListItem {
   id: string;
   name: string;
-  businessLine: BusinessLine;
+  stage: AccountStage;
+  businessLineId: string;
+  businessLine: BusinessLineSummary;
   categoryName: string;
   subCategoryName?: string | null;
   tier: Tier;
@@ -66,6 +79,8 @@ export interface AccountDetail extends Account {
 
 export interface AccountFilters {
   q?: string;
+  stage?: AccountStage;
+  businessLineId?: string;
   businessLine?: string;
   categoryId?: string;
   subCategoryId?: string;
@@ -90,7 +105,9 @@ export interface PaginatedAccountsResponse {
 
 export interface CreateAccountDTO {
   name: string;
-  businessLine: BusinessLine;
+  stage?: AccountStage;
+  businessLineId: string;
+  businessLine?: string | BusinessLineSummary;
   country?: string | null;
   websiteUrl?: string | null;
   categoryId: string;
@@ -146,6 +163,7 @@ export type ImportRowResultStatus = 'VALID' | 'CREATED' | 'SKIPPED' | 'ERROR';
 export interface AccountImportRowPayload {
   rowNumber: number;
   name: string;
+  businessLineId?: string;
   businessLine: BusinessLine;
   categoryId: string;
   subCategoryId?: string | null;
@@ -158,6 +176,7 @@ export interface AccountImportRowPayload {
   sourceRef?: string | null;
   note?: string | null;
   status?: AccountStatus;
+  stage?: AccountStage;
 }
 
 export interface AccountImportPayload {

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpDown, ArrowUp, ArrowDown, Eye, Edit2, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { AccountListItem } from '../../../types/account';
+import { ArrowUpDown, ArrowUp, ArrowDown, Eye, Edit2, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import type { AccountListItem, AccountStage } from '../../../types/account';
 import { TierBadge } from './TierBadge';
 import { StatusBadge } from './StatusBadge';
 import { BusinessLineDot } from './BusinessLineDot';
@@ -14,9 +14,11 @@ interface AccountTableProps {
   page: number;
   size: number;
   sort?: string;
+  activeStage?: AccountStage;
   onPageChange: (newPage: number) => void;
   onSizeChange: (newSize: number) => void;
   onSortChange: (newSort: string) => void;
+  onMarkInterviewed?: (account: AccountListItem) => void;
 }
 
 export const AccountTable: React.FC<AccountTableProps> = ({
@@ -28,6 +30,7 @@ export const AccountTable: React.FC<AccountTableProps> = ({
   onPageChange,
   onSizeChange,
   onSortChange,
+  onMarkInterviewed,
 }) => {
   const { can } = usePermissions();
   const [currentField = 'updatedDate', currentDirection = 'desc'] = sort.split(',');
@@ -54,15 +57,15 @@ export const AccountTable: React.FC<AccountTableProps> = ({
     const isActive = currentField === field;
     if (isActive) {
       return currentDirection === 'asc' ? (
-        <ArrowUp className="w-3.5 h-3.5 ml-1 text-slate-700 shrink-0" aria-hidden="true" />
+        <ArrowUp className="w-3.5 h-3.5 ml-1 text-slate-700 dark:text-slate-200 shrink-0 inline" aria-hidden="true" />
       ) : (
-        <ArrowDown className="w-3.5 h-3.5 ml-1 text-slate-700 shrink-0" aria-hidden="true" />
+        <ArrowDown className="w-3.5 h-3.5 ml-1 text-slate-700 dark:text-slate-200 shrink-0 inline" aria-hidden="true" />
       );
     }
     // Faint arrow on hover only for inactive sortable headers
     return (
       <ArrowUpDown
-        className="w-3.5 h-3.5 ml-1 opacity-0 group-hover:opacity-40 transition-opacity text-slate-400 shrink-0"
+        className="w-3.5 h-3.5 ml-1 opacity-0 group-hover:opacity-40 transition-opacity text-slate-400 shrink-0 inline"
         aria-hidden="true"
       />
     );
@@ -82,16 +85,29 @@ export const AccountTable: React.FC<AccountTableProps> = ({
       className="rounded-xl border shadow-xs overflow-hidden flex flex-col"
     >
       {/* Horizontal Scrollable Table Wrapper */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm border-collapse min-w-[850px]">
+      <div className="overflow-x-auto w-full">
+        <table className="w-full text-left text-sm border-collapse table-fixed min-w-[1002px]">
+          {/* Explicit Column Width Definitions (Total: 1002px) */}
+          <colgroup>
+            <col style={{ width: '150px' }} />
+            <col style={{ width: '130px' }} />
+            <col style={{ width: '96px' }} />
+            <col style={{ width: '52px' }} />
+            <col style={{ width: '95px' }} />
+            <col style={{ width: '105px' }} />
+            <col style={{ width: '76px' }} />
+            <col style={{ width: '100px' }} />
+            <col style={{ width: '92px' }} />
+            <col style={{ width: '106px' }} />
+          </colgroup>
+
           <thead>
             <tr
               style={{
                 backgroundColor: 'var(--table-header-bg)',
                 color: 'var(--table-header-text)',
-                borderColor: 'var(--border)',
               }}
-              className="border-b text-xs font-semibold uppercase tracking-wider select-none"
+              className="border-b border-[var(--border)] text-xs font-semibold uppercase tracking-wider select-none"
             >
               <th
                 scope="col"
@@ -99,38 +115,39 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('name')}
                 onKeyDown={(e) => handleKeyDown(e, 'name')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3.5 px-3 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
               >
                 <div className="flex items-center">
                   Account {renderSortIcon('name')}
                 </div>
               </th>
-              <th scope="col" className="py-3 px-4">Line</th>
+              <th scope="col" className="py-3.5 px-3 text-left">Line</th>
+              <th scope="col" className="py-3.5 px-2 text-center">Stage</th>
               <th
                 scope="col"
                 aria-sort={currentField === 'tier' ? (currentDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
                 tabIndex={0}
                 onClick={() => handleSort('tier')}
                 onKeyDown={(e) => handleKeyDown(e, 'tier')}
-                className="py-3 px-3 cursor-pointer group hover:bg-slate-200/50 transition-colors text-center focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3.5 px-1 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors text-center focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
               >
                 <div className="flex items-center justify-center">
                   Tier {renderSortIcon('tier')}
                 </div>
               </th>
-              <th scope="col" className="py-3 px-4">Owner</th>
-              <th scope="col" className="py-3 px-4">Country</th>
-              <th scope="col" className="py-3 px-3 text-center">Status</th>
+              <th scope="col" className="py-3.5 px-2.5">Owner</th>
+              <th scope="col" className="py-3.5 px-2.5">Country</th>
+              <th scope="col" className="py-3.5 px-2 text-center">Status</th>
               <th
                 scope="col"
                 aria-sort={currentField === 'nextFollowUpDate' ? (currentDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
                 tabIndex={0}
                 onClick={() => handleSort('nextFollowUpDate')}
                 onKeyDown={(e) => handleKeyDown(e, 'nextFollowUpDate')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3.5 px-2.5 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40 whitespace-nowrap"
               >
-                <div className="flex items-center">
-                  Next Follow-Up {renderSortIcon('nextFollowUpDate')}
+                <div className="flex items-center whitespace-nowrap">
+                  Follow-Up {renderSortIcon('nextFollowUpDate')}
                 </div>
               </th>
               <th
@@ -139,82 +156,123 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('updatedDate')}
                 onKeyDown={(e) => handleKeyDown(e, 'updatedDate')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3.5 px-2 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40 whitespace-nowrap"
               >
-                <div className="flex items-center">
+                <div className="flex items-center whitespace-nowrap">
                   Updated {renderSortIcon('updatedDate')}
                 </div>
               </th>
-              <th scope="col" className="py-3 px-4 text-right">Actions</th>
+              <th scope="col" className="py-3.5 px-1.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+          <tbody className="divide-y divide-[var(--border)]">
             {accounts.map((acc) => (
               <tr
                 key={acc.id}
-                className="hover:bg-slate-50/75 transition-colors group"
+                className="hover:bg-slate-50/75 dark:hover:bg-slate-800/40 transition-colors group"
                 style={{ color: 'var(--text)' }}
               >
                 {/* Account Name + Category */}
-                <td className="py-3 px-4">
-                  <div className="flex flex-col">
+                <td className="py-3 px-3 overflow-hidden">
+                  <div className="min-w-0">
                     <Link
                       to={`/accounts/${acc.id}`}
                       style={{ color: 'var(--link)' }}
-                      className="font-semibold text-sm hover:underline flex items-center gap-1.5"
+                      className="font-semibold text-xs hover:underline block truncate"
+                      title={acc.name}
                     >
                       {acc.name}
                     </Link>
-                    <span style={{ color: 'var(--text-secondary)' }} className="text-xs mt-0.5 truncate max-w-[220px]">
+                    <span
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="text-[11px] mt-0.5 block truncate"
+                      title={`${acc.categoryName}${acc.subCategoryName ? ` / ${acc.subCategoryName}` : ''}`}
+                    >
                       {acc.categoryName} {acc.subCategoryName ? `/ ${acc.subCategoryName}` : ''}
                     </span>
                   </div>
                 </td>
 
                 {/* Line */}
-                <td className="py-3 px-4">
+                <td className="py-3 px-3 overflow-hidden">
                   <BusinessLineDot businessLine={acc.businessLine} />
                 </td>
 
+                {/* Stage Badge */}
+                <td className="py-3 px-2 text-center whitespace-nowrap">
+                  {acc.stage === 'PRELIMINARY' ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                      Preliminary
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
+                      Interviewed
+                    </span>
+                  )}
+                </td>
+
                 {/* Tier */}
-                <td className="py-3 px-3 text-center">
+                <td className="py-3 px-1 text-center whitespace-nowrap">
                   <TierBadge tier={acc.tier} />
                 </td>
 
                 {/* Owner */}
-                <td className="py-3 px-4">
-                  <span style={{ color: 'var(--text)' }} className="text-sm font-medium">
-                    {acc.ownerName}
-                  </span>
+                <td className="py-3 px-2.5 overflow-hidden">
+                  {acc.stage === 'PRELIMINARY' && (!acc.ownerName || acc.ownerName === 'Unassigned') ? (
+                    <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-normal block truncate">—</span>
+                  ) : (
+                    <span
+                      style={{ color: 'var(--text)' }}
+                      className="text-xs font-normal block truncate"
+                      title={acc.ownerName}
+                    >
+                      {acc.ownerName}
+                    </span>
+                  )}
                 </td>
 
                 {/* Country */}
-                <td className="py-3 px-4">
-                  <span style={{ color: 'var(--text-secondary)' }} className="text-sm">
-                    {acc.country}
+                <td className="py-3 px-2.5 overflow-hidden">
+                  <span
+                    style={{ color: 'var(--text-secondary)' }}
+                    className="text-xs font-normal block truncate"
+                    title={acc.country || undefined}
+                  >
+                    {acc.country || '—'}
                   </span>
                 </td>
 
                 {/* Status */}
-                <td className="py-3 px-3 text-center">
-                  <StatusBadge status={acc.status} />
+                <td className="py-3 px-2 text-center whitespace-nowrap">
+                  {acc.stage === 'PRELIMINARY' ? (
+                    <span style={{ color: 'var(--text-secondary)' }} className="text-xs">—</span>
+                  ) : (
+                    <StatusBadge status={acc.status} />
+                  )}
                 </td>
 
-                {/* Next */}
-                <td className="py-3 px-4">
-                  <FollowUpDateBadge dateStr={acc.nextFollowUpDate} />
+                {/* Next Follow-Up */}
+                <td className="py-3 px-2.5 whitespace-nowrap">
+                  {acc.stage === 'PRELIMINARY' || !acc.nextFollowUpDate ? (
+                    <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-normal block">—</span>
+                  ) : (
+                    <FollowUpDateBadge dateStr={acc.nextFollowUpDate} />
+                  )}
                 </td>
 
                 {/* Updated */}
-                <td className="py-3 px-4 whitespace-nowrap">
-                  <span style={{ color: 'var(--text-secondary)' }} className="text-xs">
+                <td className="py-3 px-2 whitespace-nowrap overflow-hidden">
+                  <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-normal block truncate">
                     {acc.updatedDate}
                   </span>
                 </td>
 
                 {/* Actions */}
-                <td className="py-3 px-4 text-right whitespace-nowrap">
-                  <div className="inline-flex items-center gap-1">
+                <td className="py-3 px-1.5 text-right whitespace-nowrap">
+                  <div className="inline-flex items-center justify-end gap-1">
+                    {/* Slot 1: View Button */}
                     <Link
                       to={`/accounts/${acc.id}`}
                       style={{
@@ -222,12 +280,15 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                         borderColor: 'var(--btn-secondary-border)',
                         color: 'var(--link)',
                       }}
-                      className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors"
+                      className="w-7 h-7 flex items-center justify-center rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
                       title="View Details"
+                      aria-label={`View details for ${acc.name}`}
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </Link>
-                    {can('account.edit', { ownerId: acc.ownerId }) && (
+
+                    {/* Slot 2: Edit Button */}
+                    {can('account.edit', { ownerId: acc.ownerId }) ? (
                       <Link
                         to={`/accounts/${acc.id}/edit`}
                         style={{
@@ -235,11 +296,34 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                           borderColor: 'var(--btn-secondary-border)',
                           color: 'var(--text-secondary)',
                         }}
-                        className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors"
+                        className="w-7 h-7 flex items-center justify-center rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
                         title="Edit Account"
+                        aria-label={`Edit ${acc.name}`}
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </Link>
+                    ) : (
+                      <div className="w-7 h-7 shrink-0" aria-hidden="true" />
+                    )}
+
+                    {/* Slot 3: Promote Button (Sparkles) for Preliminary, Empty for Interviewed */}
+                    {acc.stage === 'PRELIMINARY' ? (
+                      <button
+                        type="button"
+                        onClick={() => onMarkInterviewed?.(acc)}
+                        aria-label={`Promote ${acc.name} to Interviewed`}
+                        title="Mark as Interviewed"
+                        style={{
+                          backgroundColor: 'var(--btn-secondary-bg)',
+                          borderColor: 'var(--btn-secondary-border)',
+                          color: '#0d9488',
+                        }}
+                        className="w-7 h-7 flex items-center justify-center rounded-md border hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                      </button>
+                    ) : (
+                      <div className="w-7 h-7 shrink-0" aria-hidden="true" />
                     )}
                   </div>
                 </td>
@@ -252,10 +336,9 @@ export const AccountTable: React.FC<AccountTableProps> = ({
       {/* Pagination Footer */}
       <div
         style={{
-          borderTopColor: 'var(--border)',
           backgroundColor: 'var(--surface)',
         }}
-        className="border-t px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm"
+        className="border-t border-[var(--border)] px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm"
       >
         {/* Count string */}
         <div style={{ color: 'var(--text-secondary)' }}>

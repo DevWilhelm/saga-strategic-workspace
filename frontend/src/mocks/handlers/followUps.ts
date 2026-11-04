@@ -1,134 +1,42 @@
 import { http, HttpResponse, delay } from 'msw';
 import { mockStore, INITIAL_CONTACTS, INITIAL_FOLLOW_UPS } from '../store';
-import { businessRuleError, notFoundError, paginate, parseSort, validationError } from './lookupHelpers';
-import { addDaysISO, isISODate, todayISO } from '../../utils/dates';
-import type { AccountFollowUp } from '../../types/contact';
-import type { FieldValidationError } from '../../types/account';
-import type {
-  ContactOption,
-  FollowUpCounts,
-  FollowUpInput,
-  FollowUpRecord,
-  FollowUpState,
-  LogContactInput,
-} from '../../types/followUp';
-import { FOLLOW_UP_ACTION_MAX, FOLLOW_UP_PERIOD_MAX, FOLLOW_UP_REMARK_MAX } from '../../types/followUp';
+import { paginate, parseSort } from './lookupHelpers';
+import { addDaysISO, todayISO } from '../../utils/dates';
+import type { FollowUp } from '../../types/contact';
+import type { ContactOption, FollowUpCounts, FollowUpRecord, FollowUpState } from '../../types/followUp';
 
-// Follow-ups live in the shared mock store, so the Accounts pages (next
-// follow-up date, "Next action" card) see every change made here.
+// Read-only, cross-contact views for the Follow-ups page. Writes go through
+// Bside's follow-up endpoints in handlers/contacts.ts, which work on the same
+// mockStore.followUps, so both screens always show the same data.
 
-const stateOf = (dueDate: string, today: string): FollowUpState => {
-  if (dueDate < today) return 'overdue';
-  if (dueDate === today) return 'today';
-  if (dueDate <= addDaysISO(today, 7)) return 'week';
+const stateOf = (f: FollowUp, today: string): FollowUpState => {
+  if (f.isDone) return 'done';
+  if (f.dueDate < today) return 'overdue';
+  if (f.dueDate === today) return 'today';
+  if (f.dueDate <= addDaysISO(today, 7)) return 'week';
   return 'upcoming';
 };
 
-const toRecord = (f: AccountFollowUp, today: string): FollowUpRecord => {
+const managerOf = (userId: string) => mockStore.users.find((u) => u.id === userId)?.managerId ?? null;
+
+const toRecord = (f: FollowUp, today: string): FollowUpRecord => {
   const contact = mockStore.contacts.find((c) => c.id === f.contactId);
   const company = contact ? mockStore.accounts.find((a) => a.id === contact.companyId) : undefined;
   const owner = mockStore.users.find((u) => u.id === f.ownerId);
   return {
-    id: f.id,
-    contactId: f.contactId,
+    ...f,
     contactName: contact?.name ?? 'Unknown contact',
     companyId: company?.id ?? null,
     companyName: company?.name ?? null,
-    ownerId: f.ownerId,
-    ownerName: owner?.name ?? 'Unassigned',
-    action: f.action,
-    dueDate: f.dueDate,
-    lastContactedDate: f.lastContactedDate ?? null,
-    period: f.period ?? null,
-    descriptionRemark: f.descriptionRemark ?? null,
-    state: stateOf(f.dueDate, today),
+    ownerName: owner?.name ?? f.ownerName ?? 'Unassigned',
+    contactOwnerId: contact?.ownerId ?? f.ownerId,
+    contactOwnerManagerId: contact ? contact.ownerManagerId ?? managerOf(contact.ownerId) : null,
+    state: stateOf(f, today),
   };
 };
 
 const resolveOwnerFilter = (ownerId: string | null) =>
   ownerId === 'me' ? mockStore.getCurrentMockUser().id : ownerId;
-
-// Members work on their own follow-ups; Admins and Super Admins on anyone's
-// (same rule as account.edit for accounts).
-const canWorkOn = (ownerId: string) => {
-  const current = mockStore.getCurrentMockUser();
-  return current.role === 'SUPER_ADMIN' || current.role === 'ADMIN' || current.id === ownerId;
-};
-
-const forbidden = () =>
-  HttpResponse.json(
-    { status: 403, error: 'Forbidden', message: 'You can only manage your own follow-ups.' },
-    { status: 403 }
-  );
-
-const validate = (input: Partial<FollowUpInput>) => {
-  const today = todayISO();
-  const errors: FieldValidationError[] = [];
-  if (!input.contactId) errors.push({ field: 'contactId', message: 'Contact is required' });
-  else if (!mockStore.contacts.some((c) => c.id === input.contactId))
-    errors.push({ field: 'contactId', message: 'Contact not found' });
-
-  if (!input.ownerId) errors.push({ field: 'ownerId', message: 'Owner is required' });
-  else if (!mockStore.users.some((u) => u.id === input.ownerId && u.status === 'ACTIVE'))
-    errors.push({ field: 'ownerId', message: 'Owner must be an active user' });
-
-  const action = input.action?.trim() ?? '';
-  if (!action) errors.push({ field: 'action', message: 'Action is required' });
-  else if (action.length > FOLLOW_UP_ACTION_MAX)
-    errors.push({ field: 'action', message: `Action must not exceed ${FOLLOW_UP_ACTION_MAX} characters` });
-
-  if (!isISODate(input.dueDate)) errors.push({ field: 'dueDate', message: 'Due date is required' });
-
-  if (input.lastContactedDate) {
-    if (!isISODate(input.lastContactedDate))
-      errors.push({ field: 'lastContactedDate', message: 'Last contacted must be a valid date' });
-    else if (input.lastContactedDate > today)
-      errors.push({ field: 'lastContactedDate', message: 'Last contacted cannot be in the future' });
-    else if (isISODate(input.dueDate) && input.dueDate < input.lastContactedDate)
-      errors.push({ field: 'dueDate', message: 'Due date cannot be before the last contact' });
-  }
-
-  if (input.period !== null && input.period !== undefined) {
-    if (!Number.isInteger(input.period) || input.period < 1 || input.period > FOLLOW_UP_PERIOD_MAX)
-      errors.push({ field: 'period', message: `Repeat every must be a whole number from 1 to ${FOLLOW_UP_PERIOD_MAX}` });
-  }
-
-  if (input.descriptionRemark && input.descriptionRemark.length > FOLLOW_UP_REMARK_MAX)
-    errors.push({ field: 'descriptionRemark', message: `Remark must not exceed ${FOLLOW_UP_REMARK_MAX} characters` });
-
-  return errors.length ? validationError(errors) : null;
-};
-
-const fromInput = (id: string, input: Partial<FollowUpInput>): AccountFollowUp => ({
-  id,
-  contactId: input.contactId!,
-  ownerId: input.ownerId!,
-  action: input.action!.trim(),
-  dueDate: input.dueDate!,
-  lastContactedDate: input.lastContactedDate || null,
-  period: input.period ?? null,
-  descriptionRemark: input.descriptionRemark?.trim() || null,
-});
-
-// Keep the contact's "next follow-up date" (shown on Bside's account contacts
-// tab) in step with its earliest follow-up.
-const syncContactNextDate = (contactId: string) => {
-  const next = mockStore.followUps
-    .filter((f) => f.contactId === contactId)
-    .map((f) => f.dueDate)
-    .sort()[0] ?? null;
-  mockStore.contacts = mockStore.contacts.map((c) => (c.id === contactId ? { ...c, nextFollowUpDate: next } : c));
-};
-
-const save = (next: AccountFollowUp, previousContactId?: string) => {
-  const exists = mockStore.followUps.some((f) => f.id === next.id);
-  mockStore.followUps = exists
-    ? mockStore.followUps.map((f) => (f.id === next.id ? next : f))
-    : [...mockStore.followUps, next];
-  syncContactNextDate(next.contactId);
-  if (previousContactId && previousContactId !== next.contactId) syncContactNextDate(previousContactId);
-  return toRecord(next, todayISO());
-};
 
 // Tests call this so each test starts from the seed contacts and follow-ups.
 export const resetFollowUpStore = () => {
@@ -137,7 +45,8 @@ export const resetFollowUpStore = () => {
 };
 
 export const followUpHandlers = [
-  // GET /api/contacts/options (open contacts for the follow-up form)
+  // GET /api/contacts/options (open contacts, for the follow-up form).
+  // Registered before Bside's GET /api/contacts/:id so "options" isn't read as an id.
   http.get('*/api/contacts/options', async () => {
     await delay(100);
     const options: ContactOption[] = mockStore.contacts
@@ -145,7 +54,11 @@ export const followUpHandlers = [
       .map((c) => ({
         id: c.id,
         name: c.name,
+        companyId: c.companyId,
         companyName: mockStore.accounts.find((a) => a.id === c.companyId)?.name ?? null,
+        stage: c.stage,
+        ownerId: c.ownerId,
+        ownerManagerId: c.ownerManagerId ?? managerOf(c.ownerId),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
     return HttpResponse.json(options);
@@ -156,12 +69,13 @@ export const followUpHandlers = [
     await delay(100);
     const today = todayISO();
     const ownerId = resolveOwnerFilter(new URL(request.url).searchParams.get('ownerId'));
-    const counts: FollowUpCounts = { overdue: 0, today: 0, week: 0, upcoming: 0, all: 0 };
+    const counts: FollowUpCounts = { overdue: 0, today: 0, week: 0, upcoming: 0, done: 0, all: 0 };
     mockStore.followUps
       .filter((f) => !ownerId || f.ownerId === ownerId)
       .forEach((f) => {
-        counts[stateOf(f.dueDate, today)] += 1;
-        counts.all += 1;
+        const state = stateOf(f, today);
+        counts[state] += 1;
+        if (state !== 'done') counts.all += 1;
       });
     return HttpResponse.json(counts);
   }),
@@ -179,7 +93,8 @@ export const followUpHandlers = [
     const items = mockStore.followUps
       .map((f) => toRecord(f, today))
       .filter((f) => !ownerId || f.ownerId === ownerId)
-      .filter((f) => !state || f.state === state)
+      // No state: open follow-ups only. 'done': completed ones.
+      .filter((f) => (state ? f.state === state : !f.isDone))
       .filter(
         (f) =>
           !q ||
@@ -194,55 +109,5 @@ export const followUpHandlers = [
       });
 
     return HttpResponse.json(paginate(items, url));
-  }),
-
-  // POST /api/follow-ups
-  http.post('*/api/follow-ups', async ({ request }) => {
-    await delay(350);
-    const input = (await request.json().catch(() => ({}))) as Partial<FollowUpInput>;
-    const invalid = validate(input);
-    if (invalid) return invalid;
-    if (!canWorkOn(input.ownerId!)) return forbidden();
-    return HttpResponse.json(save(fromInput(`flw-${Date.now()}`, input)), { status: 201 });
-  }),
-
-  // PUT /api/follow-ups/:id
-  http.put('*/api/follow-ups/:id', async ({ request, params }) => {
-    await delay(350);
-    const previous = mockStore.followUps.find((f) => f.id === params.id);
-    if (!previous) return notFoundError('Follow-up not found');
-    if (!canWorkOn(previous.ownerId)) return forbidden();
-
-    const input = (await request.json().catch(() => ({}))) as Partial<FollowUpInput>;
-    const invalid = validate(input);
-    if (invalid) return invalid;
-    if (!canWorkOn(input.ownerId!)) return forbidden();
-    return HttpResponse.json(save(fromInput(previous.id, input), previous.contactId));
-  }),
-
-  // POST /api/follow-ups/:id/log-contact  { contactedDate, nextDueDate }
-  http.post('*/api/follow-ups/:id/log-contact', async ({ request, params }) => {
-    await delay(300);
-    const previous = mockStore.followUps.find((f) => f.id === params.id);
-    if (!previous) return notFoundError('Follow-up not found');
-    if (!canWorkOn(previous.ownerId)) return forbidden();
-
-    const today = todayISO();
-    const input = (await request.json().catch(() => ({}))) as Partial<LogContactInput>;
-    const errors: FieldValidationError[] = [];
-    if (!isISODate(input.contactedDate)) errors.push({ field: 'contactedDate', message: 'Date contacted is required' });
-    else if (input.contactedDate > today)
-      errors.push({ field: 'contactedDate', message: 'Date contacted cannot be in the future' });
-    if (!isISODate(input.nextDueDate)) errors.push({ field: 'nextDueDate', message: 'Next due date is required' });
-    if (errors.length) return validationError(errors);
-    if (input.nextDueDate! <= input.contactedDate!) {
-      return businessRuleError('The next due date must be after the date contacted.', [
-        { field: 'nextDueDate', message: 'Must be after the date contacted' },
-      ]);
-    }
-
-    return HttpResponse.json(
-      save({ ...previous, lastContactedDate: input.contactedDate!, dueDate: input.nextDueDate! })
-    );
   }),
 ];
