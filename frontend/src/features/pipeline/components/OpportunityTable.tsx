@@ -4,7 +4,7 @@ import { AlertTriangle, Pencil } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { StageBadge } from './StageBadge';
 import { useOpportunities } from '../hooks/usePipeline';
-import { formatMoney, formatThb } from '../utils/pipelineMath';
+import { formatMoney } from '../utils/pipelineMath';
 import { formatISODate } from '../../../utils/dates';
 import { toPageMeta, type SortState } from '../../../types/common';
 import {
@@ -89,15 +89,10 @@ export const OpportunityTable: React.FC<OpportunityTableProps> = ({ filters, can
     {
       key: 'value',
       header: 'Value',
-      sortField: 'valueThb',
+      sortField: 'value',
       align: 'right',
       render: (d) => (
-        <div className="whitespace-nowrap tabular-nums">
-          <p className="font-semibold text-[var(--text)]">
-            {formatMoney(d.stage === 'WON' && d.finalValue != null ? d.finalValue : d.estimatedValue, d.currency)}
-          </p>
-          {d.currency === 'USD' && <p className="text-xs text-[var(--text-secondary)]">≈ {formatThb(d.valueThb)}</p>}
-        </div>
+        <span className="whitespace-nowrap font-semibold text-[var(--text)] tabular-nums">{formatMoney(d.value)}</span>
       ),
     },
     {

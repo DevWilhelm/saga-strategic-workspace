@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, Pencil, User as UserIcon } from 'lucide-react';
-import { formatMoney, formatThb } from '../utils/pipelineMath';
+import { formatMoney } from '../utils/pipelineMath';
 import { formatISODate, todayISO } from '../../../utils/dates';
 import {
   LOST_REASON_LABELS,
@@ -28,7 +28,6 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
   const open = isOpenStage(deal.stage);
   const canMove = canManage && (open || canReopen);
   const closePassed = open && deal.expectedCloseDate < todayISO();
-  const amount = deal.stage === 'WON' && deal.finalValue != null ? deal.finalValue : deal.estimatedValue;
 
   return (
     <article
@@ -72,12 +71,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
       </p>
 
       <div className="mt-2.5 flex items-baseline justify-between gap-2">
-        <div>
-          <p className="text-base font-bold text-[var(--text)] tabular-nums">{formatMoney(amount, deal.currency)}</p>
-          {deal.currency === 'USD' && (
-            <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">≈ {formatThb(deal.valueThb)}</p>
-          )}
-        </div>
+        <p className="text-base font-bold text-[var(--text)] tabular-nums">{formatMoney(deal.value)}</p>
         {open && (
           <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums" title="Chance of winning">
             {deal.effectiveProbability}%

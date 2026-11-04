@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Columns3, List, Pencil, Plus, Search, TrendingUp } from 'lucide-react';
+import { CheckCircle2, Columns3, List, Plus, Search, TrendingUp } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { ErrorState } from '../../../components/common/WidgetState';
 import { PipelineSummaryStrip } from '../components/PipelineSummaryStrip';
@@ -7,8 +7,7 @@ import { PipelineBoard } from '../components/PipelineBoard';
 import { OpportunityTable } from '../components/OpportunityTable';
 import { OpportunityFormModal } from '../components/OpportunityFormModal';
 import { ChangeStageDialog } from '../components/ChangeStageDialog';
-import { ExchangeRateDialog } from '../components/ExchangeRateDialog';
-import { useChangeStage, useExchangeRate, usePipelineBoard, usePipelineSummary } from '../hooks/usePipeline';
+import { useChangeStage, usePipelineBoard, usePipelineSummary } from '../hooks/usePipeline';
 import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 import { useServiceOptions } from '../../services/hooks/useServices';
 import { useAuth } from '../../../context/AuthContext';
@@ -45,7 +44,6 @@ export const PipelinePage: React.FC = () => {
   const [serviceId, setServiceId] = useState('');
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [stageTarget, setStageTarget] = useState<{ deal: Opportunity; stage: OpportunityStage } | null>(null);
-  const [rateOpen, setRateOpen] = useState(false);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
   const debouncedSearch = useDebouncedValue(search);
@@ -61,7 +59,6 @@ export const PipelinePage: React.FC = () => {
 
   const board = usePipelineBoard(filters);
   const summary = usePipelineSummary(filters);
-  const rate = useExchangeRate();
   const businessLines = useBusinessLineOptions();
   const services = useServiceOptions();
   const changeStage = useChangeStage();
@@ -102,27 +99,10 @@ export const PipelinePage: React.FC = () => {
             Pipeline
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
-            Deals from interviewed contacts, from Qualified to Won. Totals in THB.
+            Deals from interviewed contacts, from Qualified to Won. Values in USD.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          {rate.data && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-              <span className="tabular-nums">
-                {formatMoney(1, 'USD')} = ฿{rate.data.usdToThb}
-              </span>
-              {can('pipeline.settings') && (
-                <button
-                  type="button"
-                  onClick={() => setRateOpen(true)}
-                  aria-label="Change the USD to THB rate"
-                  className="rounded p-0.5 text-[var(--link)] hover:bg-[var(--table-header-bg)] cursor-pointer"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </span>
-          )}
           {can('opportunity.manage') && (
             <Button icon={Plus} onClick={() => setForm({ mode: 'create' })}>
               Add deal
@@ -279,22 +259,11 @@ export const PipelinePage: React.FC = () => {
               tone: 'success',
               text:
                 saved.stage === 'WON'
-                  ? `${saved.name} won: ${formatMoney(saved.finalValue ?? saved.estimatedValue, saved.currency)}.`
+                  ? `${saved.name} won: ${formatMoney(saved.value)}.`
                   : saved.stage === 'LOST'
                     ? `${saved.name} marked lost.`
                     : `${saved.name} reopened in ${STAGE_LABELS[saved.stage]}.`,
             });
-          }}
-        />
-      )}
-
-      {rateOpen && rate.data && (
-        <ExchangeRateDialog
-          current={rate.data}
-          onClose={() => setRateOpen(false)}
-          onSaved={(saved) => {
-            setRateOpen(false);
-            setNotice({ tone: 'success', text: `Rate saved: 1 USD = ${saved.usdToThb} THB. Open deal totals updated.` });
           }}
         />
       )}

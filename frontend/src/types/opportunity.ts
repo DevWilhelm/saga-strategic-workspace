@@ -3,7 +3,7 @@ import type { DealSide } from './account';
 
 // Pipeline deals (OPPORTUNITY, proposed in docs/pipeline-api-contract.md; not in
 // the ERD yet, see DL-04). One deal = one service sold to one account through
-// one interviewed contact.
+// one interviewed contact. All values are in USD.
 
 export const OPPORTUNITY_STAGES = ['QUALIFIED', 'PROPOSAL', 'NEGOTIATION', 'WON', 'LOST'] as const;
 export type OpportunityStage = (typeof OPPORTUNITY_STAGES)[number];
@@ -28,9 +28,6 @@ export const STAGE_PROBABILITY: Record<OpportunityStage, number> = {
   LOST: 0,
 };
 
-export const CURRENCIES = ['THB', 'USD'] as const;
-export type Currency = (typeof CURRENCIES)[number];
-
 export const LOST_REASONS = ['PRICE', 'TIMING', 'COMPETITOR', 'NO_BUDGET', 'NO_DECISION', 'OTHER'] as const;
 export type LostReason = (typeof LOST_REASONS)[number];
 
@@ -50,8 +47,6 @@ export const CLOSED_WINDOW_DAYS = 90;
 
 export const OPPORTUNITY_NAME_MAX = 200;
 export const OPPORTUNITY_NOTE_MAX = 2000;
-export const EXCHANGE_RATE_MIN = 1;
-export const EXCHANGE_RATE_MAX = 1000;
 
 export interface Opportunity {
   id: string;
@@ -71,12 +66,10 @@ export interface Opportunity {
   stage: OpportunityStage;
   probability: number | null; // per-deal override; null = stage default
   effectiveProbability: number;
-  currency: Currency;
   estimatedValue: number;
   finalValue: number | null;
-  exchangeRate: number | null; // USD→THB locked when a USD deal is won
-  valueThb: number;
-  weightedValueThb: number;
+  value: number; // finalValue once won, otherwise estimatedValue
+  weightedValue: number;
   expectedCloseDate: string; // YYYY-MM-DD
   proposalDate: string | null;
   closedDate: string | null;
@@ -114,8 +107,8 @@ export interface OpportunityListParams extends OpportunityFilters {
 export interface PipelineColumn {
   stage: OpportunityStage;
   count: number;
-  valueThb: number;
-  weightedValueThb: number;
+  value: number;
+  weightedValue: number;
   items: Opportunity[];
 }
 
@@ -125,17 +118,15 @@ export interface PipelineBoard {
 
 export interface PipelineSummary {
   openCount: number;
-  pipelineValueThb: number;
-  weightedValueThb: number;
-  openValueByCurrency: Record<Currency, number>;
+  pipelineValue: number;
+  weightedValue: number;
   wonCount: number;
   lostCount: number;
   winRate: number | null;
-  wonValueThb: number;
-  averageDealThb: number | null;
+  wonValue: number;
+  averageDeal: number | null;
   averageCycleDays: number | null;
   staleCount: number;
-  usdToThbRate: number;
   closedWithinDays: number;
 }
 
@@ -143,7 +134,6 @@ export interface CreateOpportunityDTO {
   contactId: string;
   serviceId: string;
   name?: string | null;
-  currency: Currency;
   estimatedValue: number;
   expectedCloseDate: string;
   probability?: number | null;
@@ -170,10 +160,4 @@ export interface StageHistoryEntry {
   changedByName: string;
   changedDate: string; // ISO timestamp
   note: string | null;
-}
-
-export interface ExchangeRate {
-  usdToThb: number;
-  updatedByName: string;
-  updatedDate: string;
 }

@@ -5,8 +5,8 @@ import { Button } from '../../../components/common/Button';
 import { FieldShell } from '../../../components/common/FormField';
 import { fieldClass } from '../../../components/common/fieldClass';
 import { getApiErrorInfo } from '../../../api/errors';
-import { useChangeStage, useExchangeRate } from '../hooks/usePipeline';
-import { formatMoney, formatThb } from '../utils/pipelineMath';
+import { useChangeStage } from '../hooks/usePipeline';
+import { formatMoney } from '../utils/pipelineMath';
 import { isISODate, todayISO } from '../../../utils/dates';
 import {
   LOST_REASONS,
@@ -40,7 +40,6 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const changeStage = useChangeStage();
-  const rate = useExchangeRate();
 
   const finalNumber = Number(finalValue);
 
@@ -112,13 +111,9 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
               Won means the client signed and is buying {deal.serviceName}. Record what was agreed.
             </p>
             <FieldShell
-              label={`Final value (${deal.currency})`}
+              label="Final value (USD)"
               required
-              hint={
-                deal.currency === 'USD' && finalNumber > 0 && rate.data
-                  ? `≈ ${formatThb(finalNumber * rate.data.usdToThb)}. Today’s rate (${rate.data.usdToThb}) is saved with the deal.`
-                  : `Estimate was ${formatMoney(deal.estimatedValue, deal.currency)}.`
-              }
+              hint={`Estimate was ${formatMoney(deal.estimatedValue)}.`}
               error={fieldErrors.finalValue}
             >
               {({ inputId, describedBy, invalid }) => (
@@ -180,7 +175,7 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
 
         {reopening && (
           <p className="text-sm text-[var(--text-secondary)]">
-            The deal goes back to {STAGE_LABELS[stage]}. Its {deal.stage === 'WON' ? 'final value, signed date and saved rate' : 'lost reason and date'}{' '}
+            The deal goes back to {STAGE_LABELS[stage]}. Its {deal.stage === 'WON' ? 'final value and signed date' : 'lost reason and date'}{' '}
             will be cleared.
           </p>
         )}

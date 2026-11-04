@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { DRAG_TYPE, OpportunityCard } from './OpportunityCard';
 import { STAGE_STYLES } from '../utils/stageStyles';
-import { formatThb } from '../utils/pipelineMath';
+import { formatMoney } from '../utils/pipelineMath';
 import {
   CLOSED_WINDOW_DAYS,
   STAGE_LABELS,
@@ -64,8 +64,8 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, canManage
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
-                  {formatThb(column.valueThb, true)}
-                  {open && column.count > 0 && ` · weighted ${formatThb(column.weightedValueThb, true)}`}
+                  {formatMoney(column.value, true)}
+                  {open && column.count > 0 && ` · weighted ${formatMoney(column.weightedValue, true)}`}
                   {!open && ` · last ${CLOSED_WINDOW_DAYS} days`}
                 </p>
               </header>

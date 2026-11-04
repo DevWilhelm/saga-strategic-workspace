@@ -8,15 +8,12 @@ import {
   daysInStage,
   effectiveProbability,
   isStale,
+  dealValue,
   summarize,
-  valueThb,
-  weightedValueThb,
+  weightedValue,
 } from '../../features/pipeline/utils/pipelineMath';
 import {
   CLOSED_WINDOW_DAYS,
-  CURRENCIES,
-  EXCHANGE_RATE_MAX,
-  EXCHANGE_RATE_MIN,
   LOST_REASONS,
   OPPORTUNITY_NAME_MAX,
   OPPORTUNITY_NOTE_MAX,
@@ -24,8 +21,6 @@ import {
   isOpenStage,
   type ChangeStageDTO,
   type CreateOpportunityDTO,
-  type Currency,
-  type ExchangeRate,
   type LostReason,
   type Opportunity,
   type OpportunityStage,
@@ -48,10 +43,8 @@ interface StoredOpportunity {
   ownerId: string;
   stage: OpportunityStage;
   probability: number | null;
-  currency: Currency;
   estimatedValue: number;
   finalValue: number | null;
-  exchangeRate: number | null;
   expectedCloseDate: string;
   proposalDate: string | null;
   closedDate: string | null;
@@ -70,33 +63,29 @@ interface SeedDeal {
   contactId: string;
   serviceId: string;
   stage: OpportunityStage;
-  currency: Currency;
-  estimatedValue: number;
+  estimatedValue: number; // USD
   closeIn: number;
   createdAgo: number;
   stageAgo: number;
   probability?: number;
   finalValue?: number;
-  exchangeRate?: number;
   lostReason?: LostReason;
   note?: string;
 }
 
 const SEED_DEALS: SeedDeal[] = [
-  { id: 'opp-001', contactId: 'cnt-001', serviceId: 'srv-partnerships', stage: 'PROPOSAL', currency: 'THB', estimatedValue: 3500000, closeIn: 45, createdAgo: 30, stageAgo: 11, note: 'Board review in mid-December.' },
-  { id: 'opp-002', contactId: 'cnt-004', serviceId: 'srv-ma', stage: 'NEGOTIATION', currency: 'USD', estimatedValue: 380000, closeIn: 20, createdAgo: 60, stageAgo: 8, note: 'Negotiating the success-fee cap.' },
-  { id: 'opp-003', contactId: 'cnt-006', serviceId: 'srv-cdd', stage: 'QUALIFIED', currency: 'THB', estimatedValue: 1200000, closeIn: 75, createdAgo: 9, stageAgo: 9 },
-  { id: 'opp-004', contactId: 'cnt-007', serviceId: 'srv-market-entry', stage: 'QUALIFIED', currency: 'USD', estimatedValue: 45000, closeIn: 60, createdAgo: 40, stageAgo: 40 },
-  { id: 'opp-005', contactId: 'cnt-009', serviceId: 'srv-cdd', stage: 'QUALIFIED', currency: 'THB', estimatedValue: 900000, closeIn: 90, createdAgo: 3, stageAgo: 3, probability: 30, note: 'Warm intro from the CFO; higher chance than usual.' },
-  { id: 'opp-006', contactId: 'cnt-010', serviceId: 'srv-ma', stage: 'PROPOSAL', currency: 'USD', estimatedValue: 120000, closeIn: 30, createdAgo: 50, stageAgo: 36 },
-  { id: 'opp-007', contactId: 'cnt-011', serviceId: 'srv-partnerships', stage: 'NEGOTIATION', currency: 'THB', estimatedValue: 2800000, closeIn: 10, createdAgo: 70, stageAgo: 5 },
-  { id: 'opp-008', contactId: 'cnt-002', serviceId: 'srv-ma', stage: 'WON', currency: 'THB', estimatedValue: 4000000, finalValue: 3800000, closeIn: -12, createdAgo: 80, stageAgo: 12, note: 'Engagement letter signed.' },
-  { id: 'opp-009', contactId: 'cnt-008', serviceId: 'srv-market-entry', stage: 'WON', currency: 'USD', estimatedValue: 60000, finalValue: 55000, exchangeRate: 32.8, closeIn: -40, createdAgo: 95, stageAgo: 40 },
-  { id: 'opp-010', contactId: 'cnt-013', serviceId: 'srv-cdd', stage: 'LOST', currency: 'THB', estimatedValue: 1500000, lostReason: 'COMPETITOR', closeIn: -20, createdAgo: 60, stageAgo: 20 },
-  { id: 'opp-011', contactId: 'cnt-005', serviceId: 'srv-partnerships', stage: 'LOST', currency: 'USD', estimatedValue: 30000, lostReason: 'TIMING', closeIn: -150, createdAgo: 200, stageAgo: 150 },
+  { id: 'opp-001', contactId: 'cnt-001', serviceId: 'srv-partnerships', stage: 'PROPOSAL', estimatedValue: 105000, closeIn: 45, createdAgo: 30, stageAgo: 11, note: 'Board review in mid-December.' },
+  { id: 'opp-002', contactId: 'cnt-004', serviceId: 'srv-ma', stage: 'NEGOTIATION', estimatedValue: 380000, closeIn: 20, createdAgo: 60, stageAgo: 8, note: 'Negotiating the success-fee cap.' },
+  { id: 'opp-003', contactId: 'cnt-006', serviceId: 'srv-cdd', stage: 'QUALIFIED', estimatedValue: 36000, closeIn: 75, createdAgo: 9, stageAgo: 9 },
+  { id: 'opp-004', contactId: 'cnt-007', serviceId: 'srv-market-entry', stage: 'QUALIFIED', estimatedValue: 45000, closeIn: 60, createdAgo: 40, stageAgo: 40 },
+  { id: 'opp-005', contactId: 'cnt-009', serviceId: 'srv-cdd', stage: 'QUALIFIED', estimatedValue: 27000, closeIn: 90, createdAgo: 3, stageAgo: 3, probability: 30, note: 'Warm intro from the CFO; higher chance than usual.' },
+  { id: 'opp-006', contactId: 'cnt-010', serviceId: 'srv-ma', stage: 'PROPOSAL', estimatedValue: 120000, closeIn: 30, createdAgo: 50, stageAgo: 36 },
+  { id: 'opp-007', contactId: 'cnt-011', serviceId: 'srv-partnerships', stage: 'NEGOTIATION', estimatedValue: 85000, closeIn: 10, createdAgo: 70, stageAgo: 5 },
+  { id: 'opp-008', contactId: 'cnt-002', serviceId: 'srv-ma', stage: 'WON', estimatedValue: 120000, finalValue: 115000, closeIn: -12, createdAgo: 80, stageAgo: 12, note: 'Engagement letter signed.' },
+  { id: 'opp-009', contactId: 'cnt-008', serviceId: 'srv-market-entry', stage: 'WON', estimatedValue: 60000, finalValue: 55000, closeIn: -40, createdAgo: 95, stageAgo: 40 },
+  { id: 'opp-010', contactId: 'cnt-013', serviceId: 'srv-cdd', stage: 'LOST', estimatedValue: 45000, lostReason: 'COMPETITOR', closeIn: -20, createdAgo: 60, stageAgo: 20 },
+  { id: 'opp-011', contactId: 'cnt-005', serviceId: 'srv-partnerships', stage: 'LOST', estimatedValue: 30000, lostReason: 'TIMING', closeIn: -150, createdAgo: 200, stageAgo: 150 },
 ];
-
-const INITIAL_RATE = 33;
 
 const buildSeed = (): StoredOpportunity[] => {
   const today = todayISO();
@@ -116,10 +105,8 @@ const buildSeed = (): StoredOpportunity[] => {
       ownerId,
       stage: s.stage,
       probability: s.probability ?? null,
-      currency: s.currency,
       estimatedValue: s.estimatedValue,
       finalValue: s.finalValue ?? null,
-      exchangeRate: s.exchangeRate ?? (s.stage === 'WON' && s.currency === 'USD' ? INITIAL_RATE : null),
       expectedCloseDate: addDaysISO(today, s.closeIn),
       proposalDate: ['PROPOSAL', 'NEGOTIATION', 'WON'].includes(s.stage) ? addDaysISO(today, -Math.max(s.stageAgo, 1) - 2) : null,
       closedDate: closed ? addDaysISO(today, -s.stageAgo) : null,
@@ -170,14 +157,12 @@ const userName = (id: string) => mockStore.users.find((u) => u.id === id)?.name 
 export const pipelineStore = {
   deals: [] as StoredOpportunity[],
   history: [] as StoredHistory[],
-  rate: { usdToThb: INITIAL_RATE, updatedByName: 'Alex Mercer', updatedDate: '2026-10-01' } as ExchangeRate,
 };
 
-// Tests call this so each test starts from the seed deals and rate.
+// Tests call this so each test starts from the seed deals.
 export const resetPipelineStore = () => {
   pipelineStore.deals = buildSeed();
   pipelineStore.history = buildHistory(pipelineStore.deals);
-  pipelineStore.rate = { usdToThb: INITIAL_RATE, updatedByName: 'Alex Mercer', updatedDate: '2026-10-01' };
 };
 resetPipelineStore();
 
@@ -190,7 +175,6 @@ const nextFollowUpOf = (contactId: string) =>
     .sort()[0] ?? null;
 
 const toOpportunity = (d: StoredOpportunity, today: string): Opportunity => {
-  const rate = pipelineStore.rate.usdToThb;
   const account = mockStore.accounts.find((a) => a.id === d.accountId);
   return {
     ...d,
@@ -203,8 +187,8 @@ const toOpportunity = (d: StoredOpportunity, today: string): Opportunity => {
     businessLineName: account?.businessLine?.name ?? null,
     dealSide: account?.dealSide ?? null,
     effectiveProbability: effectiveProbability(d),
-    valueThb: valueThb(d, rate),
-    weightedValueThb: weightedValueThb(d, rate),
+    value: dealValue(d),
+    weightedValue: weightedValue(d),
     daysInStage: daysInStage(d, today),
     isStale: isStale(d, today),
     nextFollowUpDate: nextFollowUpOf(d.contactId),
@@ -257,8 +241,6 @@ const validateFields = (
   if (!partial && !body.contactId) errors.push({ field: 'contactId', message: 'Choose an interviewed contact.' });
   if (has('serviceId') && !mockStore.services.some((s) => s.id === body.serviceId))
     errors.push({ field: 'serviceId', message: 'Choose a service.' });
-  if (has('currency') && !CURRENCIES.includes(body.currency as Currency))
-    errors.push({ field: 'currency', message: 'Choose THB or USD.' });
   if (has('estimatedValue') && !(typeof body.estimatedValue === 'number' && body.estimatedValue > 0))
     errors.push({ field: 'estimatedValue', message: 'Enter an estimated value above zero.' });
   if (has('expectedCloseDate') && !isISODate(body.expectedCloseDate))
@@ -292,31 +274,6 @@ const addHistory = (deal: StoredOpportunity, fromStage: OpportunityStage | null,
 };
 
 export const opportunityHandlers = [
-  // GET /api/settings/exchange-rate
-  http.get('*/api/settings/exchange-rate', async () => {
-    await delay(80);
-    return HttpResponse.json(pipelineStore.rate);
-  }),
-
-  // PUT /api/settings/exchange-rate (pipeline.settings)
-  http.put('*/api/settings/exchange-rate', async ({ request }) => {
-    await delay(150);
-    if (!currentUser().permissions.includes('pipeline.settings'))
-      return forbidden('You do not have permission to change the exchange rate.');
-    const body = (await request.json()) as { usdToThb?: number };
-    const rate = Number(body.usdToThb);
-    if (!Number.isFinite(rate) || rate < EXCHANGE_RATE_MIN || rate > EXCHANGE_RATE_MAX)
-      return validationError([
-        { field: 'usdToThb', message: `Enter a rate from ${EXCHANGE_RATE_MIN} to ${EXCHANGE_RATE_MAX}.` },
-      ]);
-    pipelineStore.rate = {
-      usdToThb: Math.round(rate * 10000) / 10000,
-      updatedByName: currentUser().name,
-      updatedDate: todayISO(),
-    };
-    return HttpResponse.json(pipelineStore.rate);
-  }),
-
   // GET /api/opportunities/board
   http.get('*/api/opportunities/board', async ({ request }) => {
     await delay(200);
@@ -336,8 +293,8 @@ export const opportunityHandlers = [
         return {
           stage,
           count: items.length,
-          valueThb: Math.round(items.reduce((sum, o) => sum + o.valueThb, 0)),
-          weightedValueThb: Math.round(items.reduce((sum, o) => sum + o.weightedValueThb, 0)),
+          value: Math.round(items.reduce((sum, o) => sum + o.value, 0)),
+          weightedValue: Math.round(items.reduce((sum, o) => sum + o.weightedValue, 0)),
           items: items.slice(0, 50),
         };
       }),
@@ -350,7 +307,7 @@ export const opportunityHandlers = [
     await delay(150);
     const today = todayISO();
     const url = new URL(request.url);
-    return HttpResponse.json(summarize(filtered(url, today), pipelineStore.rate.usdToThb, today, closedWindow(url)));
+    return HttpResponse.json(summarize(filtered(url, today), today, closedWindow(url)));
   }),
 
   // GET /api/opportunities (paged)
@@ -362,7 +319,7 @@ export const opportunityHandlers = [
     const within = url.searchParams.get('closedWithinDays') ? closedWindow(url) : null;
     const sort = parseSort(
       url,
-      ['expectedCloseDate', 'estimatedValue', 'name', 'stageChangedDate', 'updatedDate', 'valueThb'],
+      ['expectedCloseDate', 'estimatedValue', 'name', 'stageChangedDate', 'updatedDate', 'value'],
       'expectedCloseDate'
     );
     const items = filtered(url, today)
@@ -445,10 +402,8 @@ export const opportunityHandlers = [
       ownerId,
       stage: 'QUALIFIED',
       probability: body.probability ?? null,
-      currency: body.currency,
       estimatedValue: body.estimatedValue,
       finalValue: null,
-      exchangeRate: null,
       expectedCloseDate: body.expectedCloseDate,
       proposalDate: null,
       closedDate: null,
@@ -483,7 +438,6 @@ export const opportunityHandlers = [
 
     if (body.name !== undefined) deal.name = body.name?.trim() || deal.name;
     if (body.serviceId !== undefined) deal.serviceId = body.serviceId;
-    if (body.currency !== undefined) deal.currency = body.currency;
     if (body.estimatedValue !== undefined) deal.estimatedValue = body.estimatedValue;
     if (body.expectedCloseDate !== undefined) deal.expectedCloseDate = body.expectedCloseDate;
     if (body.probability !== undefined) deal.probability = body.probability;
@@ -526,14 +480,12 @@ export const opportunityHandlers = [
       deal.finalValue = null;
       deal.closedDate = null;
       deal.lostReason = null;
-      deal.exchangeRate = null;
     }
     deal.stage = body.stage;
     if (body.stage === 'PROPOSAL' && !deal.proposalDate) deal.proposalDate = today;
     if (body.stage === 'WON') {
       deal.finalValue = body.finalValue as number;
       deal.closedDate = body.closedDate as string;
-      deal.exchangeRate = deal.currency === 'USD' ? pipelineStore.rate.usdToThb : null;
     }
     if (body.stage === 'LOST') {
       deal.lostReason = body.lostReason as LostReason;

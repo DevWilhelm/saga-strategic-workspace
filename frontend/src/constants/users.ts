@@ -31,7 +31,6 @@ export const PERMISSION_ACTIONS = [
   'businessLine.toggleStatus',
   'pipeline.view',
   'opportunity.manage',
-  'pipeline.settings',
 ] as const;
 
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
@@ -165,12 +164,6 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     description: 'Create deals from interviewed contacts, edit them and move them between stages (Super Admins: all; Admins: own and team; Members: own).',
   },
   {
-    action: 'pipeline.settings',
-    category: 'Pipeline',
-    label: 'Pipeline Settings',
-    description: 'Set the USD to THB exchange rate used for pipeline totals.',
-  },
-  {
     action: 'lookup.manage',
     category: 'Metadata',
     label: 'Manage Lookups',
@@ -235,7 +228,6 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'businessLine.toggleStatus',
     'pipeline.view',
     'opportunity.manage',
-    'pipeline.settings',
     'user.manage',
   ],
   ADMIN: [
@@ -264,7 +256,6 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'businessLine.toggleStatus',
     'pipeline.view',
     'opportunity.manage',
-    'pipeline.settings',
     'user.manage',
   ],
   MEMBER: [

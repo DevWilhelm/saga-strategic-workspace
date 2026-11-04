@@ -87,10 +87,10 @@ describe('PipelinePage', () => {
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'WON');
     const dialog = await screen.findByRole('dialog', { name: 'Mark deal as won' });
-    expect(within(dialog).getByLabelText(/Final value \(THB\)/)).toHaveValue(2800000);
+    expect(within(dialog).getByLabelText(/Final value \(USD\)/)).toHaveValue(85000);
     await user.click(within(dialog).getByRole('button', { name: 'Mark won' }));
 
-    expect(await screen.findByText('Harbor Capital – Strategic Partnerships won: ฿2,800,000.')).toBeInTheDocument();
+    expect(await screen.findByText('Harbor Capital – Strategic Partnerships won: $85,000.')).toBeInTheDocument();
     expect(
       await within(column(/^Won: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Strategic Partnerships' })
     ).toBeInTheDocument();

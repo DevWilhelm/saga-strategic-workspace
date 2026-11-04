@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Scale, Trophy, Wallet } from 'lucide-react';
-import { formatMoney, formatThb } from '../utils/pipelineMath';
+import { formatMoney } from '../utils/pipelineMath';
 import { STALE_AFTER_DAYS, type PipelineSummary } from '../../../types/opportunity';
 
 interface PipelineSummaryStripProps {
@@ -35,7 +35,7 @@ const Tile: React.FC<TileProps> = ({ icon: Icon, label, value, detail, tone = 'd
   </div>
 );
 
-// Pipeline value, forecast, win rate and stale deals, in THB.
+// Pipeline value, forecast, win rate and stale deals, in USD.
 export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summary, isLoading }) => {
   if (isLoading || !summary) {
     return (
@@ -47,25 +47,18 @@ export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summ
     );
   }
 
-  const byCurrency = [
-    summary.openValueByCurrency.THB ? formatMoney(summary.openValueByCurrency.THB, 'THB', true) : null,
-    summary.openValueByCurrency.USD ? formatMoney(summary.openValueByCurrency.USD, 'USD', true) : null,
-  ].filter(Boolean);
-
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Tile
         icon={Wallet}
         label="Open pipeline"
-        value={formatThb(summary.pipelineValueThb, true)}
-        detail={`${summary.openCount} open ${summary.openCount === 1 ? 'deal' : 'deals'}${
-          byCurrency.length ? ` · ${byCurrency.join(' + ')}` : ''
-        }`}
+        value={formatMoney(summary.pipelineValue, true)}
+        detail={`${summary.openCount} open ${summary.openCount === 1 ? 'deal' : 'deals'}`}
       />
       <Tile
         icon={Scale}
         label="Weighted forecast"
-        value={formatThb(summary.weightedValueThb, true)}
+        value={formatMoney(summary.weightedValue, true)}
         detail="Each open deal's value × its chance of winning"
       />
       <Tile
@@ -75,7 +68,7 @@ export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summ
         detail={
           summary.wonCount + summary.lostCount === 0
             ? 'No deals won or lost yet'
-            : `${summary.wonCount} won (${formatThb(summary.wonValueThb, true)}) · ${summary.lostCount} lost${
+            : `${summary.wonCount} won (${formatMoney(summary.wonValue, true)}) · ${summary.lostCount} lost${
                 summary.averageCycleDays != null ? ` · ${summary.averageCycleDays} days to win` : ''
               }`
         }
