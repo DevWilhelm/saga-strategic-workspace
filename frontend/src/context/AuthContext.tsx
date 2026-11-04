@@ -17,7 +17,6 @@ export interface AuthContextType {
   isLoading: boolean;
   login: (identifier: string, password: string) => Promise<CurrentUser>;
   logout: () => void;
-  switchDevUser: (userId: string) => Promise<void>;
   refetchUser: () => Promise<void>;
 }
 
@@ -32,7 +31,6 @@ const AuthContext = createContext<AuthContextType>({
     throw new Error('AuthProvider is missing');
   },
   logout: () => {},
-  switchDevUser: async () => {},
   refetchUser: async () => {},
 });
 
@@ -91,17 +89,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return me;
   }, []);
 
-  // Dev mock only: switch persona without signing out (Topbar "Dev Role Switcher").
-  const switchDevUser = useCallback(
-    async (userId: string) => {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem('dev_mock_user_id', userId);
-      }
-      await fetchMe();
-    },
-    [fetchMe]
-  );
-
   const value = useMemo<AuthContextType>(
     () => ({
       user,
@@ -112,10 +99,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isLoading: status === 'loading',
       login,
       logout: signOutLocally,
-      switchDevUser,
       refetchUser: fetchMe,
     }),
-    [user, status, login, signOutLocally, switchDevUser, fetchMe]
+    [user, status, login, signOutLocally, fetchMe]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

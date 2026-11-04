@@ -12,6 +12,7 @@ import type {
   AccountImportPayload,
   AccountImportResponse,
   AccountImportRowResult,
+  BusinessLineSummary,
 } from '../../types/account';
 import type { AccountLookups } from '../../types/lookup';
 import { can } from '../../auth/permissions';
@@ -52,6 +53,7 @@ export const accountHandlers = [
     const ownerId = url.searchParams.get('ownerId');
     const country = url.searchParams.get('country');
     const status = url.searchParams.get('status');
+    const stage = url.searchParams.get('stage');
 
     const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10));
     const size = Math.min(100, Math.max(1, parseInt(url.searchParams.get('size') || '10', 10)));
@@ -67,7 +69,12 @@ export const accountHandlers = [
         const matchesWebsite = acc.websiteUrl?.toLowerCase().includes(q) ?? false;
         if (!matchesName && !matchesCountry && !matchesWebsite) return false;
       }
-      if (businessLine && acc.businessLine !== businessLine) return false;
+      if (businessLine) {
+        const matchesLine =
+          acc.businessLineId === businessLine ||
+          (acc.businessLine && (acc.businessLine.id === businessLine || acc.businessLine.name === businessLine));
+        if (!matchesLine) return false;
+      }
       if (categoryId && acc.categoryId !== categoryId) return false;
       if (subCategoryId && acc.subCategoryId !== subCategoryId) return false;
       if (serviceId && acc.serviceId !== serviceId) return false;
@@ -76,6 +83,7 @@ export const accountHandlers = [
       if (ownerId && acc.ownerId !== ownerId) return false;
       if (country && acc.country.toLowerCase() !== country.toLowerCase()) return false;
       if (status && acc.status !== status) return false;
+      if (stage && acc.stage !== stage) return false;
       return true;
     });
 
@@ -93,20 +101,35 @@ export const accountHandlers = [
         .filter((f) => contactIds.includes(f.contactId) && f.dueDate >= todayStr)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
-      const nextFollowUpDate = upcomingFollowUps.length > 0 ? upcomingFollowUps[0].dueDate : null;
+        const nextFollowUpDate =
+          acc.stage === 'PRELIMINARY'
+            ? null
+            : upcomingFollowUps.length > 0
+            ? upcomingFollowUps[0].dueDate
+            : null;
+
+      const blSummary: BusinessLineSummary = typeof acc.businessLine === 'object' && acc.businessLine !== null
+        ? acc.businessLine
+        : {
+            id: acc.businessLineId || '',
+            name: String(acc.businessLine || ''),
+            hasDealSide: Boolean(acc.dealSide),
+          };
 
       return {
         id: acc.id,
         name: acc.name,
-        businessLine: acc.businessLine,
+        businessLineId: acc.businessLineId || blSummary.id,
+        businessLine: blSummary,
         categoryName: category?.name || 'Uncategorized',
         subCategoryName: subCategory?.name || null,
         tier: acc.tier,
-        dealSide: acc.dealSide || null,
+        dealSide: blSummary.hasDealSide ? (acc.dealSide || null) : null,
         ownerId: acc.ownerId,
-        ownerName: owner?.name || 'Unassigned',
+        ownerName: acc.stage === 'PRELIMINARY' && !acc.ownerId ? 'Unassigned' : owner?.name || 'Unassigned',
         country: acc.country,
         status: acc.status,
+        stage: acc.stage || 'INTERVIEWED',
         nextFollowUpDate,
         updatedDate: acc.updatedDate,
       };
@@ -223,9 +246,13 @@ export const accountHandlers = [
     }
 
     const lookups: AccountLookups = {
-      businessLines: mockStore.accounts.length > 0
-        ? ['Healthcare', 'Financial Advisory', 'Networking & Partnerships']
-        : [],
+      businessLines: mockStore.businessLines
+        .filter((bl) => bl.status === 'ACTIVE')
+        .map((bl) => ({
+          id: bl.id,
+          name: bl.name,
+          hasDealSide: bl.hasDealSide,
+        })),
       categories: mockStore.categories,
       subCategories: mockStore.subCategories,
       services: mockStore.services,
@@ -263,6 +290,7 @@ export const accountHandlers = [
     const ownerId = url.searchParams.get('ownerId');
     const country = url.searchParams.get('country');
     const status = url.searchParams.get('status');
+    const stage = url.searchParams.get('stage');
     const sortParam = url.searchParams.get('sort') || 'updatedDate,desc';
 
     const todayStr = getTodayDateStr();
@@ -275,7 +303,12 @@ export const accountHandlers = [
         const matchesCountry = acc.country.toLowerCase().includes(q);
         if (!matchesName && !matchesWebsite && !matchesCountry) return false;
       }
-      if (businessLine && acc.businessLine !== businessLine) return false;
+      if (businessLine) {
+        const matchesLine =
+          acc.businessLineId === businessLine ||
+          (acc.businessLine && (acc.businessLine.id === businessLine || acc.businessLine.name === businessLine));
+        if (!matchesLine) return false;
+      }
       if (categoryId && acc.categoryId !== categoryId) return false;
       if (subCategoryId && acc.subCategoryId !== subCategoryId) return false;
       if (serviceId && acc.serviceId !== serviceId) return false;
@@ -284,6 +317,7 @@ export const accountHandlers = [
       if (ownerId && acc.ownerId !== ownerId) return false;
       if (country && acc.country.toLowerCase() !== country.toLowerCase()) return false;
       if (status && acc.status !== status) return false;
+      if (stage && acc.stage !== stage) return false;
       return true;
     });
 
@@ -319,7 +353,13 @@ export const accountHandlers = [
     });
 
     const lookups: AccountLookups = {
-      businessLines: ['Healthcare', 'Financial Advisory', 'Networking & Partnerships'],
+      businessLines: mockStore.businessLines
+        .filter((bl) => bl.status === 'ACTIVE')
+        .map((bl) => ({
+          id: bl.id,
+          name: bl.name,
+          hasDealSide: bl.hasDealSide,
+        })),
       categories: mockStore.categories,
       subCategories: mockStore.subCategories,
       services: mockStore.services,
@@ -402,8 +442,23 @@ export const accountHandlers = [
         errors.push({ field: 'name', message: 'Account name must not exceed 200 characters' });
       }
 
-      if (!row.businessLine) {
-        errors.push({ field: 'businessLine', message: 'Business line is required' });
+      const rawLine = typeof row.businessLine === 'string' ? row.businessLine : (row.businessLine as { name?: string })?.name;
+      const blEntity = mockStore.businessLines.find(
+        (b) => b.status === 'ACTIVE' && (b.id === row.businessLineId || b.name.toLowerCase() === (rawLine || '').trim().toLowerCase())
+      );
+
+      if (!blEntity) {
+        errors.push({ field: 'businessLine', message: 'Must match an active business line name' });
+      } else {
+        if (blEntity.hasDealSide) {
+          if (!row.dealSide) {
+            errors.push({ field: 'dealSide', message: `Deal side is required for business line "${blEntity.name}"` });
+          }
+        } else {
+          if (row.dealSide) {
+            errors.push({ field: 'dealSide', message: 'Deal side is not used for this business line' });
+          }
+        }
       }
 
       if (!row.categoryId) {
@@ -472,7 +527,9 @@ export const accountHandlers = [
         const newAccount: Account = {
           id: `acc-imp-${Date.now()}-${row.rowNumber}`,
           name: row.name.trim(),
-          businessLine: row.businessLine,
+          stage: row.stage || 'INTERVIEWED',
+          businessLineId: blEntity!.id,
+          businessLine: { id: blEntity!.id, name: blEntity!.name, hasDealSide: blEntity!.hasDealSide },
           country: row.country?.trim() || 'Thailand',
           websiteUrl: row.websiteUrl?.trim() || null,
           categoryId: row.categoryId,
@@ -480,7 +537,7 @@ export const accountHandlers = [
           tier: row.tier,
           ownerId: assignedOwnerId,
           status: row.status || 'ACTIVE',
-          dealSide: row.dealSide || null,
+          dealSide: blEntity!.hasDealSide ? (row.dealSide || null) : null,
           serviceId: row.serviceId,
           sourceRef: row.sourceRef?.trim() || null,
           note: row.note?.trim() || null,
@@ -593,8 +650,26 @@ export const accountHandlers = [
       errors.push({ field: 'name', message: 'Account name must not exceed 200 characters' });
     }
 
-    if (!body.businessLine) {
-      errors.push({ field: 'businessLine', message: 'Business line is required' });
+    const targetBlId = body.businessLineId || (typeof body.businessLine === 'string' ? body.businessLine : body.businessLine?.id);
+    const rawLineName = typeof body.businessLine === 'string' ? body.businessLine : body.businessLine?.name;
+    const blEntity = mockStore.businessLines.find(
+      (b) => b.id === targetBlId || (rawLineName && b.name.toLowerCase() === rawLineName.toLowerCase())
+    );
+
+    if (!blEntity) {
+      errors.push({ field: 'businessLineId', message: 'Business line is required' });
+    } else {
+      // Core rule: if business line has hasDealSide = true, dealSide is REQUIRED (BUY_SIDE or SELL_SIDE).
+      // If hasDealSide = false, dealSide must be null/absent everywhere.
+      if (blEntity.hasDealSide) {
+        if (!body.dealSide || (body.dealSide !== 'BUY_SIDE' && body.dealSide !== 'SELL_SIDE')) {
+          errors.push({ field: 'dealSide', message: 'Deal side is required for this business line' });
+        }
+      } else {
+        if (body.dealSide !== undefined && body.dealSide !== null) {
+          errors.push({ field: 'dealSide', message: 'Deal side is not allowed for this business line' });
+        }
+      }
     }
 
     if (!body.categoryId) {
@@ -637,7 +712,9 @@ export const accountHandlers = [
     const newAccount: Account = {
       id: `acc-${Date.now()}`,
       name: body.name.trim(),
-      businessLine: body.businessLine,
+      stage: body.stage || 'INTERVIEWED',
+      businessLineId: blEntity!.id,
+      businessLine: { id: blEntity!.id, name: blEntity!.name, hasDealSide: blEntity!.hasDealSide },
       country: body.country?.trim() || 'United States',
       websiteUrl: body.websiteUrl?.trim() || null,
       categoryId: body.categoryId,
@@ -645,7 +722,7 @@ export const accountHandlers = [
       tier: body.tier,
       ownerId: body.ownerId,
       status: body.status || 'ACTIVE',
-      dealSide: body.dealSide || null,
+      dealSide: blEntity!.hasDealSide ? (body.dealSide || null) : null,
       serviceId: body.serviceId,
       sourceRef: body.sourceRef?.trim() || null,
       note: body.note?.trim() || null,
@@ -704,11 +781,48 @@ export const accountHandlers = [
     }
 
     const existing = mockStore.accounts[index];
+    const targetBlId = body.businessLineId || (typeof body.businessLine === 'string' ? body.businessLine : body.businessLine?.id) || existing.businessLineId;
+    const rawLineName = typeof body.businessLine === 'string' ? body.businessLine : body.businessLine?.name;
+    const blEntity = mockStore.businessLines.find(
+      (b) => b.id === targetBlId || (rawLineName && b.name.toLowerCase() === rawLineName.toLowerCase())
+    ) || (typeof existing.businessLine === 'object' ? existing.businessLine : undefined);
+
+    if (blEntity) {
+      const effectiveDealSide = body.dealSide !== undefined ? body.dealSide : existing.dealSide;
+      if (blEntity.hasDealSide) {
+        if (!effectiveDealSide || (effectiveDealSide !== 'BUY_SIDE' && effectiveDealSide !== 'SELL_SIDE')) {
+          errors.push({ field: 'dealSide', message: 'Deal side is required for this business line' });
+        }
+      } else {
+        if (body.dealSide !== undefined && body.dealSide !== null) {
+          errors.push({ field: 'dealSide', message: 'Deal side is not allowed for this business line' });
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Validation failed for account payload',
+          errors,
+        },
+        { status: 400 }
+      );
+    }
+
     const todayStr = getTodayDateStr();
+    const finalBlSummary: BusinessLineSummary = blEntity
+      ? { id: blEntity.id, name: blEntity.name, hasDealSide: blEntity.hasDealSide }
+      : (typeof existing.businessLine === 'object' ? existing.businessLine : { id: existing.businessLineId || '', name: String(existing.businessLine), hasDealSide: false });
 
     const updatedAccount: Account = {
       ...existing,
       ...body,
+      businessLineId: finalBlSummary.id,
+      businessLine: finalBlSummary,
+      dealSide: finalBlSummary.hasDealSide ? (body.dealSide !== undefined ? body.dealSide : existing.dealSide) : null,
       country: body.country !== undefined ? (body.country ? body.country.trim() : existing.country) : existing.country,
       name: body.name ? body.name.trim() : existing.name,
       websiteUrl: body.websiteUrl !== undefined ? (body.websiteUrl ? body.websiteUrl.trim() : null) : existing.websiteUrl,

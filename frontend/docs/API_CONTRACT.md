@@ -35,6 +35,30 @@
    - [4.11 POST /api/users/{id}/reset-password (Admin Password Reset)](#411-post-apiusersidreset-password)
    - [4.12 POST /api/me/change-password (Self Password Change)](#412-post-apimechange-password)
    - [4.13 Error Codes & Business Conflict Rules](#413-error-codes--business-conflict-rules)
+5. [Contacts & Follow-Ups Module Endpoints](#5-contacts--follow-ups-module-endpoints)
+   - [5.1 GET /api/contacts (Paginated List)](#51-get-apicontacts)
+   - [5.2 GET /api/contacts/{id} (Contact Detail)](#52-get-apicontactsid)
+   - [5.3 POST /api/contacts (Create Contact)](#53-post-apicontacts)
+   - [5.4 PUT /api/contacts/{id} (Update Contact)](#54-put-apicontactsid)
+   - [5.5 PATCH /api/contacts/{id}/close (Toggle Closed Engagement)](#55-patch-apicontactsidclose)
+   - [5.6 DELETE /api/contacts/{id} (Delete Contact)](#56-delete-apicontactsid)
+   - [5.7 GET /api/contacts/{id}/follow-ups (List Follow-Up Tasks)](#57-get-apicontactsidfollow-ups)
+   - [5.8 POST /api/contacts/{id}/follow-ups (Create Follow-Up Task)](#58-post-apicontactsidfollow-ups)
+   - [5.9 PUT /api/contacts/{id}/follow-ups/{followUpId} (Update Follow-Up Task)](#59-put-apicontactsidfollow-upsfollowupid)
+   - [5.10 PATCH /api/contacts/{id}/follow-ups/{followUpId}/done (Mark Follow-Up Completed)](#510-patch-apicontactsidfollow-upsfollowupiddone)
+   - [5.11 DELETE /api/contacts/{id}/follow-ups/{followUpId} (Delete Follow-Up Task)](#511-delete-apicontactsidfollow-upsfollowupid)
+   - [5.12 POST /api/contacts/import (Validate & Commit Spreadsheet Rows)](#512-post-apicontactsimport)
+   - [5.13 GET /api/contacts/export (Export Contacts Spreadsheet)](#513-get-apicontactsexport)
+   - [5.14 Contact 18-Column Spreadsheet Format Specification](#514-contact-18-column-spreadsheet-format-specification)
+   - [5.15 Error Codes & Business Conflict Rules](#515-error-codes--business-conflict-rules)
+6. [Business Lines Master-Data Module Endpoints](#6-business-lines-master-data-module-endpoints)
+   - [6.1 GET /api/business-lines (Paginated List - Admin Only)](#61-get-apibusiness-lines)
+   - [6.2 GET /api/business-lines/options (Active Lookup Dropdown - All Roles)](#62-get-apibusiness-linesoptions)
+   - [6.3 GET /api/business-lines/{id} (Business Line Detail)](#63-get-apibusiness-linesid)
+   - [6.4 POST /api/business-lines (Create Business Line)](#64-post-apibusiness-lines)
+   - [6.5 PUT /api/business-lines/{id} (Update Business Line & Clear Deal Side Confirmation)](#65-put-apibusiness-linesid)
+   - [6.6 PATCH /api/business-lines/{id}/status (Status Toggle)](#66-patch-apibusiness-linesidstatus)
+   - [6.7 Error Codes & Conflict Rules](#67-error-codes--conflict-rules)
 
 ---
 
@@ -444,15 +468,16 @@ The frontend import wizard parses spreadsheets client-side via SheetJS and valid
 | :--- | :--- | :--- | :--- |
 | `id` | `ACCOUNT.id` | VARCHAR(64) | Primary Key. |
 | `name` | `ACCOUNT.name` | VARCHAR(200) | Required. Indexed. |
-| `businessLine` | `ACCOUNT.business_line` | VARCHAR(50) | Healthcare / Financial Advisory / Networking & Partnerships. |
+| `businessLineId` | `ACCOUNT.business_line_id` | VARCHAR(36) | Foreign Key -> `business_lines(id)`. Required. |
+| `businessLine` | `(nested object)` | JSON / Object | Embedded summary `{ id, name, hasDealSide }`. |
 | `country` | `ACCOUNT.country` | VARCHAR(100) | Optional. |
 | `websiteUrl` | `ACCOUNT.website_url` | VARCHAR(500) | Valid URL format. |
 | `categoryId` | `ACCOUNT.category_id` | VARCHAR(64) | Foreign Key -> `CATEGORY.id`. Required. |
 | `subCategoryId` | `ACCOUNT.sub_category_id` | VARCHAR(64) | Foreign Key -> `SUB_CATEGORY.id`. Optional. |
 | `tier` | `ACCOUNT.tier` | VARCHAR(20) | Enum: `TIER_1`, `TIER_2`, `TIER_3`. Required. |
 | `ownerId` | `ACCOUNT.owner_id` | VARCHAR(64) | Foreign Key -> `USER.id`. Required. |
-| `status` | `ACCOUNT.status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE` (TBD). Required. |
-| `dealSide` | `ACCOUNT.deal_side` | VARCHAR(20) | Enum: `BUY_SIDE`, `SELL_SIDE`. Optional. |
+| `status` | `ACCOUNT.status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE`. Required. |
+| `dealSide` | `ACCOUNT.deal_side` | VARCHAR(20) | Enum: `BUY_SIDE`, `SELL_SIDE`. Mandatory if `has_deal_side = TRUE`; strictly NULL if `has_deal_side = FALSE`. |
 | `serviceId` | `ACCOUNT.service_id` | VARCHAR(64) | Foreign Key -> `SERVICE.id`. Required. |
 | `sourceRef` | `ACCOUNT.source_ref` | VARCHAR(255) | Optional. |
 | `note` | `ACCOUNT.note` | TEXT | Optional, max 2000 chars. |
@@ -476,6 +501,21 @@ The frontend import wizard parses spreadsheets client-side via SheetJS and valid
 | `status` | `status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE`. |
 | `managerId` | `manager_id` | VARCHAR(36) | Foreign Key -> `users(id)`. NULL for `SUPER_ADMIN` and `ADMIN`. Required for `MEMBER`. |
 | `createdDate` | `created_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
+| `updatedDate` | `updated_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
+
+### 2.3 Business Lines Entity Mapping (`business_lines` Table)
+
+| Frontend Property | DB Column (`business_lines` Entity) | Data Type | Constraints / Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `id` | VARCHAR(36) | Primary Key (`bl-healthcare`, UUID, etc.). |
+| `name` | `name` | VARCHAR(100) | Required, unique case-insensitive (`uq_business_lines_name_ci`). |
+| `description` | `description` | VARCHAR(500) | Optional. |
+| `status` | `status` | VARCHAR(20) | Enum: `ACTIVE`, `INACTIVE`. Default `ACTIVE`. |
+| `hasDealSide` | `has_deal_side` | BOOLEAN | Required, default `FALSE`. Controls whether child accounts must have Deal Side. |
+| `accountCount` | `(calculated / aggregate)` | INTEGER | Dynamic count of accounts referencing this business line. |
+| `createdBy` | `created_by` | VARCHAR(36) | Foreign Key -> `users(id)`. |
+| `createdDate` | `created_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
+| `updatedBy` | `updated_by` | VARCHAR(36) | Foreign Key -> `users(id)`. |
 | `updatedDate` | `updated_date` | TIMESTAMP | ISO 8601 UTC timestamp. |
 
 > **Security Note on USER table**: The database `users` entity contains `password_hash`. This is strictly prohibited from being returned by any lookups, account detail queries, or user detail queries. Passwords are exchanged exclusively during login, initial creation, and password reset/change.
@@ -854,4 +894,526 @@ Self-service password update for any authenticated user.
 | `409` | Conflict | Email already registered to another user | `{ "status": 409, "error": "Conflict", "message": "Email 'sarah.j@saga-consulting.com' is already registered to another user." }` |
 | `409` | Conflict | Username already taken | `{ "status": 409, "error": "Conflict", "message": "Username 'sarah.j' is already taken." }` |
 | `409` | Conflict | Initials Code already in use | `{ "status": 409, "error": "Conflict", "message": "Initials Code 'SJ' is already in use." }` |
+
+---
+
+## 5. Contacts & Follow-Ups Module Endpoints
+
+### 5.1 GET `/api/contacts`
+Retrieves a paginated list of contacts with text search, relational filtering, and sorting.
+
+* **Query Parameters**:
+  | Parameter | Type | Required | Default | Description |
+  | :--- | :--- | :--- | :--- | :--- |
+  | `q` | `string` | No | `""` | Case-insensitive search across contact `name`, `targetRole`, and `email`. |
+  | `companyId` | `string` | No | — | Filter by parent Account / Company ID. |
+  | `tier` | `string` | No | — | Filter by Tier (`TIER_1`, `TIER_2`, `TIER_3`). |
+  | `relationshipStatus` | `string` | No | — | Filter by Relationship Status (`HOT`, `WARM`, `COLD`). |
+  | `status` | `string` | No | — | Filter by Status (`ACTIVE`, `INACTIVE`). |
+  | `ownerId` | `string` | No | — | Filter by assigned Owner User ID. |
+  | `isClosed` | `string` | No | `ALL` | Engagement filter: `ALL`, `OPEN` (`isClosed=false`), `CLOSED` (`isClosed=true`). |
+  | `followUpSchedule` | `string` | No | — | Follow-up due urgency: `OVERDUE`, `DUE_TODAY`, `UPCOMING`, `NONE`. |
+  | `page` | `integer` | No | `0` | **0-based** page index. |
+  | `size` | `integer` | No | `10` | Page size (10, 20, 50). |
+  | `sort` | `string` | No | `updatedDate,desc` | Format: `field,asc` or `field,desc`. Allowed fields: `name`, `tier`, `nextFollowUpDate`, `updatedDate`. |
+
+* **Response JSON (`200 OK`)**:
+```json
+{
+  "content": [
+    {
+      "id": "ct-001",
+      "name": "Dr. Somchai Prasert",
+      "companyId": "acc-001",
+      "companyName": "Bangkok International Hospital",
+      "targetRole": "Chief Medical Officer",
+      "personaCategory": "C-Suite",
+      "roleKeyword": "Medical Officer",
+      "tier": "TIER_1",
+      "email": "somchai.p@bih.co.th",
+      "phone": "+66 2 123 4567",
+      "linkedinSearchName": "somchai-prasert",
+      "linkedinUrl": "https://www.linkedin.com/in/somchai-prasert",
+      "targetAngle": "Digital telehealth transformation across 3 flagship hospitals",
+      "status": "ACTIVE",
+      "relationshipStatus": "HOT",
+      "isClosed": false,
+      "ownerId": "usr-ploy",
+      "ownerName": "Ploy S.",
+      "nextStep": "Finalize terms for telehealth pilot across 3 flagship hospitals",
+      "nextFollowUpDate": "2026-10-22",
+      "lastContactedDate": "2026-10-08",
+      "updatedDate": "2026-10-18"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 25,
+  "totalPages": 3,
+  "last": false
+}
+```
+
+---
+
+### 5.2 GET `/api/contacts/{id}`
+Retrieves complete profile details for a single contact, including strategic angles, LinkedIn metadata, and follow-up aggregation.
+
+* **Response JSON (`200 OK`)**:
+```json
+{
+  "id": "ct-001",
+  "name": "Dr. Somchai Prasert",
+  "companyId": "acc-001",
+  "companyName": "Bangkok International Hospital",
+  "targetRole": "Chief Medical Officer",
+  "personaCategory": "C-Suite",
+  "roleKeyword": "Medical Officer",
+  "tier": "TIER_1",
+  "email": "somchai.p@bih.co.th",
+  "phone": "+66 2 123 4567",
+  "linkedinSearchName": "somchai-prasert",
+  "linkedinUrl": "https://www.linkedin.com/in/somchai-prasert",
+  "targetAngle": "Digital telehealth transformation across 3 flagship hospitals",
+  "status": "ACTIVE",
+  "relationshipStatus": "HOT",
+  "isClosed": false,
+  "ownerId": "usr-ploy",
+  "ownerName": "Ploy S.",
+  "nextStep": "Finalize terms for telehealth pilot across 3 flagship hospitals",
+  "nextFollowUpDate": "2026-10-22",
+  "lastContactedDate": "2026-10-08",
+  "notes": "Highly receptive to international clinical advisory partnerships.",
+  "remarks": "Key decision-maker for health-tech vendor selection.",
+  "followUpCount": 3,
+  "createdDate": "2026-09-01",
+  "updatedDate": "2026-10-18"
+}
+```
+
+---
+
+### 5.3 POST `/api/contacts`
+Creates a new contact linked to an existing account.
+
+* **Validation Rules**:
+  * `name`: required, 1–100 characters.
+  * `companyId`: required, must exist in `accounts`.
+  * `tier`: required, one of `TIER_1`, `TIER_2`, `TIER_3`.
+  * `email`: optional, valid email format.
+  * `linkedinUrl`: optional, must begin with `https://`.
+  * `ownerId`: required. Non-admins can only assign to themselves.
+  * **Duplicate Prevention**: Return `409 Conflict` if email is already registered, or if a contact with the same name exists under the target account.
+
+* **Request JSON**:
+```json
+{
+  "name": "Dr. Somchai Prasert",
+  "companyId": "acc-001",
+  "targetRole": "Chief Medical Officer",
+  "personaCategory": "C-Suite",
+  "roleKeyword": "Medical Officer",
+  "tier": "TIER_1",
+  "email": "somchai.p@bih.co.th",
+  "phone": "+66 2 123 4567",
+  "linkedinSearchName": "somchai-prasert",
+  "linkedinUrl": "https://www.linkedin.com/in/somchai-prasert",
+  "targetAngle": "Digital telehealth transformation across 3 flagship hospitals",
+  "status": "ACTIVE",
+  "relationshipStatus": "HOT",
+  "isClosed": false,
+  "ownerId": "usr-ploy",
+  "notes": "Highly receptive to international clinical advisory partnerships.",
+  "remarks": "Key decision-maker for health-tech vendor selection."
+}
+```
+* **Response JSON (`201 Created`)**: Returns newly created Contact object with generated ID and timestamps.
+
+---
+
+### 5.4 PUT `/api/contacts/{id}`
+Updates an existing contact profile.
+
+* **Authorization Rules**:
+  * `SUPER_ADMIN`: Can edit any contact.
+  * `ADMIN`: Can edit contacts owned by themselves or their managed team members.
+  * `MEMBER`: Can only edit contacts they personally own.
+* **Duplicate Prevention**: Returns `409 Conflict` if updated email clashes with another contact or duplicate name exists under the same company.
+
+* **Request JSON**: Same schema as POST `/api/contacts`.
+* **Response JSON (`200 OK`)**: Returns updated Contact object.
+
+---
+
+### 5.5 PATCH `/api/contacts/{id}/close`
+Toggles the `isClosed` engagement flag of a contact. Closing marks outreach concluded without deleting records.
+
+* **Request JSON**:
+```json
+{
+  "isClosed": true
+}
+```
+* **Response JSON (`200 OK`)**: Returns updated Contact with `isClosed: true`.
+
+---
+
+### 5.6 DELETE `/api/contacts/{id}`
+Deletes a contact and all linked follow-ups.
+
+* **Authorization Rules**: Subject to ownership checks (`contact.delete`).
+* **Response**: `204 No Content`.
+
+---
+
+### 5.7 GET `/api/contacts/{id}/follow-ups`
+Retrieves all follow-up action items for a contact, ordered with pending tasks first by due date ascending, followed by completed tasks.
+
+* **Response JSON (`200 OK`)**:
+```json
+[
+  {
+    "id": "fu-001",
+    "contactId": "ct-001",
+    "contactName": "Dr. Somchai Prasert",
+    "companyId": "acc-001",
+    "action": "Finalize terms for telehealth pilot across 3 flagship hospitals",
+    "dueDate": "2026-10-22",
+    "period": 14,
+    "lastContactedDate": "2026-10-08",
+    "descriptionRemark": "Prepare draft terms covering clinician data-privacy indemnity.",
+    "ownerId": "usr-ploy",
+    "ownerName": "Ploy S.",
+    "isDone": false,
+    "completedDate": null,
+    "resultNote": null,
+    "createdDate": "2026-10-08",
+    "updatedDate": "2026-10-08"
+  }
+]
+```
+
+---
+
+### 5.8 POST `/api/contacts/{id}/follow-ups`
+Schedules a new follow-up task. The system recalculates the contact's and account's `nextFollowUpDate` automatically.
+
+* **Validation Rules**:
+  * `action`: required, 1–255 characters.
+  * `dueDate`: required, `YYYY-MM-DD`.
+  * `period`: integer between 1 and 365 (default 7).
+  * `ownerId`: required.
+
+* **Request JSON**:
+```json
+{
+  "action": "Send revised clinical advisory proposal",
+  "dueDate": "2026-10-28",
+  "period": 7,
+  "lastContactedDate": "2026-10-21",
+  "descriptionRemark": "Include hospital case studies from Singapore.",
+  "ownerId": "usr-ploy"
+}
+```
+* **Response JSON (`201 Created`)**: Returns created FollowUp object.
+
+---
+
+### 5.9 PUT `/api/contacts/{id}/follow-ups/{followUpId}`
+Updates an existing follow-up task details.
+
+* **Request JSON**: Same schema as POST `/api/contacts/{id}/follow-ups`.
+* **Response JSON (`200 OK`)**: Returns updated FollowUp object.
+
+---
+
+### 5.10 PATCH `/api/contacts/{id}/follow-ups/{followUpId}/done`
+Marks a follow-up task completed, records the outcome result note, updates `lastContactedDate`, and optionally schedules the subsequent follow-up.
+
+* **Request JSON**:
+```json
+{
+  "completedDate": "2026-10-22",
+  "resultNote": "Meeting held with Dr. Somchai. Agreed to proceed with pilot draft.",
+  "nextAction": {
+    "action": "Submit pilot legal agreement to compliance committee",
+    "dueDate": "2026-11-05",
+    "period": 14,
+    "descriptionRemark": "Follow up after internal compliance review meeting."
+  }
+}
+```
+* **Response JSON (`200 OK`)**: Returns completed FollowUp object.
+
+---
+
+### 5.11 DELETE `/api/contacts/{id}/follow-ups/{followUpId}`
+Deletes a follow-up task and recalculates `nextFollowUpDate`.
+
+* **Response**: `204 No Content`.
+
+---
+
+### 5.12 POST `/api/contacts/import`
+Validates and commits a batch of contacts parsed from an Excel or CSV spreadsheet.
+
+* **Request JSON**:
+```json
+{
+  "duplicatePolicy": "SKIP",
+  "rows": [
+    {
+      "name": "Dr. Somchai Prasert",
+      "company": "Bangkok International Hospital",
+      "targetRole": "Chief Medical Officer",
+      "personaCategory": "C-Suite",
+      "roleKeyword": "Medical Officer",
+      "tier": "TIER_1",
+      "linkedinSearchName": "somchai-prasert",
+      "linkedinUrl": "https://www.linkedin.com/in/somchai-prasert",
+      "email": "somchai.p@bih.co.th",
+      "phone": "+66 2 123 4567",
+      "targetAngle": "Digital telehealth transformation",
+      "status": "ACTIVE",
+      "nextStep": "Finalize pilot terms",
+      "ownerUsername": "ploy.s",
+      "relationshipStatus": "HOT",
+      "isClosed": "No",
+      "notes": "Highly receptive to clinical advisory.",
+      "remarks": "Vendor selection chair."
+    }
+  ]
+}
+```
+* **Response JSON (`200 OK`)**:
+```json
+{
+  "totalRows": 25,
+  "importedCount": 24,
+  "skippedCount": 1,
+  "errors": []
+}
+```
+
+---
+
+### 5.13 GET `/api/contacts/export`
+Exports contacts matching the active filters as a `.xlsx` or `.csv` file.
+
+* **Query Parameters**: Same filter parameters as `GET /api/contacts`, plus `format=xlsx|csv`.
+* **Response**: Binary stream (`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` or `text/csv; charset=utf-8`) with `Content-Disposition: attachment; filename="crm-contacts-export-2026-10-19.xlsx"`.
+
+---
+
+### 5.14 Contact 18-Column Spreadsheet Format Specification
+
+| # | Column Header | Required | Accepted Values | Max Length | Notes |
+|:---|:---|:---:|:---|:---:|:---|
+| 1 | `Name` | **Yes** | String | 100 | Contact's full name. |
+| 2 | `Company` | **Yes** | Existing Account name | 120 | Must match an existing Account name (case-insensitive). |
+| 3 | `Target Role` | No | String | 100 | Official corporate position (e.g. `Chief Medical Officer`). |
+| 4 | `Persona Category` | No | String | 60 | Executive grouping (e.g. `C-Suite`, `M&A / Strategy`). |
+| 5 | `Role Keyword` | No | String | 60 | Search tag keyword (e.g. `Medical Officer`). |
+| 6 | `Tier` | **Yes** | `TIER_1`, `TIER_2`, `TIER_3` | — | Strategic priority tier. |
+| 7 | `LinkedIn Search Name` | No | String | 100 | Identifier slug used in LinkedIn searches. |
+| 8 | `LinkedIn Profile URL` | No | URL beginning with `https://` | 255 | Must be a secure HTTPS web address. |
+| 9 | `Email` | No | Valid email format | 100 | Business email address. Unique across contacts. |
+| 10 | `Phone` | No | Phone string | 40 | Contact phone number with international dial code. |
+| 11 | `Target Angle` | No | String | 1000 | Strategic advisory angle or conversation hook. |
+| 12 | `Status` | No | `ACTIVE`, `INACTIVE` | — | Defaults to `ACTIVE` if omitted. |
+| 13 | `Next Step` | No | String | 255 | Scheduled action item or next engagement step. |
+| 14 | `Owner Username` | No | Valid user `username` | 50 | Defaults to current importing user if omitted. Members must use their own username. |
+| 15 | `Relationship Status` | No | `HOT`, `WARM`, `COLD` | — | Defaults to `WARM` if omitted. |
+| 16 | `Closed Engagement` | No | `Yes`, `No`, `true`, `false` | — | Flags contact as closed engagement. Defaults to `No`. |
+| 17 | `Notes` | No | String | 1000 | Internal background notes and qualitative context. |
+| 18 | `Remarks` | No | String | 1000 | Additional advisory remarks. |
+
+---
+
+### 5.15 Error Codes & Business Conflict Rules
+
+| Status | Code / Error | Condition | Example Response |
+|---|---|---|---|
+| `400` | Bad Request | Validation errors (invalid email format, invalid LinkedIn URL, missing required fields) | `{ "status": 400, "error": "Bad Request", "errors": [{ "field": "email", "message": "Email is invalid" }] }` |
+| `401` | Unauthorized | Missing or expired authentication token | `{ "status": 401, "error": "Unauthorized", "message": "Authentication required." }` |
+| `403` | Forbidden | Member editing/deleting a contact owned by another user | `{ "status": 403, "error": "Forbidden", "message": "Access denied. You may only modify contacts you own." }` |
+| `404` | Not Found | Contact ID or FollowUp ID does not exist | `{ "status": 404, "error": "Not Found", "message": "Contact with id 'ct-999' was not found." }` |
+| `409` | Conflict | Duplicate email registered to another contact | `{ "status": 409, "error": "Conflict", "message": "A contact with email 'somchai.p@bih.co.th' already exists." }` |
+| `409` | Conflict | Duplicate name under the same company | `{ "status": 409, "error": "Conflict", "message": "A contact named 'Dr. Somchai Prasert' already exists under 'Bangkok International Hospital'." }` |
+
+---
+
+### 5.16 Contact Module Open Questions for Backend Alignment
+
+The following architectural and domain design points remain open questions for backend and stakeholder confirmation:
+
+1. **Contact Status Enum is a Placeholder**:
+   - The status is currently modeled in frontend types as `['ACTIVE', 'INACTIVE']`.
+   - In the database ER diagram, Contact Status is marked as **TBD**.
+   - *Question for Backend*: What is the finalized enum definition? Will it include pipeline or qualification stages (e.g. `LEAD`, `PROSPECT`, `ENGAGED`, `DORMANT`, `CHURNED`), or remain a simple boolean-like active/inactive flag?
+
+2. **Contact Visibility Scope**:
+   - Currently, users with role `MEMBER` have read visibility across all team contacts, but write permissions (edit, delete, close) are strictly limited to contacts they own (`ownerId === currentUser.id`) or where their manager oversees the owner.
+   - *Question for Backend*: Should `MEMBER` role users have broad organization-wide visibility into all contacts, or should contact queries be strictly filtered on the server to only return contacts assigned to the current user (or contacts belonging to accounts owned by the user)?
+
+3. **Duplicate Rule Constraints**:
+   - The frontend and import validation engine currently enforces a compound duplicate rule:
+     - Rule A: Same email address across any contact (`email === existing.email`).
+     - Rule B: Same contact name within the same associated company (`companyId === existing.companyId && name.toLowerCase() === existing.name.toLowerCase()`).
+   - *Question for Backend*: Will the database schema enforce a unique index on `email` (excluding nulls) AND a composite unique constraint on `(company_id, LOWER(name))`? Or should duplicate name within a company generate a warning rather than a blocking HTTP 409 Conflict error?
+
+4. **Follow-Up Ownership & Delegation**:
+   - Follow-up tasks currently have their own `ownerId` separate from the parent contact's `ownerId`.
+   - In the current frontend implementation, `ADMIN` and `SUPER_ADMIN` users can assign follow-up tasks to any active user, while `MEMBER` users can only assign follow-up tasks to themselves.
+   - *Question for Backend*: Is peer-to-peer delegation supported where a Member can assign a task to a colleague, or should task ownership strictly follow the parent contact's owner?
+
+---
+
+## 6. Business Lines Master-Data Module Endpoints
+
+### 6.1 GET `/api/business-lines`
+Retrieves a paginated list of business lines with search and filtering.
+* **Permissions**: Requires `businessLine.view` (`SUPER_ADMIN` or `ADMIN`). Users with role `MEMBER` receive `HTTP 403 Forbidden`.
+* **Query Parameters**:
+  * `q` (string): Case-insensitive search on `name` or `description`.
+  * `status` (string): `ACTIVE` or `INACTIVE`.
+  * `hasDealSide` (boolean): `true` or `false`.
+  * `page` (number): 0-indexed page number (default: 0).
+  * `size` (number): Page size (default: 10).
+  * `sort` (string): Sorting parameter (e.g., `name,asc`, `createdDate,desc`).
+* **Response JSON (`200 OK`)**:
+```json
+{
+  "content": [
+    {
+      "id": "bl-healthcare",
+      "name": "Healthcare",
+      "description": "Healthcare sector, pharmaceutical institutions, clinical providers.",
+      "status": "ACTIVE",
+      "hasDealSide": true,
+      "accountCount": 42,
+      "createdBy": "usr-super",
+      "createdByName": "Alex Mercer",
+      "createdDate": "2026-01-10T08:00:00Z",
+      "updatedBy": "usr-super",
+      "updatedByName": "Alex Mercer",
+      "updatedDate": "2026-01-10T08:00:00Z"
+    }
+  ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 6,
+  "totalPages": 1
+}
+```
+
+---
+
+### 6.2 GET `/api/business-lines/options`
+Retrieves lightweight active business line options for dropdowns.
+* **Permissions**: Accessible by **ALL authenticated users** (`SUPER_ADMIN`, `ADMIN`, `MEMBER`).
+* **Filters**: Returns only business lines where `status == 'ACTIVE'`.
+* **Response JSON (`200 OK`)**:
+```json
+[
+  { "id": "bl-healthcare", "name": "Healthcare", "hasDealSide": true },
+  { "id": "bl-pe-funds", "name": "Private Equity & Funds", "hasDealSide": true },
+  { "id": "bl-fin-advisory", "name": "Financial Advisory", "hasDealSide": false },
+  { "id": "bl-networking", "name": "Networking & Partnerships", "hasDealSide": false },
+  { "id": "bl-tech-digital", "name": "Technology & Digital", "hasDealSide": false }
+]
+```
+
+---
+
+### 6.3 GET `/api/business-lines/{id}`
+Retrieves a single business line by ID.
+* **Permissions**: `SUPER_ADMIN` or `ADMIN`.
+* **Response JSON (`200 OK`)**: Returns single `BusinessLine` object including `accountCount`.
+
+---
+
+### 6.4 POST `/api/business-lines`
+Creates a new business line.
+* **Permissions**: Requires `businessLine.create` (`SUPER_ADMIN` or `ADMIN`).
+* **Validation Rules**:
+  * `name`: Required, string, max 100 characters. Unique (case-insensitive).
+  * `description`: Optional, string, max 500 characters.
+  * `status`: Optional, enum `ACTIVE` or `INACTIVE` (default: `ACTIVE`).
+  * `hasDealSide`: Optional, boolean (default: `false`).
+* **Request JSON**:
+```json
+{
+  "name": "Clean Energy & Renewables",
+  "description": "Solar, wind, green hydrogen, and grid storage advisory mandates.",
+  "status": "ACTIVE",
+  "hasDealSide": true
+}
+```
+* **Response JSON (`201 Created`)**: Returns newly created `BusinessLine`.
+* **Conflict (`409 Conflict`)**: If another business line exists with the same name (case-insensitive):
+```json
+{
+  "status": 409,
+  "error": "Conflict",
+  "message": "A business line with this name already exists"
+}
+```
+
+---
+
+### 6.5 PUT `/api/business-lines/{id}`
+Updates an existing business line.
+* **Permissions**: Requires `businessLine.edit` (`SUPER_ADMIN` or `ADMIN`).
+* **Special Deal-Side Disabling Flow & 409 Conflict**:
+  * When changing `hasDealSide` from `true` to `false`:
+  * If any existing accounts point to this business line and have `dealSide != null`:
+    * If request body does **NOT** contain `"confirmClearDealSide": true`, server returns:
+    ```json
+    {
+      "status": 409,
+      "error": "Conflict",
+      "message": "Disabling deal-side will clear deal orientation for 42 existing accounts. Please confirm.",
+      "affectedAccounts": 42
+    }
+    ```
+    * When request body includes `"confirmClearDealSide": true`: server executes update and cascades `dealSide = null` across all associated accounts.
+* **Request JSON**:
+```json
+{
+  "name": "Healthcare & Life Sciences",
+  "description": "Updated description.",
+  "status": "ACTIVE",
+  "hasDealSide": false,
+  "confirmClearDealSide": true
+}
+```
+* **Response JSON (`200 OK`)**: Returns updated `BusinessLine`.
+
+---
+
+### 6.6 PATCH `/api/business-lines/{id}/status`
+Toggles the status of a business line (`ACTIVE` / `INACTIVE`).
+* **Permissions**: Requires `businessLine.toggleStatus` (`SUPER_ADMIN` or `ADMIN`).
+* **Request JSON**:
+```json
+{
+  "status": "INACTIVE"
+}
+```
+* **Response JSON (`200 OK`)**: Returns updated `BusinessLine`.
+
+---
+
+### 6.7 Error Codes & Conflict Rules
+| HTTP Status | Error Scenario | Response Body Structure |
+|---|---|---|
+| `400 Bad Request` | Missing required name, name > 100 chars, description > 500 chars | Standard `ApiValidationError` with `errors: [{ field, message }]` |
+| `403 Forbidden` | `MEMBER` attempting to access `/api/business-lines` | `{"status": 403, "error": "Forbidden", "message": "Access Denied"}` |
+| `404 Not Found` | Business line ID not found | `{"status": 404, "error": "Not Found", "message": "Business line not found"}` |
+| `409 Conflict` | Duplicate business line name | `{"status": 409, "error": "Conflict", "message": "A business line with this name already exists"}` |
+| `409 Conflict` | Disabling deal side with affected accounts | `{"status": 409, "error": "Conflict", "message": "...", "affectedAccounts": 42}` |
+
+
+
 

@@ -34,12 +34,18 @@ const baseNavItems: NavItem[] = [
   { name: 'Dashboard', to: '/dashboard', icon: LayoutDashboard },
   { name: 'Accounts', to: '/accounts', icon: Building2 },
   { name: 'Contacts', to: '/contacts', icon: Users },
-  { name: 'Pipeline', to: '/pipeline', icon: TrendingUp },
+  { name: 'Pipeline', to: '/pipeline', icon: TrendingUp, requiredAction: 'pipeline.view' },
   { name: 'Follow-ups', to: '/follow-ups', icon: Clock },
   { name: 'Files & Assets', to: '/files', icon: FolderOpen },
   { name: 'Users', to: '/users', icon: UserCog, requiredAction: 'user.manage' },
   { name: 'Categories', to: '/settings/categories', icon: Tags, requiredAction: 'lookup.manage' },
   { name: 'Sub-categories', to: '/settings/sub-categories', icon: ListTree, requiredAction: 'lookup.manage' },
+  {
+    name: 'Business Lines',
+    to: '/business-lines',
+    icon: Network,
+    requiredAction: 'businessLine.view',
+  },
   { name: 'Services', to: '/settings/services', icon: Handshake, requiredAction: 'lookup.manage' },
 ];
 

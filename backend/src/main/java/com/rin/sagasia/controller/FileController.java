@@ -42,7 +42,7 @@ public class FileController {
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Upload single file", description = "Upload a file asset. The file is automatically bound to the currently authenticated user, with optional account and contact linkage.")
+    @Operation(summary = "Upload single file", description = "Upload a file asset. The file is automatically bound to the currently authenticated user.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "File uploaded and registered successfully"),
             @ApiResponse(responseCode = "400", description = "Empty file or invalid upload request"),
@@ -51,18 +51,14 @@ public class FileController {
     public ResponseEntity<FileResponse> uploadFile(
             @Parameter(description = "File to upload", required = true)
             @RequestParam("file") MultipartFile file,
-            @Parameter(description = "Optional account UUID to link")
-            @RequestParam(value = "accountId", required = false) UUID accountId,
-            @Parameter(description = "Optional contact UUID to link")
-            @RequestParam(value = "contactId", required = false) UUID contactId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        FileResponse response = fileService.uploadFile(file, accountId, contactId, principal);
+        FileResponse response = fileService.uploadFile(file, principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping(value = "/upload-multiple", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Upload multiple files", description = "Upload multiple files at once. All files are automatically bound to the currently authenticated user, with optional account and contact linkage.")
+    @Operation(summary = "Upload multiple files", description = "Upload multiple files at once. All files are automatically bound to the currently authenticated user.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Files uploaded and registered successfully"),
             @ApiResponse(responseCode = "400", description = "No files provided or invalid upload request"),
@@ -71,12 +67,8 @@ public class FileController {
     public ResponseEntity<List<FileResponse>> uploadMultipleFiles(
             @Parameter(description = "List of files to upload", required = true)
             @RequestParam("files") List<MultipartFile> files,
-            @Parameter(description = "Optional account UUID to link")
-            @RequestParam(value = "accountId", required = false) UUID accountId,
-            @Parameter(description = "Optional contact UUID to link")
-            @RequestParam(value = "contactId", required = false) UUID contactId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        List<FileResponse> responses = fileService.uploadMultipleFiles(files, accountId, contactId, principal);
+        List<FileResponse> responses = fileService.uploadMultipleFiles(files, principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(responses);
     }
 

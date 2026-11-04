@@ -40,18 +40,6 @@ public record FileResponse(
         @Schema(description = "Photo/Avatar URL of the uploader", example = "/assets/avatar.png")
         String uploadedByAvatar,
 
-        @Schema(description = "Associated Account UUID", example = "c1c2c3c4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
-        UUID accountId,
-
-        @Schema(description = "Associated Account name", example = "Acme Corp")
-        String accountName,
-
-        @Schema(description = "Associated Contact UUID", example = "d1d2d3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
-        UUID contactId,
-
-        @Schema(description = "Associated Contact name", example = "John Doe")
-        String contactName,
-
         @Schema(description = "Timestamp when the file was uploaded")
         Instant createdAt,
 

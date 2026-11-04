@@ -1,6 +1,5 @@
 import { http, HttpResponse, delay } from 'msw';
 import type { FileAsset, PaginatedFilesResponse } from '../../types/file';
-import { mswFormDataStore } from '../../test/mswAdapter';
 
 const INITIAL_FILES: FileAsset[] = [
   {
@@ -15,10 +14,6 @@ const INITIAL_FILES: FileAsset[] = [
     uploadedBy: 'Azunyan Senpai',
     uploadedByEmail: 'azunyan@gmail.com',
     uploadedByAvatar: null,
-    accountId: 'acc-1',
-    accountName: 'Saga Strategic Holdings',
-    contactId: 'ct-1',
-    contactName: 'Jane Doe',
     createdAt: '2025-08-04T10:00:00Z',
     updatedAt: '2025-08-04T10:00:00Z',
   },
@@ -34,10 +29,6 @@ const INITIAL_FILES: FileAsset[] = [
     uploadedBy: 'X_AE_B-22',
     uploadedByEmail: 'xae23@gmail.com',
     uploadedByAvatar: null,
-    accountId: 'acc-2',
-    accountName: 'Global Corp',
-    contactId: null,
-    contactName: null,
     createdAt: '2025-08-04T14:30:00Z',
     updatedAt: '2025-08-04T14:30:00Z',
   },
@@ -53,10 +44,6 @@ const INITIAL_FILES: FileAsset[] = [
     uploadedBy: 'B_AE_B-97',
     uploadedByEmail: 'xae97@gmail.com',
     uploadedByAvatar: null,
-    accountId: null,
-    accountName: null,
-    contactId: null,
-    contactName: null,
     createdAt: '2025-08-06T09:15:00Z',
     updatedAt: '2025-08-06T09:15:00Z',
   },
@@ -72,10 +59,6 @@ const INITIAL_FILES: FileAsset[] = [
     uploadedBy: 'Vermilion Gray',
     uploadedByEmail: 'vgray24@gmail.com',
     uploadedByAvatar: null,
-    accountId: null,
-    accountName: null,
-    contactId: null,
-    contactName: null,
     createdAt: '2025-08-06T16:20:00Z',
     updatedAt: '2025-08-06T16:20:00Z',
   },
@@ -91,10 +74,6 @@ const INITIAL_FILES: FileAsset[] = [
     uploadedBy: 'Osack Babama',
     uploadedByEmail: 'obabana@gmail.com',
     uploadedByAvatar: null,
-    accountId: null,
-    accountName: null,
-    contactId: null,
-    contactName: null,
     createdAt: '2025-10-16T11:45:00Z',
     updatedAt: '2025-10-16T11:45:00Z',
   },
@@ -146,24 +125,8 @@ export const fileHandlers = [
   // POST /api/files/upload
   http.post('*/api/files/upload', async ({ request }) => {
     await delay(200);
-    const formId = request.headers.get('x-msw-form-id');
-    let formData: FormData | null = null;
-    if (formId && mswFormDataStore.has(formId)) {
-      formData = mswFormDataStore.get(formId)!;
-      mswFormDataStore.delete(formId);
-    } else {
-      try {
-        formData = await request.formData();
-      } catch {
-        formData = null;
-      }
-    }
-    if (!formData) {
-      return new HttpResponse(null, { status: 400 });
-    }
+    const formData = await request.formData();
     const uploaded = formData.get('file');
-    const accountId = formData.get('accountId') as string | null;
-    const contactId = formData.get('contactId') as string | null;
 
     const fileName = uploaded instanceof File ? uploaded.name : 'uploaded_file.bin';
     const fileSize = uploaded instanceof File ? uploaded.size : 1024;
@@ -182,10 +145,6 @@ export const fileHandlers = [
       uploadedBy: 'Current User',
       uploadedByEmail: 'current@sagasia.com',
       uploadedByAvatar: null,
-      accountId: accountId || null,
-      accountName: accountId ? 'Strategic Partner Inc' : null,
-      contactId: contactId || null,
-      contactName: contactId ? 'Jane Doe' : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -197,12 +156,8 @@ export const fileHandlers = [
   // POST /api/files/upload-multiple
   http.post('*/api/files/upload-multiple', async ({ request }) => {
     await delay(200);
-    const formId = request.headers.get('x-msw-form-id');
-    const formData = (formId ? mswFormDataStore.get(formId) : null) || (await request.formData());
-    if (formId) mswFormDataStore.delete(formId);
+    const formData = await request.formData();
     const uploadedList = formData.getAll('files');
-    const accountId = formData.get('accountId') as string | null;
-    const contactId = formData.get('contactId') as string | null;
 
     const createdList: FileAsset[] = [];
     for (const item of uploadedList) {
@@ -223,10 +178,6 @@ export const fileHandlers = [
         uploadedBy: 'Current User',
         uploadedByEmail: 'current@sagasia.com',
         uploadedByAvatar: null,
-        accountId: accountId || null,
-        accountName: accountId ? 'Strategic Partner Inc' : null,
-        contactId: contactId || null,
-        contactName: contactId ? 'Jane Doe' : null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };

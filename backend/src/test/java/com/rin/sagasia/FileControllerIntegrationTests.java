@@ -4,10 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rin.sagasia.dto.FileResponse;
 import com.rin.sagasia.dto.LoginRequest;
 import com.rin.sagasia.dto.UpdateFileNameRequest;
-import com.rin.sagasia.entity.Account;
-import com.rin.sagasia.entity.Contact;
-import com.rin.sagasia.repository.AccountRepository;
-import com.rin.sagasia.repository.ContactRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -43,12 +39,6 @@ class FileControllerIntegrationTests {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private ContactRepository contactRepository;
 
     private static String adminToken;
     private static UUID uploadedFileId;
@@ -223,47 +213,5 @@ class FileControllerIntegrationTests {
         mockMvc.perform(get("/api/files/" + uploadedFileId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
-    }
-
-    @Test
-    @Order(11)
-    void uploadFile_withAccountAndContact_bindsSuccessfully() throws Exception {
-        String token = getAdminToken();
-
-        Account testAccount = accountRepository.save(Account.builder()
-                .name("Test Strategic Partner Ltd")
-                .build());
-
-        Contact testContact = contactRepository.save(Contact.builder()
-                .name("Jane Partner")
-                .company(testAccount)
-                .build());
-
-        MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "Contract_Agreement.pdf",
-                MediaType.APPLICATION_PDF_VALUE,
-                "Sample Agreement text".getBytes()
-        );
-
-        MvcResult result = mockMvc.perform(multipart("/api/files/upload")
-                        .file(file)
-                        .param("accountId", testAccount.getId().toString())
-                        .param("contactId", testContact.getId().toString())
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNotEmpty())
-                .andExpect(jsonPath("$.fileName").value("Contract_Agreement.pdf"))
-                .andExpect(jsonPath("$.accountId").value(testAccount.getId().toString()))
-                .andExpect(jsonPath("$.accountName").value("Test Strategic Partner Ltd"))
-                .andExpect(jsonPath("$.contactId").value(testContact.getId().toString()))
-                .andExpect(jsonPath("$.contactName").value("Jane Partner"))
-                .andReturn();
-
-        FileResponse fileResp = objectMapper.readValue(result.getResponse().getContentAsString(), FileResponse.class);
-        mockMvc.perform(delete("/api/files/" + fileResp.id())
-                .header("Authorization", "Bearer " + token));
-        contactRepository.delete(testContact);
-        accountRepository.delete(testAccount);
     }
 }

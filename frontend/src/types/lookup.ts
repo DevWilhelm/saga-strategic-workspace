@@ -1,6 +1,8 @@
-import type { BusinessLine, Tier, DealSide, AccountStatus } from './account';
+import type { BusinessLineSummary, Tier, DealSide, AccountStatus } from './account';
 import type { UserOption } from './user';
 import type { RecordStatus } from './common';
+
+export type { BusinessLineSummary };
 
 // ERD: CATEGORY (id, name, description, status). description and status are
 // optional here because account lookups only need id and name; records without
@@ -38,7 +40,7 @@ export interface OwnerOption extends UserOption {
 export type User = OwnerOption;
 
 export interface AccountLookups {
-  businessLines: BusinessLine[];
+  businessLines: BusinessLineSummary[];
   categories: Category[];
   subCategories: SubCategory[];
   services: Service[];

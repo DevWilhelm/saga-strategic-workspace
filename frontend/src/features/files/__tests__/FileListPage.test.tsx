@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FileListPage } from '../pages/FileListPage';
-import { handlers } from '../../../mocks/handlers';
+import { fileHandlers } from '../../../mocks/handlers/files';
 import { apiClient } from '../../../api/client';
 import { createMswAdapter } from '../../../test/mswAdapter';
 
@@ -18,7 +18,7 @@ const renderPage = () =>
 
 describe('FileListPage', () => {
   beforeEach(() => {
-    apiClient.defaults.adapter = createMswAdapter(handlers);
+    apiClient.defaults.adapter = createMswAdapter(fileHandlers);
   });
 
   afterEach(() => {
@@ -93,41 +93,6 @@ describe('FileListPage', () => {
     await waitFor(() => {
       expect(screen.getByText('File renamed to "Research Vol 02 Final.pdf".')).toBeInTheDocument();
       expect(screen.getByText('Research Vol 02 Final.pdf')).toBeInTheDocument();
-    });
-  });
-
-  it('opens preview dialog when file is chosen and saves with account and contact', async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    const file = new File(['Contract Agreement Sample Text'], 'Contract_2026.pdf', {
-      type: 'application/pdf',
-    });
-
-    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-    expect(fileInput).toBeInTheDocument();
-
-    await user.upload(fileInput, file);
-
-    // Preview dialog should now be visible
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('Preview & Assign File')).toBeInTheDocument();
-    expect(screen.getByText('Contract_2026.pdf')).toBeInTheDocument();
-    expect(screen.getByText('PDF Document')).toBeInTheDocument();
-
-    // Select account and contact pickers are present
-    const accountSelect = screen.getByLabelText('Account');
-    expect(accountSelect).toBeInTheDocument();
-    const contactSelect = screen.getByLabelText('Contact');
-    expect(contactSelect).toBeInTheDocument();
-
-    const saveButton = screen.getByRole('button', { name: 'Save & Upload' });
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('File "Contract_2026.pdf" uploaded and assigned successfully.')
-      ).toBeInTheDocument();
     });
   });
 });

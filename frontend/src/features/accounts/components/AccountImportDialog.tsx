@@ -753,7 +753,9 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                               {row.data.name || <span className="text-slate-400 italic">Empty</span>}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap">
-                              {row.data.businessLine}
+                              {typeof row.data.businessLine === 'object' && row.data.businessLine
+                                ? row.data.businessLine.name
+                                : String(row.data.businessLine || '-')}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap">
                               {row.raw['Category*'] || row.raw.Category || '-'}
