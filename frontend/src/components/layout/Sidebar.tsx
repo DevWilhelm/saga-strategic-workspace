@@ -12,7 +12,6 @@ import {
   Tags,
   ListTree,
   Handshake,
-  Network,
   FolderOpen,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE } from '../../constants/app';
