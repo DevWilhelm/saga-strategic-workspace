@@ -4,7 +4,6 @@ import type { PageResponse } from '../../../types/common';
 import type {
   ChangeStageDTO,
   CreateOpportunityDTO,
-  ExchangeRate,
   Opportunity,
   OpportunityFilters,
   OpportunityListParams,
@@ -20,7 +19,6 @@ export const pipelineKeys = {
   summary: (filters: OpportunityFilters) => ['pipeline', 'summary', filters] as const,
   list: (params: OpportunityListParams) => ['pipeline', 'list', params] as const,
   history: (id: string) => ['pipeline', 'history', id] as const,
-  exchangeRate: ['pipeline', 'exchange-rate'] as const,
 };
 
 export const usePipelineBoard = (filters: OpportunityFilters) =>
@@ -56,13 +54,6 @@ export const useStageHistory = (id: string | undefined) =>
     enabled: Boolean(id),
   });
 
-export const useExchangeRate = () =>
-  useQuery<ExchangeRate, Error>({
-    queryKey: pipelineKeys.exchangeRate,
-    queryFn: opportunitiesApi.getExchangeRate,
-    staleTime: 5 * 60 * 1000,
-  });
-
 // After any change: refresh the board, summary, lists and history, plus the
 // account and contact pages (a new deal sets the account's stage).
 const useInvalidatePipelineData = () => {
@@ -95,15 +86,6 @@ export const useChangeStage = () => {
   const invalidate = useInvalidatePipelineData();
   return useMutation<Opportunity, Error, { id: string; input: ChangeStageDTO }>({
     mutationFn: ({ id, input }) => opportunitiesApi.changeStage(id, input),
-    onSuccess: invalidate,
-  });
-};
-
-// A new rate changes every THB total, so refresh the whole pipeline.
-export const useSetExchangeRate = () => {
-  const invalidate = useInvalidatePipelineData();
-  return useMutation<ExchangeRate, Error, number>({
-    mutationFn: opportunitiesApi.setExchangeRate,
     onSuccess: invalidate,
   });
 };

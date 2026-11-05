@@ -15,7 +15,7 @@ const VARIANTS: Record<Variant, string> = {
   secondary:
     'border border-[var(--btn-secondary-border)] bg-[var(--btn-secondary-bg)] text-[var(--btn-secondary-text)] shadow-xs hover:bg-[var(--background)] focus-visible:ring-[var(--btn-primary)]',
   danger:
-    'bg-[var(--status-overdue-text)] text-white shadow hover:opacity-90 focus-visible:ring-[var(--status-overdue-text)]',
+    'bg-[var(--status-overdue-text)] text-[var(--surface)] shadow hover:opacity-90 focus-visible:ring-[var(--status-overdue-text)]',
 };
 
 export const Button: React.FC<ButtonProps> = ({

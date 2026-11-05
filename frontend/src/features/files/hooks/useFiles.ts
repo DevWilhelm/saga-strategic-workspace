@@ -1,14 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { filesApi } from '../../../api/filesApi';
 import type { PageResponse } from '../../../types/common';
-import type { FileAsset, UpdateFileNameDTO } from '../../../types/file';
+import type {
+  FileAsset,
+  FileListParams,
+  UpdateFileNameDTO,
+  UploadFileInput,
+  UploadMultipleFilesInput,
+} from '../../../types/file';
 
-export interface FileListParams {
-  q?: string;
-  userId?: string;
-  page?: number;
-  size?: number;
-}
+export type { FileListParams };
 
 export const fileKeys = {
   all: ['files'] as const,
@@ -34,16 +35,16 @@ export const useMyFiles = () =>
 
 export const useUploadFile = () => {
   const queryClient = useQueryClient();
-  return useMutation<FileAsset, Error, File>({
-    mutationFn: (file: File) => filesApi.uploadFile(file),
+  return useMutation<FileAsset, Error, UploadFileInput | File>({
+    mutationFn: (payload) => filesApi.uploadFile(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: fileKeys.all }),
   });
 };
 
 export const useUploadMultipleFiles = () => {
   const queryClient = useQueryClient();
-  return useMutation<FileAsset[], Error, File[]>({
-    mutationFn: (files: File[]) => filesApi.uploadMultipleFiles(files),
+  return useMutation<FileAsset[], Error, UploadMultipleFilesInput | File[]>({
+    mutationFn: (payload) => filesApi.uploadMultipleFiles(payload),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: fileKeys.all }),
   });
 };

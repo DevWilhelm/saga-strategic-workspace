@@ -55,9 +55,9 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
     const isActive = currentField === field;
     if (isActive) {
       return currentDirection === 'asc' ? (
-        <ArrowUp className="w-3.5 h-3.5 ml-1 text-slate-700 shrink-0" aria-hidden="true" />
+        <ArrowUp className="w-3.5 h-3.5 ml-1 text-slate-700 dark:text-slate-200 shrink-0" aria-hidden="true" />
       ) : (
-        <ArrowDown className="w-3.5 h-3.5 ml-1 text-slate-700 shrink-0" aria-hidden="true" />
+        <ArrowDown className="w-3.5 h-3.5 ml-1 text-slate-700 dark:text-slate-200 shrink-0" aria-hidden="true" />
       );
     }
     return (
@@ -99,7 +99,7 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('name')}
                 onKeyDown={(e) => handleKeyDown(e, 'name')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
               >
                 <div className="flex items-center">
                   Name {renderSortIcon('name')}
@@ -123,7 +123,7 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('accountCount')}
                 onKeyDown={(e) => handleKeyDown(e, 'accountCount')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors text-center focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors text-center focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
               >
                 <div className="flex items-center justify-center">
                   Accounts {renderSortIcon('accountCount')}
@@ -142,7 +142,7 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('updatedDate')}
                 onKeyDown={(e) => handleKeyDown(e, 'updatedDate')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
+                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500/40"
               >
                 <div className="flex items-center">
                   Updated {renderSortIcon('updatedDate')}
@@ -160,14 +160,14 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
             {businessLines.length === 0 ? (
               <tr>
                 <td colSpan={7} className="py-12 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-                  No business lines found matching the selected filters.
+                  No services found matching the selected filters.
                 </td>
               </tr>
             ) : (
               businessLines.map((line) => (
                 <tr
                   key={line.id}
-                  className="hover:bg-slate-50/75 transition-colors group"
+                  className="hover:bg-slate-50/75 dark:hover:bg-slate-800/75 transition-colors group"
                   style={{ color: 'var(--text)' }}
                 >
                   {/* Name */}
@@ -250,8 +250,8 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
                             borderColor: 'var(--btn-secondary-border)',
                             color: 'var(--text-secondary)',
                           }}
-                          className="p-1.5 rounded-md border hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
-                          title="Edit Business Line"
+                          className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                          title="Edit Service"
                           aria-label={`Edit ${line.name}`}
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -270,8 +270,8 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
                                 ? 'var(--status-overdue-text)'
                                 : 'var(--status-success-text)',
                           }}
-                          className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors cursor-pointer"
-                          title={line.status === 'ACTIVE' ? 'Deactivate Business Line' : 'Activate Business Line'}
+                          className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          title={line.status === 'ACTIVE' ? 'Deactivate Service' : 'Activate Service'}
                           aria-label={`${line.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} ${line.name}`}
                         >
                           <Power className="w-3.5 h-3.5" />
@@ -332,7 +332,7 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
               borderColor: 'var(--btn-secondary-border)',
               color: 'var(--btn-secondary-text)',
             }}
-            className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             aria-label="Previous Page"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -351,7 +351,7 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
               borderColor: 'var(--btn-secondary-border)',
               color: 'var(--btn-secondary-text)',
             }}
-            className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
             aria-label="Next Page"
           >
             <ChevronRight className="w-4 h-4" />

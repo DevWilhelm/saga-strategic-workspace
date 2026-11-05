@@ -143,7 +143,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
         setServerErrors(fieldMap);
       } else {
         setServerErrors({
-          form: resData.message || 'An unexpected error occurred while saving the business line.',
+          form: resData.message || 'An unexpected error occurred while saving the service.',
         });
       }
     }
@@ -162,7 +162,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
     } catch (err: unknown) {
       const errorObj = err as { message?: string };
       setServerErrors({
-        form: errorObj.message || 'Failed to update business line with deal side clearing.',
+        form: errorObj.message || 'Failed to update service with deal side clearing.',
       });
       setDealSideClearPrompt({ isOpen: false, affectedCount: 0, pendingValues: null });
     }
@@ -195,15 +195,15 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
           className="relative z-10 w-full max-w-lg rounded-2xl border p-6 shadow-xl space-y-5 animate-in zoom-in-95 duration-150"
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-700">
             <h3 id="business-line-modal-title" className="text-lg font-bold tracking-tight">
-              {isEdit ? 'Edit Business Line' : 'Create Business Line'}
+              {isEdit ? 'Edit Service' : 'Create Service'}
             </h3>
             <button
               type="button"
               disabled={isWorking}
               onClick={handleCloseAttempt}
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
               aria-label="Close dialog"
             >
               <X className="w-5 h-5" />
@@ -238,7 +238,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
                   register('name').ref(e);
                   (nameInputRef as React.MutableRefObject<HTMLInputElement | null>).current = e;
                 }}
-                placeholder="e.g. Healthcare, Private Equity & Funds"
+                placeholder="e.g. Strategy & Growth, Financial / M&A"
                 style={{
                   borderColor:
                     errors.name || serverErrors.name
@@ -269,7 +269,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
               <textarea
                 rows={3}
                 {...register('description')}
-                placeholder="Describe this business line's focus, scope, and industry coverage..."
+                placeholder="Describe this service's focus and scope..."
                 style={{
                   borderColor:
                     errors.description || serverErrors.description
@@ -321,7 +321,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
                 id="enable-deal-side-checkbox"
                 type="checkbox"
                 {...register('hasDealSide')}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                className="mt-1 h-4 w-4 rounded border-slate-300 dark:border-slate-600 text-teal-600 dark:text-teal-400 focus:ring-teal-500 cursor-pointer"
               />
               <div className="space-y-0.5">
                 <label
@@ -332,7 +332,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
                   Enable Deal Side
                 </label>
                 <p style={{ color: 'var(--text-secondary)' }} className="text-xs leading-relaxed">
-                  When enabled, accounts in this business line must choose Buy side or Sell side. Other business lines never show a deal side.
+                  When enabled, accounts in this service must choose Buy side or Sell side. Other services never show a deal side.
                 </p>
               </div>
             </div>
@@ -348,7 +348,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
                   borderColor: 'var(--btn-secondary-border)',
                   color: 'var(--btn-secondary-text)',
                 }}
-                className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 Cancel
               </button>
@@ -363,7 +363,7 @@ export const BusinessLineModalDialog: React.FC<BusinessLineModalDialogProps> = (
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold hover:opacity-95 transition-opacity disabled:opacity-50 shadow-xs cursor-pointer"
               >
                 {isWorking && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>{isEdit ? 'Save Changes' : 'Create Business Line'}</span>
+                <span>{isEdit ? 'Save Changes' : 'Create Service'}</span>
               </button>
             </div>
           </form>

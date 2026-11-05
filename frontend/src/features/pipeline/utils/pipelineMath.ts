@@ -3,21 +3,18 @@ import {
   STAGE_PROBABILITY,
   STALE_AFTER_DAYS,
   isOpenStage,
-  type Currency,
   type OpportunityStage,
   type PipelineSummary,
 } from '../../../types/opportunity';
 
 // Pipeline calculations, shared by the mock API and the screens. The backend
-// computes the same numbers (docs/pipeline-api-contract.md).
+// computes the same numbers (docs/pipeline-api-contract.md). All values are USD.
 
 interface Valued {
   stage: OpportunityStage;
   probability: number | null;
-  currency: Currency;
   estimatedValue: number;
   finalValue: number | null;
-  exchangeRate: number | null;
 }
 
 interface Dated extends Valued {
@@ -40,16 +37,11 @@ export const daysBetween = (fromISO: string, toISO: string) =>
 export const effectiveProbability = (deal: Pick<Valued, 'stage' | 'probability'>) =>
   isOpenStage(deal.stage) && deal.probability != null ? deal.probability : STAGE_PROBABILITY[deal.stage];
 
-// Final value once won, otherwise the estimate, in THB. A won USD deal uses
-// the rate locked when it was won; everything else uses today's rate.
-export const valueThb = (deal: Valued, usdToThb: number) => {
-  const amount = deal.stage === 'WON' && deal.finalValue != null ? deal.finalValue : deal.estimatedValue;
-  if (deal.currency === 'THB') return amount;
-  return amount * (deal.stage === 'WON' && deal.exchangeRate ? deal.exchangeRate : usdToThb);
-};
+// Final value once won, otherwise the estimate.
+export const dealValue = (deal: Valued) =>
+  deal.stage === 'WON' && deal.finalValue != null ? deal.finalValue : deal.estimatedValue;
 
-export const weightedValueThb = (deal: Valued, usdToThb: number) =>
-  (valueThb(deal, usdToThb) * effectiveProbability(deal)) / 100;
+export const weightedValue = (deal: Valued) => (dealValue(deal) * effectiveProbability(deal)) / 100;
 
 export const daysInStage = (deal: Pick<Dated, 'stageChangedDate'>, today: string) =>
   daysBetween(deal.stageChangedDate, today);
@@ -68,46 +60,37 @@ const round = (n: number, places = 0) => {
 
 export const summarize = (
   deals: Dated[],
-  usdToThb: number,
   today: string,
   withinDays = CLOSED_WINDOW_DAYS
 ): PipelineSummary => {
   const open = deals.filter((d) => isOpenStage(d.stage));
   const won = deals.filter((d) => d.stage === 'WON' && closedWithin(d, today, withinDays));
   const lost = deals.filter((d) => d.stage === 'LOST' && closedWithin(d, today, withinDays));
-  const wonValue = won.reduce((sum, d) => sum + valueThb(d, usdToThb), 0);
+  const wonValue = won.reduce((sum, d) => sum + dealValue(d), 0);
   const decided = won.length + lost.length;
 
   return {
     openCount: open.length,
-    pipelineValueThb: round(open.reduce((sum, d) => sum + valueThb(d, usdToThb), 0)),
-    weightedValueThb: round(open.reduce((sum, d) => sum + weightedValueThb(d, usdToThb), 0)),
-    openValueByCurrency: {
-      THB: open.filter((d) => d.currency === 'THB').reduce((sum, d) => sum + d.estimatedValue, 0),
-      USD: open.filter((d) => d.currency === 'USD').reduce((sum, d) => sum + d.estimatedValue, 0),
-    },
+    pipelineValue: round(open.reduce((sum, d) => sum + dealValue(d), 0)),
+    weightedValue: round(open.reduce((sum, d) => sum + weightedValue(d), 0)),
     wonCount: won.length,
     lostCount: lost.length,
     winRate: decided ? round((won.length / decided) * 100, 1) : null,
-    wonValueThb: round(wonValue),
-    averageDealThb: won.length ? round(wonValue / won.length) : null,
+    wonValue: round(wonValue),
+    averageDeal: won.length ? round(wonValue / won.length) : null,
     averageCycleDays: won.length
       ? round(won.reduce((sum, d) => sum + daysBetween(d.createdDate, d.closedDate as string), 0) / won.length)
       : null,
     staleCount: open.filter((d) => isStale(d, today)).length,
-    usdToThbRate: usdToThb,
     closedWithinDays: withinDays,
   };
 };
 
-// "฿3,500,000" / "$25,000"; compact "฿3.5M" for tight spaces.
-export const formatMoney = (amount: number, currency: Currency, compact = false) =>
+// "$105,000"; compact "$105K" for tight spaces.
+export const formatMoney = (amount: number, compact = false) =>
   new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency,
-    currencyDisplay: 'narrowSymbol',
+    currency: 'USD',
     maximumFractionDigits: compact ? 1 : 0,
     notation: compact ? 'compact' : 'standard',
   }).format(amount);
-
-export const formatThb = (amount: number, compact = false) => formatMoney(amount, 'THB', compact);

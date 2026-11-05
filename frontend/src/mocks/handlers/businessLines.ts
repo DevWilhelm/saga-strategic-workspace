@@ -29,7 +29,7 @@ export const businessLineHandlers = [
         {
           status: 403,
           error: 'Forbidden',
-          message: 'You do not have permission to access business lines management.',
+          message: 'You do not have permission to access services management.',
         },
         { status: 403 }
       );
@@ -123,7 +123,7 @@ export const businessLineHandlers = [
 
     if (!bl) {
       return HttpResponse.json(
-        { status: 404, error: 'Not Found', message: `Business line with id '${id}' not found` },
+        { status: 404, error: 'Not Found', message: `Service with id '${id}' not found` },
         { status: 404 }
       );
     }
@@ -144,7 +144,7 @@ export const businessLineHandlers = [
 
     if (currentUser.role !== 'SUPER_ADMIN' && currentUser.role !== 'ADMIN') {
       return HttpResponse.json(
-        { status: 403, error: 'Forbidden', message: 'You do not have permission to create business lines.' },
+        { status: 403, error: 'Forbidden', message: 'You do not have permission to create services.' },
         { status: 403 }
       );
     }
@@ -153,9 +153,9 @@ export const businessLineHandlers = [
     const errors: Array<{ field: string; message: string }> = [];
 
     if (!body.name || !body.name.trim()) {
-      errors.push({ field: 'name', message: 'Business line name is required' });
+      errors.push({ field: 'name', message: 'Service name is required' });
     } else if (body.name.trim().length > 100) {
-      errors.push({ field: 'name', message: 'Business line name must not exceed 100 characters' });
+      errors.push({ field: 'name', message: 'Service name must not exceed 100 characters' });
     }
 
     if (body.description && body.description.length > 500) {
@@ -180,8 +180,8 @@ export const businessLineHandlers = [
         {
           status: 409,
           error: 'Conflict',
-          message: 'A business line with this name already exists',
-          errors: [{ field: 'name', message: 'Business line name already exists' }],
+          message: 'A service with this name already exists',
+          errors: [{ field: 'name', message: 'Service name already exists' }],
         },
         { status: 409 }
       );
@@ -211,7 +211,7 @@ export const businessLineHandlers = [
 
     if (currentUser.role !== 'SUPER_ADMIN' && currentUser.role !== 'ADMIN') {
       return HttpResponse.json(
-        { status: 403, error: 'Forbidden', message: 'You do not have permission to edit business lines.' },
+        { status: 403, error: 'Forbidden', message: 'You do not have permission to edit services.' },
         { status: 403 }
       );
     }
@@ -221,7 +221,7 @@ export const businessLineHandlers = [
 
     if (index === -1) {
       return HttpResponse.json(
-        { status: 404, error: 'Not Found', message: `Business line with id '${id}' not found` },
+        { status: 404, error: 'Not Found', message: `Service with id '${id}' not found` },
         { status: 404 }
       );
     }
@@ -232,9 +232,9 @@ export const businessLineHandlers = [
 
     if (body.name !== undefined) {
       if (!body.name.trim()) {
-        errors.push({ field: 'name', message: 'Business line name cannot be empty' });
+        errors.push({ field: 'name', message: 'Service name cannot be empty' });
       } else if (body.name.trim().length > 100) {
-        errors.push({ field: 'name', message: 'Business line name must not exceed 100 characters' });
+        errors.push({ field: 'name', message: 'Service name must not exceed 100 characters' });
       }
     }
 
@@ -261,8 +261,8 @@ export const businessLineHandlers = [
           {
             status: 409,
             error: 'Conflict',
-            message: 'A business line with this name already exists',
-            errors: [{ field: 'name', message: 'Business line name already exists' }],
+            message: 'A service with this name already exists',
+            errors: [{ field: 'name', message: 'Service name already exists' }],
           },
           { status: 409 }
         );
@@ -327,7 +327,7 @@ export const businessLineHandlers = [
 
     if (currentUser.role !== 'SUPER_ADMIN' && currentUser.role !== 'ADMIN') {
       return HttpResponse.json(
-        { status: 403, error: 'Forbidden', message: 'You do not have permission to toggle business line status.' },
+        { status: 403, error: 'Forbidden', message: 'You do not have permission to toggle service status.' },
         { status: 403 }
       );
     }
@@ -337,7 +337,7 @@ export const businessLineHandlers = [
 
     if (index === -1) {
       return HttpResponse.json(
-        { status: 404, error: 'Not Found', message: `Business line with id '${id}' not found` },
+        { status: 404, error: 'Not Found', message: `Service with id '${id}' not found` },
         { status: 404 }
       );
     }

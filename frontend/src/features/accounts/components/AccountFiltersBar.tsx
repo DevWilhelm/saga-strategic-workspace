@@ -183,9 +183,9 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
             color: 'var(--text)',
           }}
           className="text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border cursor-pointer outline-none font-normal flex-1 min-w-0"
-          aria-label="Filter by Business Line"
+          aria-label="Filter by Service"
         >
-          <option value="">All Lines</option>
+          <option value="">All Services</option>
           {linesList.map((line) => (
             <option key={line.id} value={line.id}>
               {line.name}
@@ -396,7 +396,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {/* Service */}
           <div>
             <label style={{ color: 'var(--text-secondary)' }} className="block text-xs font-medium mb-1">
-              Service
+              Industry
             </label>
             <select
               value={filters.serviceId || ''}
@@ -404,7 +404,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
               style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface)', color: 'var(--text)' }}
               className="w-full text-xs px-2.5 py-1.5 rounded-md border outline-none cursor-pointer"
             >
-              <option value="">All Services</option>
+              <option value="">All Industries</option>
               {lookups?.services.map((srv) => (
                 <option key={srv.id} value={srv.id}>
                   {srv.name}
@@ -447,7 +447,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.q && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Search: "{filters.q}"
               <button
@@ -463,7 +463,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.stage && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Stage: {filters.stage === 'PRELIMINARY' ? 'Preliminary Account' : 'Interviewed Account'}
               <button
@@ -479,9 +479,9 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {(filters.businessLineId || filters.businessLine) && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
-              Line: {currentSelectedLine ? currentSelectedLine.name : (filters.businessLineId || filters.businessLine)}
+              Service: {currentSelectedLine ? currentSelectedLine.name : (filters.businessLineId || filters.businessLine)}
               <button
                 type="button"
                 onClick={() => onFilterChange({ businessLineId: undefined, businessLine: undefined, page: 0 })}
@@ -495,7 +495,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.tier && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Tier: {filters.tier.replace('_', ' ')}
               <button
@@ -511,7 +511,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.ownerId && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Owner: {getOwnerName(filters.ownerId)}
               <button
@@ -527,7 +527,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.categoryId && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Category: {getCategoryName(filters.categoryId)}
               <button
@@ -543,7 +543,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.subCategoryId && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Sub-Category: {getSubCategoryName(filters.subCategoryId)}
               <button
@@ -559,9 +559,9 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.serviceId && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
-              Service: {getServiceName(filters.serviceId)}
+              Industry: {getServiceName(filters.serviceId)}
               <button
                 type="button"
                 onClick={() => onFilterChange({ serviceId: undefined, page: 0 })}
@@ -575,7 +575,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.dealSide && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Side: {filters.dealSide === 'BUY_SIDE' ? 'Buy' : 'Sell'}
               <button
@@ -591,7 +591,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.country && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Country: {filters.country}
               <button
@@ -607,7 +607,7 @@ export const AccountFiltersBar: React.FC<AccountFiltersBarProps> = ({
           {filters.status && (
             <span
               style={{ backgroundColor: 'var(--table-header-bg)', color: 'var(--text)' }}
-              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200"
+              className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700"
             >
               Status: {filters.status}
               <button

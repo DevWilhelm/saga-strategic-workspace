@@ -6,7 +6,7 @@ import { downloadArrayBuffer } from './downloadHelper';
  * Generates and downloads the official Accounts Import Template:
  * 1. Sheet "Accounts": Header row only with all 13 standard import columns
  * 2. Sheet "Instructions": Overview table with requirements, accepted values, max length, and examples
- * 3. Sheet "Lists": Allowed lookup values for Business Lines, Categories & Sub-categories, Services, Owners, Tiers, Deal Sides, Statuses
+ * 3. Sheet "Lists": Allowed lookup values for Services, Categories & Sub-categories, Industries, Owners, Tiers, Deal Sides, Statuses
  *
  * Uses lazy dynamic import() for SheetJS so the initial page bundle does not grow.
  */
@@ -28,10 +28,10 @@ export async function downloadAccountTemplate(
   // Set friendly column widths for Accounts sheet
   accountsWs['!cols'] = [
     { wch: 25 }, // Name*
-    { wch: 24 }, // Business line*
+    { wch: 24 }, // Service*
     { wch: 24 }, // Category*
     { wch: 24 }, // Sub-category
-    { wch: 24 }, // Service*
+    { wch: 24 }, // Industry*
     { wch: 15 }, // Tier*
     { wch: 20 }, // Owner username
     { wch: 16 }, // Deal side
@@ -83,11 +83,11 @@ export async function downloadAccountTemplate(
     lookups?.businessLines && lookups.businessLines.length > 0
       ? lookups.businessLines
       : [
-          { id: '1', name: 'Healthcare', hasDealSide: true },
-          { id: '2', name: 'Private Equity & Funds', hasDealSide: true },
-          { id: '3', name: 'Financial Advisory', hasDealSide: false },
-          { id: '4', name: 'Networking & Partnerships', hasDealSide: false },
-          { id: '5', name: 'Technology & Digital', hasDealSide: false },
+          { id: '1', name: 'Strategy & Growth', hasDealSide: false },
+          { id: '2', name: 'Financial / M&A', hasDealSide: true },
+          { id: '3', name: 'Digital Transformation', hasDealSide: false },
+          { id: '4', name: 'Operational Transformation', hasDealSide: false },
+          { id: '5', name: 'Customized Services', hasDealSide: false },
         ];
 
   const categories = lookups?.categories || [];
@@ -133,10 +133,10 @@ export async function downloadAccountTemplate(
     'Category',
     'Sub-category',
     '',
-    'Business Line',
+    'Service',
     'Deal Side Enabled? (Yes/No)',
     '',
-    'Service',
+    'Industry',
     '',
     'Owner Username',
     'Owner Full Name',
@@ -175,10 +175,10 @@ export async function downloadAccountTemplate(
     { wch: 24 }, // Category
     { wch: 24 }, // Sub-category
     { wch: 4 },  // spacer
-    { wch: 28 }, // Business Line
+    { wch: 28 }, // Service
     { wch: 26 }, // Deal Side Enabled? (Yes/No)
     { wch: 4 },  // spacer
-    { wch: 28 }, // Service
+    { wch: 28 }, // Industry
     { wch: 4 },  // spacer
     { wch: 20 }, // Owner Username
     { wch: 24 }, // Owner Full Name

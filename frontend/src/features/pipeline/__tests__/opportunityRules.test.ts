@@ -19,7 +19,7 @@ const signInAs = (userId: 'usr-ploy' | 'usr-1') => {
 // Resolves with the error details, or null if the call succeeded.
 const failure = (call: Promise<unknown>) => call.then(() => null, (e) => getApiErrorInfo(e));
 
-const newDeal = { serviceId: 'srv-ma', currency: 'THB' as const, estimatedValue: 500_000, expectedCloseDate: '2027-01-31' };
+const newDeal = { businessLineId: 'bl-financial-ma', estimatedValue: 50_000, expectedCloseDate: '2027-01-31' };
 
 describe('pipeline deal rules', () => {
   beforeEach(() => {
@@ -45,9 +45,9 @@ describe('pipeline deal rules', () => {
       stage: 'QUALIFIED',
       ownerId: 'usr-1',
       accountId: 'acc-001',
-      name: 'Siam Care – M&A Advisory',
+      name: 'Siam Care – Financial / M&A',
       effectiveProbability: 20,
-      weightedValueThb: 100_000,
+      weightedValue: 10_000,
     });
     expect(mockStore.accounts.find((a) => a.id === 'acc-001')?.stage).toBe('INTERVIEWED');
     const history = await opportunitiesApi.getHistory(created.id);
@@ -55,9 +55,27 @@ describe('pipeline deal rules', () => {
     expect(history[0]).toMatchObject({ fromStage: null, toStage: 'QUALIFIED', changedByName: 'Danai K.' });
   });
 
+  it('records the Service being sold and reads the Industry from the account', async () => {
+    signInAs('usr-1');
+    const created = await opportunitiesApi.createOpportunity({ ...newDeal, contactId: 'cnt-003' });
+    expect(created).toMatchObject({
+      businessLineId: 'bl-financial-ma',
+      businessLineName: 'Financial / M&A',
+      serviceId: 'srv-healthcare',
+      serviceName: 'Healthcare & Life Sciences',
+    });
+
+    // Filters use the deal's Service and the account's Industry.
+    const byService = await opportunitiesApi.getSummary({ businessLineId: 'bl-strategy' });
+    expect(byService.openCount).toBe(2); // opp-001, opp-007
+    const byIndustry = await opportunitiesApi.getSummary({ serviceId: 'srv-healthcare' });
+    expect(byIndustry.openCount).toBeGreaterThan(0);
+    expect((await opportunitiesApi.getSummary({ businessLineId: 'bl-customized' })).openCount).toBe(0);
+  });
+
   it('warns about a second open deal for the same account and service', async () => {
-    // opp-001 is open for Siam Care / Strategic Partnerships.
-    const input = { ...newDeal, contactId: 'cnt-001', serviceId: 'srv-partnerships' };
+    // opp-001 is open for Siam Care / Strategy & Growth.
+    const input = { ...newDeal, contactId: 'cnt-001', businessLineId: 'bl-strategy' };
     const error = await failure(opportunitiesApi.createOpportunity(input));
     expect(error?.status).toBe(409);
     const created = await opportunitiesApi.createOpportunity({ ...input, allowDuplicate: true });
@@ -74,17 +92,13 @@ describe('pipeline deal rules', () => {
     expect(reopen?.message).toMatch(/only admins/i);
   });
 
-  it('needs a final value and signed date to win, and locks the USD rate', async () => {
-    // opp-002: Danai's USD 380,000 deal, which Ploy manages as her manager.
+  it('needs a final value and signed date to win, and then values the deal at it', async () => {
+    // opp-002: Danai's $380,000 deal, which Ploy manages as her manager.
     const missing = await failure(opportunitiesApi.changeStage('opp-002', { stage: 'WON' }));
     expect(missing?.fieldErrors.map((f) => f.field)).toEqual(['finalValue', 'closedDate']);
 
-    await opportunitiesApi.setExchangeRate(35);
     const won = await opportunitiesApi.changeStage('opp-002', { stage: 'WON', finalValue: 400_000, closedDate: todayISO() });
-    expect(won).toMatchObject({ stage: 'WON', exchangeRate: 35, valueThb: 14_000_000, effectiveProbability: 100 });
-
-    await opportunitiesApi.setExchangeRate(36);
-    expect((await opportunitiesApi.getOpportunity('opp-002')).valueThb).toBe(14_000_000);
+    expect(won).toMatchObject({ stage: 'WON', value: 400_000, weightedValue: 400_000, effectiveProbability: 100 });
   });
 
   it('needs a reason to lose a deal', async () => {
@@ -94,16 +108,12 @@ describe('pipeline deal rules', () => {
     expect(lost).toMatchObject({ stage: 'LOST', lostReason: 'NO_BUDGET', closedDate: todayISO() });
   });
 
-  it('lets only Admins change the exchange rate', async () => {
-    signInAs('usr-1');
-    expect((await failure(opportunitiesApi.setExchangeRate(34)))?.status).toBe(403);
-  });
-
-  it('summarises open value in THB and win rate over the last 90 days', async () => {
+  it('summarises open value in USD and win rate over the last 90 days', async () => {
     const summary = await opportunitiesApi.getSummary({});
     expect(summary.openCount).toBe(7);
+    expect(summary).toMatchObject({ pipelineValue: 798_000, weightedValue: 485_550 });
     // Won: opp-008, opp-009. Lost: opp-010. opp-011 was lost 150 days ago.
-    expect(summary).toMatchObject({ wonCount: 2, lostCount: 1, winRate: 66.7, usdToThbRate: 33 });
+    expect(summary).toMatchObject({ wonCount: 2, lostCount: 1, winRate: 66.7, wonValue: 170_000 });
     expect(summary.staleCount).toBe(2); // opp-004 and opp-006
   });
 });

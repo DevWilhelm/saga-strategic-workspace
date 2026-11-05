@@ -100,7 +100,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
           <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
             Cadence & Scheduled Actions
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Track meetings, calls, proposals, and advisory follow-up commitments.
           </p>
         </div>
@@ -136,7 +136,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
         <div className="space-y-6">
           {/* Pending Tasks */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Pending Actions ({pendingItems.length})
             </h4>
 
@@ -146,7 +146,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
                   backgroundColor: 'var(--table-header-bg)',
                   borderColor: 'var(--border)',
                 }}
-                className="p-4 rounded-xl border text-center text-xs text-slate-500"
+                className="p-4 rounded-xl border text-center text-xs text-slate-500 dark:text-slate-400"
               >
                 All scheduled follow-up actions have been marked as completed.
               </div>
@@ -196,12 +196,12 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
                           </span>
 
                           {item.period && (
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400">
                               (Every {item.period} days)
                             </span>
                           )}
 
-                          <span className="text-[11px] text-slate-500 flex items-center gap-1">
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                             <UserIcon className="w-3 h-3" />
                             {item.ownerName || 'Owner'}
                           </span>
@@ -230,7 +230,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
                           <button
                             type="button"
                             onClick={() => setDoneFollowUp(item)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-950/40 transition cursor-pointer"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Mark Done</span>
@@ -272,7 +272,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
           {/* Completed History */}
           {completedItems.length > 0 && (
             <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--border)' }}>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Completed Actions History ({completedItems.length})
               </h4>
 
@@ -293,7 +293,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
                           {item.action}
                         </span>
                       </div>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
                         Completed on {item.doneDate || '—'}
                       </span>
                     </div>

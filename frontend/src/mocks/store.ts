@@ -30,12 +30,14 @@ export const MOCK_SUB_CATEGORIES: SubCategory[] = [
   { id: 'sub-med-implants', categoryId: 'cat-medtech', name: 'Surgical & implants' },
 ];
 
-// TODO: 4 placeholder services pending backend confirmation
+// Shown as "Industries": the industries on sagasiaconsulting.com/industries.
 export const MOCK_SERVICES: Service[] = [
-  { id: 'srv-ma', name: 'M&A Advisory' },
-  { id: 'srv-cdd', name: 'Commercial Due Diligence' },
-  { id: 'srv-partnerships', name: 'Strategic Partnerships' },
-  { id: 'srv-market-entry', name: 'Cross-Border Market Entry' },
+  { id: 'srv-healthcare', name: 'Healthcare & Life Sciences' },
+  { id: 'srv-consumer', name: 'Consumer & Retail' },
+  { id: 'srv-energy', name: 'Energy & Renewables' },
+  { id: 'srv-automotive', name: 'Automotive & Mobility' },
+  { id: 'srv-industrials', name: 'Industrials & Manufacturing' },
+  { id: 'srv-tmt', name: 'Technology, Media & Telecommunications' },
 ];
 
 /**
@@ -185,11 +187,23 @@ export const MOCK_DEPARTMENTS: string[] = [
   'Business Development',
 ];
 
+// Shown as "Services": the service categories on sagasiaconsulting.com/services.
 export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
   {
-    id: 'bl-healthcare',
-    name: 'Healthcare',
-    description: 'Comprehensive healthcare services, hospitals, clinical operations, and medical technologies.',
+    id: 'bl-strategy',
+    name: 'Strategy & Growth',
+    description: 'Growth strategy, opportunity prioritisation and market planning.',
+    status: 'ACTIVE',
+    hasDealSide: false,
+    createdBy: 'usr-super',
+    createdDate: '2026-05-01',
+    updatedBy: 'usr-super',
+    updatedDate: '2026-10-18',
+  },
+  {
+    id: 'bl-financial-ma',
+    name: 'Financial / M&A',
+    description: 'Strategic transactions and capital raising, from start to close.',
     status: 'ACTIVE',
     hasDealSide: true,
     createdBy: 'usr-super',
@@ -198,20 +212,9 @@ export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
     updatedDate: '2026-10-18',
   },
   {
-    id: 'bl-pe-funds',
-    name: 'Private Equity & Funds',
-    description: 'Private capital, sponsor advisory, portfolio valuation, and buyout fund management.',
-    status: 'ACTIVE',
-    hasDealSide: true,
-    createdBy: 'usr-super',
-    createdDate: '2026-05-01',
-    updatedBy: 'usr-super',
-    updatedDate: '2026-10-18',
-  },
-  {
-    id: 'bl-fin-advisory',
-    name: 'Financial Advisory',
-    description: 'Corporate finance, transaction structuring, valuation, and capital raising advisory.',
+    id: 'bl-digital',
+    name: 'Digital Transformation',
+    description: 'Digital business models, operations and customer experience.',
     status: 'ACTIVE',
     hasDealSide: false,
     createdBy: 'usr-super',
@@ -220,9 +223,9 @@ export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
     updatedDate: '2026-10-18',
   },
   {
-    id: 'bl-networking',
-    name: 'Networking & Partnerships',
-    description: 'Strategic institutional alliances, cross-border business development, and joint ventures.',
+    id: 'bl-operations',
+    name: 'Operational Transformation',
+    description: 'Efficient, resilient and scalable operations.',
     status: 'ACTIVE',
     hasDealSide: false,
     createdBy: 'usr-super',
@@ -231,21 +234,10 @@ export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
     updatedDate: '2026-10-18',
   },
   {
-    id: 'bl-tech',
-    name: 'Technology & Digital',
-    description: 'Enterprise software, digital transformation, and health-tech integrations.',
+    id: 'bl-customized',
+    name: 'Customized Services',
+    description: 'Competitive, regulatory and market intelligence for high-stakes situations.',
     status: 'ACTIVE',
-    hasDealSide: false,
-    createdBy: 'usr-super',
-    createdDate: '2026-05-01',
-    updatedBy: 'usr-super',
-    updatedDate: '2026-10-18',
-  },
-  {
-    id: 'bl-infrastructure',
-    name: 'Infrastructure & Real Assets',
-    description: 'Healthcare real estate, facilities management, and asset concession projects.',
-    status: 'INACTIVE',
     hasDealSide: false,
     createdBy: 'usr-super',
     createdDate: '2026-05-01',
@@ -326,8 +318,8 @@ const INITIAL_ACCOUNTS: Account[] = [
     id: 'acc-001',
     name: 'Siam Care',
     stage: 'INTERVIEWED',
-    businessLineId: 'bl-healthcare',
-    businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
+    businessLineId: 'bl-financial-ma',
+    businessLine: { id: 'bl-financial-ma', name: 'Financial / M&A', hasDealSide: true },
     country: 'Thailand',
     websiteUrl: 'https://siamcare.example.com',
     categoryId: 'cat-hosp',
@@ -336,7 +328,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     ownerId: 'usr-ploy',
     status: 'ACTIVE',
     dealSide: 'BUY_SIDE',
-    serviceId: 'srv-partnerships',
+    serviceId: 'srv-healthcare',
     sourceRef: 'APAC Healthcare Leadership Summit 2026',
     note: 'Premier private hospital network in Southeast Asia exploring digital health and cross-border M&A partnerships.',
     createdBy: 'usr-ploy',
@@ -349,8 +341,8 @@ const INITIAL_ACCOUNTS: Account[] = [
     id: 'acc-002',
     name: 'Northwind Pharma',
     stage: 'INTERVIEWED',
-    businessLineId: 'bl-healthcare',
-    businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
+    businessLineId: 'bl-financial-ma',
+    businessLine: { id: 'bl-financial-ma', name: 'Financial / M&A', hasDealSide: true },
     country: 'United States',
     websiteUrl: 'https://northwindpharma.example.com',
     categoryId: 'cat-pharma',
@@ -359,7 +351,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     ownerId: 'usr-1',
     status: 'ACTIVE',
     dealSide: 'SELL_SIDE',
-    serviceId: 'srv-ma',
+    serviceId: 'srv-healthcare',
     sourceRef: 'Direct Partner Outreach',
     note: 'Specialty oncology formulation manufacturer preparing corporate carve-out.',
     createdBy: 'usr-1',
@@ -372,8 +364,8 @@ const INITIAL_ACCOUNTS: Account[] = [
     id: 'acc-003',
     name: 'Harbor Capital',
     stage: 'PRELIMINARY',
-    businessLineId: 'bl-fin-advisory',
-    businessLine: { id: 'bl-fin-advisory', name: 'Financial Advisory', hasDealSide: false },
+    businessLineId: 'bl-strategy',
+    businessLine: { id: 'bl-strategy', name: 'Strategy & Growth', hasDealSide: false },
     country: 'United Kingdom',
     websiteUrl: 'https://harborcap.example.com',
     categoryId: 'cat-pe',
@@ -382,7 +374,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     ownerId: 'usr-2',
     status: 'ACTIVE',
     dealSide: null,
-    serviceId: 'srv-cdd',
+    serviceId: 'srv-industrials',
     sourceRef: 'London PE Syndicate',
     note: 'Mid-market private equity sponsor deploying capital across pan-European diagnostic clinics.',
     createdBy: 'usr-2',
@@ -395,8 +387,8 @@ const INITIAL_ACCOUNTS: Account[] = [
     id: 'acc-004',
     name: 'Orion Labs',
     stage: 'INTERVIEWED',
-    businessLineId: 'bl-healthcare',
-    businessLine: { id: 'bl-healthcare', name: 'Healthcare', hasDealSide: true },
+    businessLineId: 'bl-financial-ma',
+    businessLine: { id: 'bl-financial-ma', name: 'Financial / M&A', hasDealSide: true },
     country: 'Switzerland',
     websiteUrl: 'https://orionlabs.example.com',
     categoryId: 'cat-medtech',
@@ -405,7 +397,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     ownerId: 'usr-3',
     status: 'ACTIVE',
     dealSide: 'SELL_SIDE',
-    serviceId: 'srv-market-entry',
+    serviceId: 'srv-consumer',
     sourceRef: 'Zurich MedTech Innovation Day',
     note: 'Next-gen molecular diagnostics provider seeking Asian joint venture distribution partners.',
     createdBy: 'usr-3',
@@ -418,8 +410,8 @@ const INITIAL_ACCOUNTS: Account[] = [
     id: 'acc-005',
     name: 'Lumen Partners',
     stage: 'PRELIMINARY',
-    businessLineId: 'bl-networking',
-    businessLine: { id: 'bl-networking', name: 'Networking & Partnerships', hasDealSide: false },
+    businessLineId: 'bl-digital',
+    businessLine: { id: 'bl-digital', name: 'Digital Transformation', hasDealSide: false },
     country: 'Singapore',
     websiteUrl: 'https://lumenpartners.example.com',
     categoryId: 'cat-pe',
@@ -428,7 +420,7 @@ const INITIAL_ACCOUNTS: Account[] = [
     ownerId: 'usr-4',
     status: 'ACTIVE',
     dealSide: null,
-    serviceId: 'srv-partnerships',
+    serviceId: 'srv-healthcare',
     sourceRef: 'APAC Venture Dialogue',
     note: 'Regional strategic advisory syndicate connecting family offices with healthcare operators.',
     createdBy: 'usr-4',
@@ -442,7 +434,7 @@ const INITIAL_ACCOUNTS: Account[] = [
 (() => {
   const ownerIds = ['usr-1', 'usr-2', 'usr-3', 'usr-4', 'usr-5', 'usr-ploy'];
   const categories = ['cat-hosp', 'cat-pharma', 'cat-pe', 'cat-medtech'];
-  const services = ['srv-ma', 'srv-cdd', 'srv-partnerships', 'srv-market-entry'];
+  const services = MOCK_SERVICES.map((s) => s.id);
   const activeLines = MOCK_BUSINESS_LINES.filter((b) => b.status === 'ACTIVE');
   const countries = ['United States', 'United Kingdom', 'Germany', 'Singapore', 'France', 'Japan', 'Switzerland', 'Canada', 'Australia', 'Thailand'];
 

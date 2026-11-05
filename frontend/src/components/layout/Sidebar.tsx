@@ -12,6 +12,7 @@ import {
   Tags,
   ListTree,
   Handshake,
+  Network,
   FolderOpen,
   Network,
 } from 'lucide-react';
@@ -41,13 +42,15 @@ const baseNavItems: NavItem[] = [
   { name: 'Users', to: '/users', icon: UserCog, requiredAction: 'user.manage' },
   { name: 'Categories', to: '/settings/categories', icon: Tags, requiredAction: 'lookup.manage' },
   { name: 'Sub-categories', to: '/settings/sub-categories', icon: ListTree, requiredAction: 'lookup.manage' },
+  // On screen, business lines are "Services" and services are "Industries". The
+  // code, API, database and URLs keep the old names.
   {
-    name: 'Business Lines',
+    name: 'Services',
     to: '/business-lines',
     icon: Network,
     requiredAction: 'businessLine.view',
   },
-  { name: 'Services', to: '/settings/services', icon: Handshake, requiredAction: 'lookup.manage' },
+  { name: 'Industries', to: '/settings/services', icon: Handshake, requiredAction: 'lookup.manage' },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
@@ -123,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   `flex items-center gap-3 px-3.5 py-2.5 text-sm font-medium transition-colors border-l-4 rounded-r-md ${
                     isActive
                       ? 'border-[var(--sidebar-selected)] bg-white/5 text-[var(--sidebar-text)] font-semibold'
-                      : 'border-transparent text-[var(--sidebar-text)] opacity-75 hover:bg-white/5 hover:opacity-100'
+                      : 'border-transparent text-[var(--sidebar-text)] opacity-75 hover:bg-white/5 dark:hover:bg-slate-800/5 hover:opacity-100'
                   }`
                 }
               >

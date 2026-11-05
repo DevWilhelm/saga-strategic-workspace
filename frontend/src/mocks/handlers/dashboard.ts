@@ -28,7 +28,7 @@ function filterAccounts(url: URL): Account[] {
   const country = url.searchParams.get('country');
 
   return MOCK_ACCOUNTS.filter((acc) => {
-    if (businessLine && businessLine !== 'All lines' && businessLine !== 'ALL' && acc.category !== businessLine) {
+    if (businessLine && businessLine !== 'All services' && businessLine !== 'ALL' && acc.category !== businessLine) {
       return false;
     }
     if (ownerId && ownerId !== 'ALL' && acc.owner_id !== ownerId) {

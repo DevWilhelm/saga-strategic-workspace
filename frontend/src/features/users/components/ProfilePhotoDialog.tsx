@@ -183,7 +183,7 @@ export const ProfilePhotoDialog: React.FC<ProfilePhotoDialogProps> = ({
             type="button"
             onClick={handleClose}
             disabled={uploadMutation.isPending}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
+            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -271,7 +271,7 @@ export const ProfilePhotoDialog: React.FC<ProfilePhotoDialogProps> = ({
             </span>
             <div
               style={{ borderColor: 'var(--border)' }}
-              className="w-14 h-14 rounded-xl border overflow-hidden shadow-xs bg-slate-100 flex items-center justify-center"
+              className="w-14 h-14 rounded-xl border overflow-hidden shadow-xs bg-slate-100 dark:bg-slate-800 flex items-center justify-center"
             >
               <canvas
                 ref={previewCanvasRef}
@@ -296,7 +296,7 @@ export const ProfilePhotoDialog: React.FC<ProfilePhotoDialogProps> = ({
               borderColor: 'var(--btn-secondary-border)',
               color: 'var(--btn-secondary-text)',
             }}
-            className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
+            className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>

@@ -69,7 +69,7 @@ export const UserFormPage: React.FC = () => {
             borderColor: 'var(--border)',
             color: 'var(--btn-secondary-text)',
           }}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors shadow-xs"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-xs"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Users</span>

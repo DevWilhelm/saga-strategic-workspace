@@ -17,7 +17,7 @@ export const AccountOverviewCard: React.FC<AccountOverviewCardProps> = ({ accoun
       className="p-6 rounded-xl border shadow-xs space-y-6"
     >
       <h3 style={{ color: 'var(--text)' }} className="text-base font-bold flex items-center gap-2">
-        <Building2 className="w-4 h-4 text-slate-500" />
+        <Building2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
         Account Overview
       </h3>
 
@@ -25,7 +25,7 @@ export const AccountOverviewCard: React.FC<AccountOverviewCardProps> = ({ accoun
         {/* Business Line */}
         <div>
           <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-medium block mb-1">
-            Business Line
+            Service
           </span>
           <BusinessLineDot businessLine={account.businessLine} />
         </div>
@@ -33,7 +33,7 @@ export const AccountOverviewCard: React.FC<AccountOverviewCardProps> = ({ accoun
         {/* Primary Service */}
         <div>
           <span style={{ color: 'var(--text-secondary)' }} className="text-xs font-medium block mb-1">
-            Mandate Service
+            Industry
           </span>
           <span style={{ color: 'var(--text)' }} className="text-sm font-semibold flex items-center gap-1.5">
             <Briefcase className="w-3.5 h-3.5 text-slate-400" />

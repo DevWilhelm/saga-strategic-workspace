@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
   Download,
   Eye,
@@ -13,24 +14,40 @@ import {
   Pencil,
   Search,
   Trash2,
+  User,
   X,
 } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { FileUploadZone } from '../components/FileUploadZone';
 import { FileRenameModal } from '../components/FileRenameModal';
+import { FileUploadPreviewModal } from '../components/FileUploadPreviewModal';
 import {
   useDeleteFile,
   useFiles,
   useRenameFile,
+  useUploadFile,
   useUploadMultipleFiles,
 } from '../hooks/useFiles';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
+import { useUserOptions } from '../../users/hooks/useUsers';
+import {
+  ASSOCIATION_FILTERS,
+  EMPTY_FILE_FILTERS,
+  MODIFIED_FILTERS,
+  SIZE_FILTERS,
+  hasFileFilters,
+  toFileListParams,
+  type FileFilterValues,
+} from '../utils/fileFilters';
 import { getApiErrorInfo } from '../../../api/errors';
 import { toPageMeta } from '../../../types/common';
 import type { FileAsset } from '../../../types/file';
 
 const PAGE_SIZE = 10;
+
+const filterSelectClass =
+  'w-full cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--background)] py-2 pl-3 pr-8 text-sm text-[var(--text)] outline-hidden transition focus:border-[var(--link)] focus:ring-1 focus:ring-[var(--link)]';
 
 function getFileIcon(fileName: string, contentType?: string) {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
@@ -81,7 +98,7 @@ function getFileIcon(fileName: string, contentType?: string) {
 
   return {
     icon: File,
-    bgColor: 'bg-slate-500/10 text-slate-500 dark:bg-slate-500/20',
+    bgColor: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 dark:bg-slate-500/20',
     label: 'FILE',
   };
 }
@@ -101,9 +118,12 @@ function formatDate(dateStr?: string) {
 
 export const FileListPage: React.FC = () => {
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<FileFilterValues>(EMPTY_FILE_FILTERS);
   const [page, setPage] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<FileAsset | null>(null);
   const [renameTarget, setRenameTarget] = useState<FileAsset | null>(null);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -111,13 +131,24 @@ export const FileListPage: React.FC = () => {
 
   const { data, isLoading, isError, error, refetch } = useFiles({
     q: debouncedSearch,
+    ...toFileListParams(filters),
     page,
     size: PAGE_SIZE,
   });
+  const users = useUserOptions();
+  const filtering = Boolean(search) || hasFileFilters(filters);
 
+  const setFilter = (key: keyof FileFilterValues) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFilters((prev) => ({ ...prev, [key]: e.target.value }));
+    setPage(0);
+  };
+
+  const uploadSingleMutation = useUploadFile();
   const uploadMultipleMutation = useUploadMultipleFiles();
   const deleteMutation = useDeleteFile();
   const renameMutation = useRenameFile();
+
+  const isUploading = uploadSingleMutation.isPending || uploadMultipleMutation.isPending;
 
   useEffect(() => {
     if (!notice) return;
@@ -126,19 +157,39 @@ export const FileListPage: React.FC = () => {
   }, [notice]);
 
   const handleFilesSelected = (files: File[]) => {
+    if (!files || files.length === 0) return;
     setPageError(null);
-    uploadMultipleMutation.mutate(files, {
-      onSuccess: (uploaded) => {
-        setNotice(
-          uploaded.length === 1
-            ? `File "${uploaded[0].fileName}" uploaded successfully.`
-            : `${uploaded.length} files uploaded successfully.`
-        );
-      },
-      onError: (err) => {
-        setPageError(getApiErrorInfo(err).message);
-      },
-    });
+    setPendingFiles(files);
+    setIsPreviewModalOpen(true);
+  };
+
+  const handleConfirmUpload = async (
+    filesToUpload: File[],
+    accountId?: string | null,
+    contactId?: string | null
+  ) => {
+    setPageError(null);
+    try {
+      if (filesToUpload.length === 1) {
+        const uploaded = await uploadSingleMutation.mutateAsync({
+          file: filesToUpload[0],
+          accountId,
+          contactId,
+        });
+        setNotice(`File "${uploaded.fileName}" uploaded and assigned successfully.`);
+      } else {
+        const uploaded = await uploadMultipleMutation.mutateAsync({
+          files: filesToUpload,
+          accountId,
+          contactId,
+        });
+        setNotice(`${uploaded.length} files uploaded and assigned successfully.`);
+      }
+      setIsPreviewModalOpen(false);
+      setPendingFiles([]);
+    } catch (err) {
+      setPageError(getApiErrorInfo(err).message);
+    }
   };
 
   const confirmDelete = () => {
@@ -196,6 +247,35 @@ export const FileListPage: React.FC = () => {
                 {f.formattedSize || '0 B'}
               </span>
             </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'associatedTo',
+      header: 'Associated To',
+      render: (f) => {
+        if (!f.accountName && !f.contactName) {
+          return <span className="text-xs text-[var(--text-secondary)]">—</span>;
+        }
+        return (
+          <div className="flex flex-col gap-1 items-start">
+            {f.accountName && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-xs font-medium text-[var(--link)] border border-blue-500/20">
+                <Building2 className="h-3 w-3 shrink-0" />
+                <span className="truncate max-w-[130px]" title={f.accountName}>
+                  {f.accountName}
+                </span>
+              </span>
+            )}
+            {f.contactName && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-slate-500/10 px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)] border border-[var(--border)]">
+                <User className="h-3 w-3 shrink-0" />
+                <span className="truncate max-w-[130px]" title={f.contactName}>
+                  {f.contactName}
+                </span>
+              </span>
+            )}
           </div>
         );
       },
@@ -329,7 +409,7 @@ export const FileListPage: React.FC = () => {
       {/* Upload Drop Zone Area */}
       <FileUploadZone
         onFilesSelected={handleFilesSelected}
-        isUploading={uploadMultipleMutation.isPending}
+        isUploading={isUploading}
       />
 
       {/* Success Notification Banner */}
@@ -390,7 +470,7 @@ export const FileListPage: React.FC = () => {
           </div>
 
           {/* Search Box */}
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)] opacity-60" />
             <input
               type="search"
@@ -399,10 +479,75 @@ export const FileListPage: React.FC = () => {
                 setSearch(e.target.value);
                 setPage(0);
               }}
-              placeholder="Search files..."
+              placeholder="Search file, account, contact or uploader"
+              aria-label="Search files"
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] py-2 pl-9 pr-3 text-sm text-[var(--text)] placeholder-[var(--text-secondary)]/60 outline-hidden transition focus:border-[var(--link)] focus:ring-1 focus:ring-[var(--link)]"
             />
           </div>
+        </div>
+
+        {/* Filters: one per column the search box can't cover */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Associated to</span>
+              <select value={filters.associatedTo} onChange={setFilter('associatedTo')} className={filterSelectClass}>
+                <option value="">Any</option>
+                {ASSOCIATION_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Uploaded by</span>
+              <select value={filters.uploadedBy} onChange={setFilter('uploadedBy')} className={filterSelectClass}>
+                <option value="">Anyone</option>
+                {(users.data ?? []).map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">File size</span>
+              <select value={filters.size} onChange={setFilter('size')} className={filterSelectClass}>
+                <option value="">Any size</option>
+                {SIZE_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Last modified</span>
+              <select value={filters.modified} onChange={setFilter('modified')} className={filterSelectClass}>
+                <option value="">Any time</option>
+                {MODIFIED_FILTERS.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {filtering && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setFilters(EMPTY_FILE_FILTERS);
+                setPage(0);
+              }}
+              className="inline-flex items-center gap-1 self-start rounded-md px-2 py-2 text-xs font-semibold text-[var(--link)] transition hover:bg-[var(--table-header-bg)] cursor-pointer lg:self-auto"
+            >
+              <X className="h-3.5 w-3.5" />
+              Clear filters
+            </button>
+          )}
         </div>
 
         {/* Data Table */}
@@ -415,8 +560,8 @@ export const FileListPage: React.FC = () => {
           error={error}
           onRetry={refetch}
           emptyMessage={
-            search
-              ? 'No files match your search query.'
+            filtering
+              ? 'No files match your search or filters.'
               : 'No files uploaded yet. Drag and drop files above to get started!'
           }
           meta={pageMeta}
@@ -445,6 +590,20 @@ export const FileListPage: React.FC = () => {
         isLoading={renameMutation.isPending}
         onClose={() => setRenameTarget(null)}
         onSave={handleRenameSave}
+      />
+
+      {/* File Preview & Assignment Modal */}
+      <FileUploadPreviewModal
+        open={isPreviewModalOpen}
+        files={pendingFiles}
+        isUploading={isUploading}
+        onClose={() => {
+          if (!isUploading) {
+            setIsPreviewModalOpen(false);
+            setPendingFiles([]);
+          }
+        }}
+        onConfirm={handleConfirmUpload}
       />
     </div>
   );

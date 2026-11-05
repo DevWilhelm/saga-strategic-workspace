@@ -24,7 +24,7 @@ interface FieldErrors {
 
 const validate = (name: string, description: string): FieldErrors => {
   const errors: FieldErrors = {};
-  if (!name) errors.name = 'Enter a service name.';
+  if (!name) errors.name = 'Enter an industry name.';
   else if (name.length > SERVICE_NAME_MAX) errors.name = `Keep the name to ${SERVICE_NAME_MAX} characters or fewer.`;
   if (description.length > SERVICE_DESCRIPTION_MAX)
     errors.description = `Keep the description to ${SERVICE_DESCRIPTION_MAX} characters or fewer.`;
@@ -73,7 +73,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({ service, onC
   return (
     <Modal
       open
-      title={isEdit ? 'Edit service' : 'Add service'}
+      title={isEdit ? 'Edit industry' : 'Add industry'}
       description={isEdit ? `Changes apply everywhere ${service.name} is used.` : 'The advisory service an account is linked to.'}
       onClose={onClose}
       busy={save.isPending}
@@ -101,7 +101,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({ service, onC
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Commercial Due Diligence"
+              placeholder="e.g. Healthcare & Life Sciences"
               aria-invalid={invalid}
               aria-describedby={describedBy}
               aria-required
@@ -141,7 +141,7 @@ export const ServiceFormModal: React.FC<ServiceFormModalProps> = ({ service, onC
             Cancel
           </Button>
           <Button type="submit" loading={save.isPending}>
-            {isEdit ? 'Save changes' : 'Add service'}
+            {isEdit ? 'Save changes' : 'Add industry'}
           </Button>
         </div>
       </form>

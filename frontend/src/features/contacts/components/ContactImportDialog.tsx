@@ -276,7 +276,7 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                 <h2 id="contact-import-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
                   Import Contacts Wizard
                 </h2>
-                <div className="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   <span className={step === 'FILE' ? 'font-bold text-[var(--link)]' : ''}>1. Upload File</span>
                   <span>→</span>
                   <span className={step === 'REVIEW' ? 'font-bold text-[var(--link)]' : ''}>2. Review & Validate</span>
@@ -338,7 +338,7 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                       Supports Excel (.xlsx, .xls) and CSV (.csv) up to 5 MB (max 500 contacts)
                     </p>
                     {selectedSheet && (
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         Detected sheet: <strong>{selectedSheet}</strong> ({sheetNames.length} sheet{sheetNames.length > 1 ? 's' : ''})
                       </p>
                     )}
@@ -347,7 +347,7 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
 
                 {/* Error Banner */}
                 {fileError && (
-                  <div className="p-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 flex items-start gap-3 text-xs">
+                  <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 flex items-start gap-3 text-xs">
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-bold">File Parsing Notice</p>
@@ -393,14 +393,14 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
               <div className="space-y-5">
                 {/* Submit Error Banner if any */}
                 {submitError && (
-                  <div className="p-3.5 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 flex items-center gap-2 text-xs">
+                  <div className="p-3.5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 flex items-center gap-2 text-xs">
                     <AlertCircle className="w-4 h-4 shrink-0" />
                     <span>{submitError}</span>
                   </div>
                 )}
                 {/* Missing required headers notice */}
                 {validationResult.missingRequiredHeaders.length > 0 ? (
-                  <div className="p-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs space-y-2">
+                  <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs space-y-2">
                     <div className="flex items-center gap-2 font-bold">
                       <AlertCircle className="w-4 h-4" />
                       <span>Missing Mandatory Headers</span>
@@ -426,20 +426,20 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                         style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
                         className="p-3 rounded-xl border"
                       >
-                        <span className="text-slate-500 block">Total Rows</span>
+                        <span className="text-slate-500 dark:text-slate-400 block">Total Rows</span>
                         <span className="text-lg font-bold text-slate-900 dark:text-slate-100">
                           {validationResult.counts.total}
                         </span>
                       </div>
-                      <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
+                      <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
                         <span className="block opacity-80">Ready to Import</span>
                         <span className="text-lg font-bold">{validationResult.counts.valid}</span>
                       </div>
-                      <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
+                      <div className="p-3 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
                         <span className="block opacity-80">Duplicates</span>
                         <span className="text-lg font-bold">{validationResult.counts.duplicates}</span>
                       </div>
-                      <div className="p-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200">
+                      <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200">
                         <span className="block opacity-80">Errors</span>
                         <span className="text-lg font-bold">{validationResult.counts.errors}</span>
                       </div>
@@ -486,7 +486,7 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                           className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                             activeTab === 'ALL'
                               ? 'bg-[var(--tag-bg)] text-[var(--tag-text)]'
-                              : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
                           All ({validationResult.counts.total})
@@ -497,7 +497,7 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                           className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                             activeTab === 'ERRORS'
                               ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'
-                              : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
                           Errors ({validationResult.counts.errors})
@@ -508,7 +508,7 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                           className={`px-3 py-1 rounded-lg font-semibold transition cursor-pointer ${
                             activeTab === 'DUPLICATES'
                               ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
-                              : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
                           Duplicates ({validationResult.counts.duplicates})
@@ -568,9 +568,9 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                               </td>
                               <td className="py-2 px-3 font-semibold">{r.data.name || '—'}</td>
                               <td className="py-2 px-3">{r.data.companyName || '—'}</td>
-                              <td className="py-2 px-3 text-slate-500">{r.data.targetRole || '—'}</td>
+                              <td className="py-2 px-3 text-slate-500 dark:text-slate-400">{r.data.targetRole || '—'}</td>
                               <td className="py-2 px-3 text-center">{r.data.tier || '—'}</td>
-                              <td className="py-2 px-3 text-slate-500">{r.data.email || '—'}</td>
+                              <td className="py-2 px-3 text-slate-500 dark:text-slate-400">{r.data.email || '—'}</td>
                               <td className="py-2 px-3 text-xs text-red-600 dark:text-red-400">
                                 {r.errors.length > 0
                                   ? r.errors.map((e) => `${e.field}: ${e.message}`).join(', ')
@@ -597,21 +597,21 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
                   <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                     Import Processing Completed
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Your spreadsheet was committed using the partial import pipeline.
                   </p>
                 </div>
 
                 <div className="grid grid-cols-3 gap-4 max-w-md mx-auto text-center">
-                  <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
+                  <div className="p-4 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
                     <span className="text-2xl font-bold block">{importResponse.createdCount}</span>
                     <span className="text-xs font-semibold">Contacts Created</span>
                   </div>
-                  <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
+                  <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200">
                     <span className="text-2xl font-bold block">{importResponse.skippedCount}</span>
                     <span className="text-xs font-semibold">Skipped</span>
                   </div>
-                  <div className="p-4 rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200">
+                  <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200">
                     <span className="text-2xl font-bold block">{importResponse.failedCount}</span>
                     <span className="text-xs font-semibold">Failed</span>
                   </div>

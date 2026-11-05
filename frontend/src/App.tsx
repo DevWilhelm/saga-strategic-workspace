@@ -23,6 +23,7 @@ import { CategoryListPage } from './features/categories/pages/CategoryListPage';
 import { SubCategoryListPage } from './features/sub-categories/pages/SubCategoryListPage';
 import { ServiceListPage } from './features/services/pages/ServiceListPage';
 import { FollowUpListPage } from './features/follow-ups/pages/FollowUpListPage';
+import { PipelinePage } from './features/pipeline/pages/PipelinePage';
 import { FileListPage } from './features/files/pages/FileListPage';
 import { PipelinePage } from './features/pipeline/pages/PipelinePage';
 

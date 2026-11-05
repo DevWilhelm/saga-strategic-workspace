@@ -51,7 +51,7 @@ export const AccountNotesTab: React.FC<AccountNotesTabProps> = ({ accountId }) =
         className="p-4 rounded-xl border shadow-xs"
       >
         <div className="flex items-center gap-2 mb-2">
-          <MessageSquarePlus className="w-4 h-4 text-teal-700" />
+          <MessageSquarePlus className="w-4 h-4 text-teal-700 dark:text-teal-300" />
           <span style={{ color: 'var(--text)' }} className="text-xs font-bold uppercase tracking-wider">
             Add History Note
           </span>
@@ -108,9 +108,9 @@ export const AccountNotesTab: React.FC<AccountNotesTabProps> = ({ accountId }) =
               }}
               className="p-4 rounded-xl border shadow-xs transition-shadow hover:shadow-sm"
             >
-              <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100">
+              <div className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-slate-100 dark:border-slate-700">
                 <span style={{ color: 'var(--text)' }} className="text-xs font-bold flex items-center gap-1.5">
-                  <MessageCircle className="w-3.5 h-3.5 text-teal-600" />
+                  <MessageCircle className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                   {formatDateDisplay(note.createdDate)} — {note.authorName}
                 </span>
                 <span style={{ color: 'var(--text-secondary)' }} className="text-[11px]">

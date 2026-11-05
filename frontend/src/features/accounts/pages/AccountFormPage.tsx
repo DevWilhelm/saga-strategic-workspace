@@ -77,7 +77,7 @@ export const AccountFormPage: React.FC = () => {
             borderColor: 'var(--border)',
             color: 'var(--text)',
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium hover:bg-slate-50 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Cancel

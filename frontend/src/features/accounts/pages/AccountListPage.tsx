@@ -243,9 +243,9 @@ export const AccountListPage: React.FC = () => {
                 title="Download Excel Import Template"
               >
                 {isDownloadingTemplate ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                 ) : (
-                  <Download className="w-4 h-4 text-slate-500" />
+                  <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 )}
                 <span>Template</span>
               </button>
@@ -263,7 +263,7 @@ export const AccountListPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 title="Import accounts from spreadsheet"
               >
-                <Upload className="w-4 h-4 text-slate-500" />
+                <Upload className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 <span>Import</span>
               </button>
             )}
@@ -283,9 +283,9 @@ export const AccountListPage: React.FC = () => {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-l-lg border text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
                 >
                   {isExporting ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                    <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                   ) : (
-                    <Download className="w-4 h-4 text-slate-500" />
+                    <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   )}
                   <span>Export</span>
                 </button>
@@ -302,7 +302,7 @@ export const AccountListPage: React.FC = () => {
                   }}
                   className="inline-flex items-center px-2 py-2 rounded-r-lg border border-l-0 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
                 >
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                 </button>
 
                 {isExportMenuOpen && (
@@ -324,7 +324,7 @@ export const AccountListPage: React.FC = () => {
                       className="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       <span className="flex items-center gap-2">
-                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                        <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                         <span>Excel (.xlsx)</span>
                       </span>
                       <span className="text-[11px] text-slate-400 font-mono">Default</span>
@@ -337,7 +337,7 @@ export const AccountListPage: React.FC = () => {
                       className="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       <span className="flex items-center gap-2">
-                        <Download className="w-4 h-4 text-slate-500" />
+                        <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         <span>CSV (.csv)</span>
                       </span>
                       <span className="text-[11px] text-slate-400 font-mono">UTF-8</span>
@@ -363,7 +363,7 @@ export const AccountListPage: React.FC = () => {
                 aria-expanded={isMobileMenuOpen}
                 aria-label="More account actions"
               >
-                <MoreHorizontal className="w-4 h-4 text-slate-500" />
+                <MoreHorizontal className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 <span>More</span>
               </button>
 
@@ -384,9 +384,9 @@ export const AccountListPage: React.FC = () => {
                       className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       {isDownloadingTemplate ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                        <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                       ) : (
-                        <Download className="w-4 h-4 text-slate-500" />
+                        <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       )}
                       <span>Download Template</span>
                     </button>
@@ -402,7 +402,7 @@ export const AccountListPage: React.FC = () => {
                       style={{ color: 'var(--text)' }}
                       className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
-                      <Upload className="w-4 h-4 text-slate-500" />
+                      <Upload className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       <span>Import Accounts</span>
                     </button>
                   )}
@@ -421,7 +421,7 @@ export const AccountListPage: React.FC = () => {
                         className="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                       >
                         <span className="flex items-center gap-2">
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           <span>Excel (.xlsx)</span>
                         </span>
                       </button>
@@ -433,7 +433,7 @@ export const AccountListPage: React.FC = () => {
                         className="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                       >
                         <span className="flex items-center gap-2">
-                          <Download className="w-4 h-4 text-slate-500" />
+                          <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                           <span>CSV (.csv)</span>
                         </span>
                       </button>

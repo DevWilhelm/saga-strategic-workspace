@@ -9,20 +9,18 @@ import { getApiErrorInfo } from '../../../api/errors';
 import { useAuth } from '../../../context/AuthContext';
 import { canManageOpportunity } from '../../../lib/permissions';
 import { useUserOptions } from '../../users/hooks/useUsers';
-import { useServiceOptions } from '../../services/hooks/useServices';
+import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
-import { useCreateOpportunity, useExchangeRate, useStageHistory, useUpdateOpportunity } from '../hooks/usePipeline';
-import { formatMoney, formatThb } from '../utils/pipelineMath';
+import { useCreateOpportunity, useStageHistory, useUpdateOpportunity } from '../hooks/usePipeline';
+import { formatMoney } from '../utils/pipelineMath';
 import { addDaysISO, formatISODate, isISODate, todayISO } from '../../../utils/dates';
 import {
-  CURRENCIES,
   LOST_REASON_LABELS,
   OPPORTUNITY_NAME_MAX,
   OPPORTUNITY_NOTE_MAX,
   STAGE_LABELS,
   STAGE_PROBABILITY,
   isOpenStage,
-  type Currency,
   type Opportunity,
 } from '../../../types/opportunity';
 
@@ -41,15 +39,14 @@ interface OpportunityFormModalProps {
   onSaved: (deal: Opportunity, mode: 'created' | 'updated') => void;
 }
 
-const FIELDS = ['contactId', 'serviceId', 'name', 'currency', 'estimatedValue', 'expectedCloseDate', 'probability', 'ownerId', 'note'] as const;
+const FIELDS = ['contactId', 'businessLineId', 'name', 'estimatedValue', 'expectedCloseDate', 'probability', 'ownerId', 'note'] as const;
 type Field = (typeof FIELDS)[number];
 type FieldErrors = Partial<Record<Field, string>>;
 
 interface FormValues {
   contactId: string;
-  serviceId: string;
+  businessLineId: string;
   name: string;
-  currency: Currency;
   estimatedValue: string;
   expectedCloseDate: string;
   probability: string;
@@ -62,7 +59,7 @@ const validate = (v: FormValues, lockedToNote: boolean): FieldErrors => {
   if (v.note.trim().length > OPPORTUNITY_NOTE_MAX) errors.note = `Keep the note to ${OPPORTUNITY_NOTE_MAX} characters or fewer.`;
   if (lockedToNote) return errors;
   if (!v.contactId) errors.contactId = 'Choose an interviewed contact.';
-  if (!v.serviceId) errors.serviceId = 'Choose the service they would buy.';
+  if (!v.businessLineId) errors.businessLineId = 'Choose the service they would buy.';
   if (v.name.trim().length > OPPORTUNITY_NAME_MAX) errors.name = `Keep the name to ${OPPORTUNITY_NAME_MAX} characters or fewer.`;
   const value = Number(v.estimatedValue);
   if (!v.estimatedValue || !Number.isFinite(value) || value <= 0) errors.estimatedValue = 'Enter an estimated value above zero.';
@@ -82,9 +79,8 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
   const canAssign = role === 'SUPER_ADMIN' || role === 'ADMIN';
   const [values, setValues] = useState<FormValues>({
     contactId: deal?.contactId ?? fixedContact?.id ?? '',
-    serviceId: deal?.serviceId ?? '',
+    businessLineId: deal?.businessLineId ?? '',
     name: deal?.name ?? '',
-    currency: deal?.currency ?? 'THB',
     estimatedValue: deal ? String(deal.estimatedValue) : '',
     expectedCloseDate: deal?.expectedCloseDate ?? addDaysISO(todayISO(), 60),
     probability: deal?.probability != null ? String(deal.probability) : '',
@@ -96,9 +92,8 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
   const contacts = useContactOptions();
-  const services = useServiceOptions();
+  const services = useBusinessLineOptions();
   const owners = useUserOptions();
-  const rate = useExchangeRate();
   const history = useStageHistory(deal?.id);
   const create = useCreateOpportunity();
   const update = useUpdateOpportunity();
@@ -108,7 +103,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     setValues((prev) => ({ ...prev, [field]: e.target.value }));
-    if (field === 'serviceId' || field === 'contactId') setDuplicateWarning(null);
+    if (field === 'businessLineId' || field === 'contactId') setDuplicateWarning(null);
   };
 
   // Interviewed, open contacts this user may add deals for.
@@ -120,8 +115,6 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
   const ownerId = values.ownerId || deal?.ownerId || selectedContact?.ownerId || user?.id || '';
 
   const valueNumber = Number(values.estimatedValue);
-  const thbPreview =
-    values.currency === 'USD' && valueNumber > 0 && rate.data ? formatThb(valueNumber * rate.data.usdToThb) : null;
   const stageForChance = deal?.stage ?? 'QUALIFIED';
 
   const applyServerErrors = (error: Error) => {
@@ -153,9 +146,8 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
           input: locked
             ? { note }
             : {
-                serviceId: values.serviceId,
+                businessLineId: values.businessLineId,
                 name: values.name.trim() || null,
-                currency: values.currency,
                 estimatedValue: valueNumber,
                 expectedCloseDate: values.expectedCloseDate,
                 probability: values.probability ? Number(values.probability) : null,
@@ -170,9 +162,8 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     create.mutate(
       {
         contactId: values.contactId,
-        serviceId: values.serviceId,
+        businessLineId: values.businessLineId,
         name: values.name.trim() || null,
-        currency: values.currency,
         estimatedValue: valueNumber,
         expectedCloseDate: values.expectedCloseDate,
         probability: values.probability ? Number(values.probability) : null,
@@ -225,16 +216,11 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
             <div className="space-y-1 rounded-lg bg-[var(--background)] px-3 py-2.5 text-sm text-[var(--text)]">
               <div className="flex items-center gap-2">
                 <StageBadge stage={deal.stage} />
-                <span className="font-semibold tabular-nums">
-                  {formatMoney(deal.finalValue ?? deal.estimatedValue, deal.currency)}
-                </span>
-                {deal.currency === 'USD' && deal.exchangeRate && (
-                  <span className="text-xs text-[var(--text-secondary)]">at {deal.exchangeRate} THB/USD</span>
-                )}
+                <span className="font-semibold tabular-nums">{formatMoney(deal.value)}</span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 {deal.stage === 'WON' ? 'Signed' : 'Lost'} {formatISODate(deal.closedDate)}
-                {deal.lostReason && ` · ${LOST_REASON_LABELS[deal.lostReason]}`} · {deal.serviceName} · {deal.ownerName}
+                {deal.lostReason && ` · ${LOST_REASON_LABELS[deal.lostReason]}`} · {deal.businessLineName} · {deal.ownerName}
               </p>
               <p className="text-xs text-[var(--text-secondary)]">Won and lost deals are locked. You can still update the note.</p>
             </div>
@@ -273,12 +259,12 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                 }
               </FieldShell>
 
-              <FieldShell label="Service" required error={fieldErrors.serviceId}>
+              <FieldShell label="Service" required error={fieldErrors.businessLineId}>
                 {({ inputId, describedBy, invalid }) => (
                   <select
                     id={inputId}
-                    value={values.serviceId}
-                    onChange={set('serviceId')}
+                    value={values.businessLineId}
+                    onChange={set('businessLineId')}
                     disabled={services.isLoading}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
@@ -291,6 +277,9 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                         {s.name}
                       </option>
                     ))}
+                    {deal && !(services.data ?? []).some((s) => s.id === deal.businessLineId) && (
+                      <option value={deal.businessLineId}>{deal.businessLineName}</option>
+                    )}
                   </select>
                 )}
               </FieldShell>
@@ -329,41 +318,8 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                 )}
               </FieldShell>
 
-              <fieldset className="space-y-1.5">
-                <legend className="text-sm font-semibold text-[var(--text)]">
-                  Currency<span className="ml-0.5 text-[var(--status-overdue-text)]" aria-hidden="true">*</span>
-                </legend>
-                <div className="flex gap-2">
-                  {CURRENCIES.map((c) => (
-                    <label
-                      key={c}
-                      className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition ${
-                        values.currency === c
-                          ? 'border-[var(--btn-primary)] bg-[var(--tag-bg)] text-[var(--tag-text)]'
-                          : 'border-[var(--border)] text-[var(--text)] hover:bg-[var(--background)]'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="currency"
-                        value={c}
-                        checked={values.currency === c}
-                        onChange={() => setValues((prev) => ({ ...prev, currency: c }))}
-                        className="sr-only"
-                      />
-                      {c === 'THB' ? 'THB (฿)' : 'USD ($)'}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-
               <div className="grid gap-4 sm:grid-cols-2">
-                <FieldShell
-                  label={`Estimated value (${values.currency})`}
-                  required
-                  hint={thbPreview ? `≈ ${thbPreview} at ${rate.data?.usdToThb} THB/USD` : undefined}
-                  error={fieldErrors.estimatedValue}
-                >
+                <FieldShell label="Estimated value (USD)" required error={fieldErrors.estimatedValue}>
                   {({ inputId, describedBy, invalid }) => (
                     <input
                       id={inputId}
@@ -373,7 +329,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                       step="any"
                       value={values.estimatedValue}
                       onChange={set('estimatedValue')}
-                      placeholder={values.currency === 'THB' ? 'e.g. 1500000' : 'e.g. 45000'}
+                      placeholder="e.g. 45000"
                       aria-invalid={invalid}
                       aria-describedby={describedBy}
                       aria-required

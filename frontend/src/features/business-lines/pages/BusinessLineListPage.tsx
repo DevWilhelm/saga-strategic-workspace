@@ -112,10 +112,10 @@ export const BusinessLineListPage: React.FC = () => {
         id: editingLine.id,
         data: values,
       });
-      setActionFeedback(`Business line "${values.name}" updated successfully.`);
+      setActionFeedback(`Service "${values.name}" updated successfully.`);
     } else {
       await createMutation.mutateAsync(values);
-      setActionFeedback(`Business line "${values.name}" created successfully.`);
+      setActionFeedback(`Service "${values.name}" created successfully.`);
     }
   };
 
@@ -130,9 +130,9 @@ export const BusinessLineListPage: React.FC = () => {
     try {
       await toggleStatusMutation.mutateAsync(statusConfirmTarget.id);
       const nextStatus = statusConfirmTarget.status === 'ACTIVE' ? 'deactivated' : 'activated';
-      setActionFeedback(`Business line "${statusConfirmTarget.name}" has been ${nextStatus}.`);
+      setActionFeedback(`Service "${statusConfirmTarget.name}" has been ${nextStatus}.`);
     } catch (err) {
-      console.error('Failed to toggle business line status:', err);
+      console.error('Failed to toggle service status:', err);
       setActionFeedback('Failed to update status. Please try again.');
     } finally {
       setStatusConfirmTarget(null);
@@ -168,7 +168,7 @@ export const BusinessLineListPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2.5">
             <h1 style={{ color: 'var(--text)' }} className="text-xl sm:text-2xl font-bold tracking-tight">
-              Business Lines
+              Services
             </h1>
             {data && (
               <span
@@ -198,7 +198,7 @@ export const BusinessLineListPage: React.FC = () => {
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-95 transition-opacity shadow-xs cursor-pointer self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
-            <span>New Business Line</span>
+            <span>New Service</span>
           </button>
         )}
       </div>
@@ -215,16 +215,16 @@ export const BusinessLineListPage: React.FC = () => {
         <LoadingSkeleton />
       ) : isError ? (
         <ErrorState
-          message={(error as Error)?.message || 'An unexpected error occurred while fetching business lines.'}
+          message={(error as Error)?.message || 'An unexpected error occurred while fetching services.'}
           onRetry={() => refetch()}
         />
       ) : !data || data.content.length === 0 ? (
         <EmptyState
-          title="No Business Lines Found"
+          title="No Services Found"
           description={
             filters.q || filters.status || filters.hasDealSide
-              ? 'No business lines match your active filter criteria. Try adjusting or clearing your filters.'
-              : 'No business lines configured yet. Click "New Business Line" to create the first line.'
+              ? 'No services match your active filter criteria. Try adjusting or clearing your filters.'
+              : 'No services configured yet. Click "New Service" to create the first one.'
           }
         />
       ) : (
@@ -259,8 +259,8 @@ export const BusinessLineListPage: React.FC = () => {
         isOpen={Boolean(statusConfirmTarget)}
         title={
           statusConfirmTarget?.status === 'ACTIVE'
-            ? 'Deactivate Business Line?'
-            : 'Activate Business Line?'
+            ? 'Deactivate Service?'
+            : 'Activate Service?'
         }
         message={
           statusConfirmTarget?.status === 'ACTIVE'

@@ -342,8 +342,8 @@ export const AccountTable: React.FC<AccountTableProps> = ({
       >
         {/* Count string */}
         <div style={{ color: 'var(--text-secondary)' }}>
-          Showing <span className="font-semibold text-slate-900">{startItem}-{endItem}</span> of{' '}
-          <span className="font-semibold text-slate-900">{totalElements}</span>
+          Showing <span className="font-semibold text-slate-900 dark:text-slate-100">{startItem}-{endItem}</span> of{' '}
+          <span className="font-semibold text-slate-900 dark:text-slate-100">{totalElements}</span>
         </div>
 
         {/* Page Size & Navigation Controls */}
@@ -378,7 +378,7 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                 borderColor: 'var(--btn-secondary-border)',
                 color: page <= 0 ? 'var(--text-secondary)' : 'var(--btn-secondary-text)',
               }}
-              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Previous Page"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -396,7 +396,7 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                 borderColor: 'var(--btn-secondary-border)',
                 color: page >= totalPages - 1 ? 'var(--text-secondary)' : 'var(--btn-secondary-text)',
               }}
-              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Next Page"
             >
               <ChevronRight className="w-4 h-4" />

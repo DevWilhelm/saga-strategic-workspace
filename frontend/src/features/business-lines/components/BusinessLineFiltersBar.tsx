@@ -67,7 +67,7 @@ export const BusinessLineFiltersBar: React.FC<BusinessLineFiltersBarProps> = ({
                 setSearchTerm('');
                 onFilterChange({ q: undefined, page: 0 });
               }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-4 h-4" />
@@ -121,7 +121,7 @@ export const BusinessLineFiltersBar: React.FC<BusinessLineFiltersBarProps> = ({
                 color: 'var(--status-overdue-text)',
                 backgroundColor: 'var(--surface)',
               }}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium hover:bg-red-50 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border text-xs sm:text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer transition-colors"
               title="Reset all filters"
             >
               <RotateCcw className="w-3.5 h-3.5" />

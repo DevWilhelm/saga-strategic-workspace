@@ -3,7 +3,6 @@ import type { PageResponse } from '../types/common';
 import type {
   ChangeStageDTO,
   CreateOpportunityDTO,
-  ExchangeRate,
   Opportunity,
   OpportunityFilters,
   OpportunityListParams,
@@ -13,7 +12,7 @@ import type {
   UpdateOpportunityDTO,
 } from '../types/opportunity';
 
-// Pipeline deals and the USD→THB rate (docs/pipeline-api-contract.md).
+// Pipeline deals, valued in USD (docs/pipeline-api-contract.md).
 
 const filterParams = (filters: OpportunityFilters & { closedWithinDays?: number }) => {
   const params = new URLSearchParams();
@@ -74,17 +73,6 @@ export const opportunitiesApi = {
 
   getHistory: async (id: string): Promise<StageHistoryEntry[]> => {
     const response = await apiClient.get<StageHistoryEntry[]>(`/opportunities/${id}/history`);
-    return response.data;
-  },
-
-  getExchangeRate: async (): Promise<ExchangeRate> => {
-    const response = await apiClient.get<ExchangeRate>('/settings/exchange-rate');
-    return response.data;
-  },
-
-  // PUT /api/settings/exchange-rate (pipeline.settings)
-  setExchangeRate: async (usdToThb: number): Promise<ExchangeRate> => {
-    const response = await apiClient.put<ExchangeRate>('/settings/exchange-rate', { usdToThb });
     return response.data;
   },
 };

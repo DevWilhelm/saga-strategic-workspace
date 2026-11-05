@@ -38,7 +38,7 @@ const validate = (input: Partial<ServiceInput>, ownId?: string) => {
 
   const lower = name.toLowerCase();
   if (mockStore.services.some((c) => c.id !== ownId && c.name.toLowerCase() === lower)) {
-    return conflictError('name', `A service named '${name}' already exists.`);
+    return conflictError('name', `An industry named '${name}' already exists.`);
   }
   return null;
 };
@@ -86,7 +86,7 @@ export const serviceHandlers = [
   // POST /api/services
   http.post('*/api/services', async ({ request }) => {
     await delay(350);
-    const denied = requireLookupManage('services');
+    const denied = requireLookupManage('industries');
     if (denied) return denied;
 
     const input = (await request.json().catch(() => ({}))) as Partial<ServiceInput>;
@@ -106,7 +106,7 @@ export const serviceHandlers = [
   // PUT /api/services/:id
   http.put('*/api/services/:id', async ({ request, params }) => {
     await delay(350);
-    const denied = requireLookupManage('services');
+    const denied = requireLookupManage('industries');
     if (denied) return denied;
 
     const id = String(params.id);
@@ -127,7 +127,7 @@ export const serviceHandlers = [
   // PATCH /api/services/:id/status
   http.patch('*/api/services/:id/status', async ({ request, params }) => {
     await delay(300);
-    const denied = requireLookupManage('services');
+    const denied = requireLookupManage('industries');
     if (denied) return denied;
 
     const id = String(params.id);

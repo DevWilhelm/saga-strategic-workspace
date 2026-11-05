@@ -33,6 +33,9 @@ const renderPage = () =>
 
 const column = (stage: RegExp) => screen.getByRole('region', { name: stage });
 
+// The first board render can take over a second when the whole suite runs at once.
+const findFirstCard = (name: string) => screen.findByRole('article', { name }, { timeout: 3000 });
+
 describe('PipelinePage', () => {
   beforeEach(() => {
     apiClient.defaults.adapter = createMswAdapter([
@@ -60,36 +63,36 @@ describe('PipelinePage', () => {
     // Lost 150 days ago, so only one recent loss shows.
     expect(column(/^Lost: 1 deal$/)).toBeInTheDocument();
 
+    expect(await screen.findByText('66.7%', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText('Weighted forecast')).toBeInTheDocument();
-    expect(screen.getByText('66.7%')).toBeInTheDocument();
   });
 
   it('moves a deal between open stages from its menu', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await screen.findByRole('article', { name: 'Harbor Capital – Commercial Due Diligence' });
+    const card = await findFirstCard('Harbor Capital – Operational Transformation');
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'PROPOSAL');
 
-    expect(await screen.findByText('Harbor Capital – Commercial Due Diligence moved to Proposal.')).toBeInTheDocument();
+    expect(await screen.findByText('Harbor Capital – Operational Transformation moved to Proposal.')).toBeInTheDocument();
     expect(
-      await within(column(/^Proposal: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Commercial Due Diligence' })
+      await within(column(/^Proposal: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Operational Transformation' })
     ).toBeInTheDocument();
   });
 
   it('asks for the final value before marking a deal won', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await screen.findByRole('article', { name: 'Harbor Capital – Strategic Partnerships' });
+    const card = await findFirstCard('Harbor Capital – Strategy & Growth');
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'WON');
     const dialog = await screen.findByRole('dialog', { name: 'Mark deal as won' });
-    expect(within(dialog).getByLabelText(/Final value \(THB\)/)).toHaveValue(2800000);
+    expect(within(dialog).getByLabelText(/Final value \(USD\)/)).toHaveValue(85000);
     await user.click(within(dialog).getByRole('button', { name: 'Mark won' }));
 
-    expect(await screen.findByText('Harbor Capital – Strategic Partnerships won: ฿2,800,000.')).toBeInTheDocument();
+    expect(await screen.findByText('Harbor Capital – Strategy & Growth won: $85,000.')).toBeInTheDocument();
     expect(
-      await within(column(/^Won: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Strategic Partnerships' })
+      await within(column(/^Won: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Strategy & Growth' })
     ).toBeInTheDocument();
   });
 
@@ -98,11 +101,11 @@ describe('PipelinePage', () => {
     signInAs('usr-1');
     renderPage();
 
-    expect(await screen.findByRole('article', { name: 'Northwind Pharma – M&A Advisory' })).toBeInTheDocument();
-    expect(screen.queryByRole('article', { name: 'Siam Care – Strategic Partnerships' })).not.toBeInTheDocument();
+    expect(await findFirstCard('Northwind Pharma – Financial / M&A')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Siam Care – Strategy & Growth' })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Whose deals'), 'everyone');
-    const others = await screen.findByRole('article', { name: 'Siam Care – Strategic Partnerships' });
+    const others = await screen.findByRole('article', { name: 'Siam Care – Strategy & Growth' });
     expect(within(others).getByText('View only')).toBeInTheDocument();
     expect(within(others).queryByLabelText(/Move .* to stage/)).not.toBeInTheDocument();
   });

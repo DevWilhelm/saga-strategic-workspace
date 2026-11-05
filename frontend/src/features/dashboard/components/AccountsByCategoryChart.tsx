@@ -13,9 +13,11 @@ import { WidgetContainer } from '../../../components/common/WidgetContainer';
 import { useAccountsByCategory } from '../hooks/useAccountsByCategory';
 
 const BUSINESS_LINE_COLORS: Record<string, string> = {
-  'Healthcare': 'var(--business-healthcare)',
-  'Financial Advisory': 'var(--business-financial)',
-  'Networking & Partnerships': 'var(--business-networking)',
+  'Strategy & Growth': 'var(--business-healthcare)',
+  'Financial / M&A': 'var(--business-financial)',
+  'Digital Transformation': '#0284C7',
+  'Operational Transformation': 'var(--business-networking)',
+  'Customized Services': '#7C3AED',
 };
 
 interface TooltipPayloadItem {
@@ -55,8 +57,8 @@ export const AccountsByCategoryChart: React.FC = () => {
 
   return (
     <WidgetContainer
-      title="Accounts by Category"
-      subtitle="Portfolio volume across consulting practice lines"
+      title="Accounts by Service"
+      subtitle="Portfolio volume across SAGASIA services"
       headerAction={
         <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
           <Layers className="h-3.5 w-3.5 text-[var(--link)]" />

@@ -320,7 +320,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
               type="button"
               onClick={handleRequestClose}
               disabled={isSubmitting}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
               aria-label="Close dialog"
             >
               <X className="w-5 h-5" />
@@ -434,7 +434,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
 
                   {isParsing ? (
                     <div className="flex flex-col items-center gap-3">
-                      <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+                      <Loader2 className="w-10 h-10 animate-spin text-blue-600 dark:text-blue-400" />
                       <p className="text-sm font-medium">Analyzing spreadsheet structure...</p>
                       <p style={{ color: 'var(--text-secondary)' }} className="text-xs">
                         Reading sheets, UTF-8 encoded text, and validating column headers
@@ -442,12 +442,12 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                     </div>
                   ) : (
                     <>
-                      <div className="p-3.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 mb-3 group-hover:scale-105 transition-transform">
+                      <div className="p-3.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 mb-3 group-hover:scale-105 transition-transform">
                         <Upload className="w-8 h-8" />
                       </div>
                       <p className="text-base font-semibold">
                         Drag and drop your spreadsheet here, or{' '}
-                        <span className="text-blue-600 underline">browse</span>
+                        <span className="text-blue-600 dark:text-blue-400 underline">browse</span>
                       </p>
                       <p style={{ color: 'var(--text-secondary)' }} className="text-xs mt-1.5 max-w-md">
                         Supported file types: <span className="font-medium text-slate-700 dark:text-slate-300">.xlsx, .xlsm, .xlsb, .xls, .ods, .csv, .tsv</span>
@@ -468,7 +468,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border"
                 >
                   <div className="flex items-start gap-3">
-                    <FileSpreadsheet className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                    <FileSpreadsheet className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div>
                       <p className="text-sm font-semibold">Need the official import template?</p>
                       <p style={{ color: 'var(--text-secondary)' }} className="text-xs">
@@ -489,9 +489,9 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-semibold shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0"
                   >
                     {isDownloadingTemplate ? (
-                      <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                      <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                     ) : (
-                      <Download className="w-4 h-4 text-slate-500" />
+                      <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     )}
                     <span>Download Template</span>
                   </button>
@@ -625,7 +625,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                         value="SKIP"
                         checked={duplicatePolicy === 'SKIP'}
                         onChange={() => setDuplicatePolicy('SKIP')}
-                        className="text-blue-600 cursor-pointer"
+                        className="text-blue-600 dark:text-blue-400 cursor-pointer"
                       />
                       <span>Skip it</span>
                     </label>
@@ -636,7 +636,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                         value="ALLOW"
                         checked={duplicatePolicy === 'ALLOW'}
                         onChange={() => setDuplicatePolicy('ALLOW')}
-                        className="text-blue-600 cursor-pointer"
+                        className="text-blue-600 dark:text-blue-400 cursor-pointer"
                       />
                       <span>Import anyway</span>
                     </label>
@@ -650,8 +650,8 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                     onClick={() => setActiveTab('ALL')}
                     className={`px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors ${
                       activeTab === 'ALL'
-                        ? 'border-blue-600 text-blue-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-700'
+                        ? 'border-blue-600 text-blue-600 dark:text-blue-400'
+                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                     }`}
                   >
                     All ({computedRows.length})
@@ -661,8 +661,8 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                     onClick={() => setActiveTab('ERRORS')}
                     className={`px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors ${
                       activeTab === 'ERRORS'
-                        ? 'border-red-600 text-red-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-700'
+                        ? 'border-red-600 text-red-600 dark:text-red-400'
+                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                     }`}
                   >
                     Errors ({validationResult.counts.errors})
@@ -672,8 +672,8 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                     onClick={() => setActiveTab('DUPLICATES')}
                     className={`px-3 py-1.5 text-xs font-semibold border-b-2 transition-colors ${
                       activeTab === 'DUPLICATES'
-                        ? 'border-amber-600 text-amber-600'
-                        : 'border-transparent text-slate-500 hover:text-slate-700'
+                        ? 'border-amber-600 text-amber-600 dark:text-amber-400'
+                        : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'
                     }`}
                   >
                     Duplicates ({validationResult.counts.duplicates})
@@ -706,9 +706,9 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                         <th className="px-3 py-2">Row</th>
                         <th className="px-3 py-2">Status</th>
                         <th className="px-3 py-2">Account Name</th>
-                        <th className="px-3 py-2">Business Line</th>
-                        <th className="px-3 py-2">Category</th>
                         <th className="px-3 py-2">Service</th>
+                        <th className="px-3 py-2">Category</th>
+                        <th className="px-3 py-2">Industry</th>
                         <th className="px-3 py-2">Tier</th>
                         <th className="px-3 py-2">Issues / Notes</th>
                       </tr>
@@ -729,7 +729,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                                 : ''
                             }`}
                           >
-                            <td className="px-3 py-2 font-mono font-medium text-slate-500">
+                            <td className="px-3 py-2 font-mono font-medium text-slate-500 dark:text-slate-400">
                               {row.rowNumber}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap">
@@ -761,7 +761,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                               {row.raw['Category*'] || row.raw.Category || '-'}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap">
-                              {row.raw['Service*'] || row.raw.Service || '-'}
+                              {row.raw['Industry*'] || row.raw.Industry || '-'}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap">
                               {row.data.tier}
@@ -798,7 +798,7 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
             {/* ------------------------------------------------------------- */}
             {step === 'RESULT' && importResponse && (
               <div className="space-y-6 py-4 text-center">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center mx-auto">
+                <div className="w-14 h-14 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
 
@@ -854,9 +854,9 @@ export const AccountImportDialog: React.FC<AccountImportDialogProps> = ({
                       className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold shadow-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                     >
                       {isDownloadingErrorReport ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                        <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                       ) : (
-                        <Download className="w-4 h-4 text-slate-500" />
+                        <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       )}
                       <span>Download Error Report (.xlsx)</span>
                     </button>

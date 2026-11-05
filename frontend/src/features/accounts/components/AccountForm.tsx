@@ -196,7 +196,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
         }}
         className="p-6 rounded-xl border shadow-xs space-y-5"
       >
-        <h3 style={{ color: 'var(--text)' }} className="text-base font-bold pb-2 border-b border-slate-100">
+        <h3 style={{ color: 'var(--text)' }} className="text-base font-bold pb-2 border-b border-slate-100 dark:border-slate-700">
           Core Profile & Ownership
         </h3>
 
@@ -289,7 +289,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
           {/* Business Line (Required) */}
           <div>
             <label style={{ color: 'var(--text)' }} className="block text-xs font-semibold uppercase mb-1">
-              Business Line <span className="text-red-500">*</span>
+              Service <span className="text-red-500">*</span>
             </label>
             <select
               {...register('businessLineId')}
@@ -301,7 +301,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
               }}
               className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none cursor-pointer disabled:opacity-50"
             >
-              <option value="">Select Business Line...</option>
+              <option value="">Select Service...</option>
               {allLineOptions.map((line) => (
                 <option key={line.id} value={line.id}>
                   {line.name}
@@ -407,7 +407,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
           {/* Service (Required) */}
           <div>
             <label style={{ color: 'var(--text)' }} className="block text-xs font-semibold uppercase mb-1">
-              Mandate Service <span className="text-red-500">*</span>
+              Industry <span className="text-red-500">*</span>
             </label>
             <select
               {...register('serviceId')}
@@ -418,7 +418,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
               }}
               className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none cursor-pointer"
             >
-              <option value="">Select Service...</option>
+              <option value="">Select Industry...</option>
               {lookups?.services.map((srv) => (
                 <option key={srv.id} value={srv.id}>
                   {srv.name}
@@ -488,7 +488,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
         }}
         className="p-6 rounded-xl border shadow-xs space-y-5"
       >
-        <h3 style={{ color: 'var(--text)' }} className="text-base font-bold pb-2 border-b border-slate-100">
+        <h3 style={{ color: 'var(--text)' }} className="text-base font-bold pb-2 border-b border-slate-100 dark:border-slate-700">
           Engagement Details & Metadata
         </h3>
 
@@ -655,7 +655,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
             borderColor: 'var(--btn-secondary-border)',
             color: 'var(--btn-secondary-text)',
           }}
-          className="px-4 py-2.5 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors cursor-pointer"
+          className="px-4 py-2.5 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
           Cancel
         </Link>

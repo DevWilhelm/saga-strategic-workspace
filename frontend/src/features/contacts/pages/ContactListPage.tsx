@@ -348,9 +348,9 @@ export const ContactListPage: React.FC = () => {
                 title="Download Excel Import Template"
               >
                 {isDownloadingTemplate ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                 ) : (
-                  <Download className="w-4 h-4 text-slate-500" />
+                  <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 )}
                 <span>Template</span>
               </button>
@@ -368,7 +368,7 @@ export const ContactListPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium shadow-2xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 title="Import contacts from spreadsheet"
               >
-                <Upload className="w-4 h-4 text-slate-500" />
+                <Upload className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 <span>Import</span>
               </button>
             )}
@@ -418,9 +418,9 @@ export const ContactListPage: React.FC = () => {
                       className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
                     >
                       {isDownloadingTemplate ? (
-                        <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+                        <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
                       ) : (
-                        <Download className="w-4 h-4 text-slate-500" />
+                        <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       )}
                       <span>Download Template</span>
                     </button>
@@ -436,7 +436,7 @@ export const ContactListPage: React.FC = () => {
                       style={{ color: 'var(--text)' }}
                       className="w-full flex items-center gap-2 px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
-                      <Upload className="w-4 h-4 text-slate-500" />
+                      <Upload className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       <span>Import Contacts</span>
                     </button>
                   )}
@@ -455,7 +455,7 @@ export const ContactListPage: React.FC = () => {
                         className="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
                       >
                         <span className="flex items-center gap-2">
-                          <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                          <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           <span>Excel (.xlsx)</span>
                         </span>
                       </button>
@@ -467,7 +467,7 @@ export const ContactListPage: React.FC = () => {
                         className="w-full flex items-center justify-between px-3.5 py-2 text-sm text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
                       >
                         <span className="flex items-center gap-2">
-                          <Download className="w-4 h-4 text-slate-500" />
+                          <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                           <span>CSV (.csv)</span>
                         </span>
                       </button>

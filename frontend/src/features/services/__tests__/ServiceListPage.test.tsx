@@ -34,41 +34,41 @@ describe('ServiceListPage', () => {
   it('lists the services from the mock store by name', async () => {
     renderPage();
 
-    expect(await screen.findByText('Commercial Due Diligence')).toBeInTheDocument();
-    expect(screen.getByText('Showing 1–4 of 4')).toBeInTheDocument();
+    expect(await screen.findByText('Automotive & Mobility')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–6 of 6')).toBeInTheDocument();
     const [, firstRow] = screen.getAllByRole('row');
-    expect(firstRow).toHaveTextContent('Commercial Due Diligence');
+    expect(firstRow).toHaveTextContent('Automotive & Mobility');
     expect(firstRow).toHaveTextContent('Active');
   });
 
   it('searches by name', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Commercial Due Diligence');
+    await screen.findByText('Automotive & Mobility');
 
-    await user.type(screen.getByLabelText('Search services'), 'market');
+    await user.type(screen.getByLabelText('Search industries'), 'energy');
 
-    await waitFor(() => expect(screen.queryByText('Commercial Due Diligence')).not.toBeInTheDocument());
-    expect(screen.getByText('Cross-Border Market Entry')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Automotive & Mobility')).not.toBeInTheDocument());
+    expect(screen.getByText('Energy & Renewables')).toBeInTheDocument();
   });
 
   it('checks the form, reports a duplicate, then adds a service the Accounts form can use', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Commercial Due Diligence');
+    await screen.findByText('Automotive & Mobility');
 
-    await user.click(screen.getByRole('button', { name: 'Add service' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add service' });
-    const submit = within(dialog).getByRole('button', { name: 'Add service' });
+    await user.click(screen.getByRole('button', { name: 'Add industry' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add industry' });
+    const submit = within(dialog).getByRole('button', { name: 'Add industry' });
 
     await user.click(submit);
-    expect(within(dialog).getByText('Enter a service name.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Enter an industry name.')).toBeInTheDocument();
 
     const name = within(dialog).getByLabelText(/Name/);
-    await user.type(name, 'strategic partnerships');
+    await user.type(name, 'consumer & retail');
     await user.click(submit);
     expect(
-      await within(dialog).findByText("A service named 'strategic partnerships' already exists.")
+      await within(dialog).findByText("An industry named 'consumer & retail' already exists.")
     ).toBeInTheDocument();
 
     await user.clear(name);
@@ -83,14 +83,14 @@ describe('ServiceListPage', () => {
   it('deactivates a service after confirmation', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Strategic Partnerships');
+    await screen.findByText('Consumer & Retail');
 
-    await user.click(screen.getByRole('button', { name: 'Deactivate Strategic Partnerships' }));
-    const dialog = screen.getByRole('dialog', { name: 'Deactivate service?' });
+    await user.click(screen.getByRole('button', { name: 'Deactivate Consumer & Retail' }));
+    const dialog = screen.getByRole('dialog', { name: 'Deactivate industry?' });
     await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Strategic Partnerships is now inactive.');
-    const row = await screen.findByRole('row', { name: /Strategic Partnerships/ });
+    expect(await screen.findByRole('status')).toHaveTextContent('Consumer & Retail is now inactive.');
+    const row = await screen.findByRole('row', { name: /Consumer & Retail/ });
     await waitFor(() => expect(within(row).getByText('Inactive')).toBeInTheDocument());
   });
 
@@ -98,14 +98,14 @@ describe('ServiceListPage', () => {
     actAs('usr-1'); // MEMBER: no lookup.manage
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Commercial Due Diligence');
+    await screen.findByText('Automotive & Mobility');
 
-    await user.click(screen.getByRole('button', { name: 'Edit Commercial Due Diligence' }));
-    const dialog = screen.getByRole('dialog', { name: 'Edit service' });
+    await user.click(screen.getByRole('button', { name: 'Edit Automotive & Mobility' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit industry' });
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'You do not have permission to manage services.'
+      'You do not have permission to manage industries.'
     );
   });
 });
