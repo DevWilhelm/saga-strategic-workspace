@@ -24,6 +24,7 @@ import { SubCategoryListPage } from './features/sub-categories/pages/SubCategory
 import { ServiceListPage } from './features/services/pages/ServiceListPage';
 import { FollowUpListPage } from './features/follow-ups/pages/FollowUpListPage';
 import { FileListPage } from './features/files/pages/FileListPage';
+import { PipelinePage } from './features/pipeline/pages/PipelinePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {

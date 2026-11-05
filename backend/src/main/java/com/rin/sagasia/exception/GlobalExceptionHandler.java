@@ -45,7 +45,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex) {
         log.warn("Access denied: {}", ex.getMessage());
-        return buildResponse(HttpStatus.FORBIDDEN, "Forbidden", "Access denied");
+        String msg = (ex.getMessage() != null && !ex.getMessage().isBlank()
+                && !ex.getMessage().equalsIgnoreCase("Access Denied")
+                && !ex.getMessage().equalsIgnoreCase("Access is denied"))
+                ? ex.getMessage() : "Access denied";
+        return buildResponse(HttpStatus.FORBIDDEN, "Forbidden", msg);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -63,7 +67,37 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessConflictException.class)
     public ResponseEntity<Map<String, Object>> handleConflict(BusinessConflictException ex) {
         log.warn("Conflict: {}", ex.getMessage());
-        return buildResponse(HttpStatus.CONFLICT, "Conflict", ex.getMessage());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("error", "Conflict");
+        body.put("message", ex.getMessage());
+        body.put("timestamp", Instant.now().toString());
+        if (ex.getField() != null) {
+            body.put("field", ex.getField());
+            body.put("errors", java.util.List.of(Map.of("field", ex.getField(), "message", ex.getMessage())));
+        }
+        if (ex.getAffectedAccounts() != null) {
+            body.put("affectedAccounts", ex.getAffectedAccounts());
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
+    @ExceptionHandler(FieldValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleFieldValidation(FieldValidationException ex) {
+        log.warn("Validation error for field '{}': {}", ex.getField(), ex.getMessage());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("error", "Bad Request");
+        body.put("message", "Validation failed for account payload");
+        body.put("timestamp", Instant.now().toString());
+        body.put("errors", java.util.List.of(Map.of("field", ex.getField(), "message", ex.getMessage())));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<Map<String, Object>> handleBusinessRule(BusinessRuleException ex) {
+        log.warn("Business rule violation: {}", ex.getMessage());
+        return buildResponse(HttpStatus.UNPROCESSABLE_ENTITY, "Unprocessable Entity", ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -72,7 +106,15 @@ public class GlobalExceptionHandler {
                 .map(fe -> fe.getField() + ": " + (fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "invalid"))
                 .collect(Collectors.joining(", "));
         log.warn("Validation failed: {}", errors);
-        return buildResponse(HttpStatus.BAD_REQUEST, "Bad Request", errors);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", HttpStatus.BAD_REQUEST.value());
+        body.put("error", "Bad Request");
+        body.put("message", errors);
+        body.put("timestamp", Instant.now().toString());
+        body.put("errors", ex.getBindingResult().getFieldErrors().stream()
+                .map(fe -> Map.of("field", fe.getField(), "message", fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "invalid"))
+                .toList());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

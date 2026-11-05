@@ -1,0 +1,293 @@
+package com.rin.sagasia;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rin.sagasia.dto.LoginRequest;
+import com.rin.sagasia.entity.*;
+import com.rin.sagasia.enums.*;
+import com.rin.sagasia.repository.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.time.LocalDate;
+
+import static org.hamcrest.Matchers.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@DirtiesContext
+class DashboardControllerIntegrationTests {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private FollowUpRepository followUpRepository;
+
+    @Autowired
+    private ContactRepository contactRepository;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private CategoryRepository categoryRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private String token;
+    private User testUser;
+    private Category testCategory;
+    private Account testAccount;
+    private Contact testContactHot;
+    private Contact testContactWarm;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        this.mockMvc = MockMvcBuilders
+                .webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
+        this.objectMapper.findAndRegisterModules();
+
+        followUpRepository.deleteAll();
+        contactRepository.deleteAll();
+        accountRepository.deleteAll();
+        categoryRepository.deleteAll();
+
+        testUser = userRepository.findByEmail("admin@test.com").orElseGet(() ->
+                userRepository.save(User.builder()
+                        .name("Administrator")
+                        .email("admin@test.com")
+                        .password(passwordEncoder.encode("Test@123"))
+                        .role(Role.ADMIN)
+                        .status(UserStatus.ACTIVE)
+                        .build())
+        );
+
+        MvcResult loginResult = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("admin@test.com", "Test@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        token = objectMapper.readTree(loginResult.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        testCategory = categoryRepository.save(Category.builder()
+                .name("Healthcare")
+                .description("Healthcare sector")
+                .status(CommonStatus.ACTIVE)
+                .build());
+
+        testAccount = accountRepository.save(Account.builder()
+                .name("Kyoto Biopharma")
+                .country("Japan")
+                .businessLine("Healthcare")
+                .category(testCategory)
+                .tier(Tier.TIER_1)
+                .dealSide(DealSide.BUY_SIDE)
+                .owner(testUser)
+                .status(AccountStatus.ACTIVE)
+                .build());
+
+        testContactHot = contactRepository.save(Contact.builder()
+                .name("Dr. Kenji Sato")
+                .company(testAccount)
+                .tier(Tier.TIER_1)
+                .relationshipStatus(RelationshipStatus.HOT)
+                .status(ContactStatus.ACTIVE)
+                .owner(testUser)
+                .targetRole("Chief Scientific Officer")
+                .email("kenji@kyotobio.jp")
+                .isClosed(false)
+                .createdDate(LocalDate.now().minusDays(10))
+                .build());
+
+        testContactWarm = contactRepository.save(Contact.builder()
+                .name("Yuki Tanaka")
+                .company(testAccount)
+                .tier(Tier.TIER_2)
+                .relationshipStatus(RelationshipStatus.WARM)
+                .status(ContactStatus.ACTIVE)
+                .owner(testUser)
+                .targetRole("Director of BD")
+                .email("yuki@kyotobio.jp")
+                .isClosed(false)
+                .createdDate(LocalDate.now().minusDays(40))
+                .build());
+
+        // Overdue follow up for Dr. Kenji Sato
+        followUpRepository.save(FollowUp.builder()
+                .contact(testContactHot)
+                .owner(testUser)
+                .action("Partnership discussion follow-up")
+                .dueDate(LocalDate.now().minusDays(2))
+                .lastContactedDate(LocalDate.now().minusDays(6))
+                .build());
+
+        // Upcoming follow up for Yuki Tanaka
+        followUpRepository.save(FollowUp.builder()
+                .contact(testContactWarm)
+                .owner(testUser)
+                .action("Send proposal draft")
+                .dueDate(LocalDate.now().plusDays(3))
+                .lastContactedDate(LocalDate.now().minusDays(35))
+                .build());
+    }
+
+    @AfterEach
+    void tearDown() {
+        followUpRepository.deleteAll();
+        contactRepository.deleteAll();
+        accountRepository.deleteAll();
+        categoryRepository.deleteAll();
+    }
+
+    @Test
+    void testGetKpis() throws Exception {
+        mockMvc.perform(get("/api/dashboard/kpis")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(1)))
+                .andExpect(jsonPath("$.peopleNamed", is(2)))
+                .andExpect(jsonPath("$.meetings", is(1))) // 1 HOT contact
+                .andExpect(jsonPath("$.overdueCount", is(1))); // 1 overdue follow up
+    }
+
+    @Test
+    void testGetOutreachFunnel() throws Exception {
+        mockMvc.perform(get("/api/dashboard/funnel")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(4)))
+                .andExpect(jsonPath("$[0].stage", is("TO_CONTACT")))
+                .andExpect(jsonPath("$[0].count", is(2)))
+                .andExpect(jsonPath("$[1].stage", is("CONNECTED")))
+                .andExpect(jsonPath("$[2].stage", is("MESSAGED")))
+                .andExpect(jsonPath("$[3].stage", is("MEETINGS")))
+                .andExpect(jsonPath("$[3].count", is(1)));
+    }
+
+    @Test
+    void testGetFollowUps() throws Exception {
+        mockMvc.perform(get("/api/dashboard/follow-ups")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].status_category", is("OVERDUE")))
+                .andExpect(jsonPath("$[0].contact_name", is("Dr. Kenji Sato")))
+                .andExpect(jsonPath("$[0].company_name", is("Kyoto Biopharma")));
+    }
+
+    @Test
+    void testGetCharts() throws Exception {
+        mockMvc.perform(get("/api/dashboard/charts")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.relationshipTemperature", hasSize(3)))
+                .andExpect(jsonPath("$.accountsByTier", hasSize(3)))
+                .andExpect(jsonPath("$.dealSideDistribution", hasSize(2)))
+                .andExpect(jsonPath("$.dealSideDistribution[0].count", is(1))); // 1 BUY_SIDE
+    }
+
+    @Test
+    void testGetPriorityContacts() throws Exception {
+        mockMvc.perform(get("/api/dashboard/priority-contacts")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1))) // Only Dr. Kenji Sato is TIER_1 and open
+                .andExpect(jsonPath("$[0].name", is("Dr. Kenji Sato")))
+                .andExpect(jsonPath("$[0].tier", is("TIER_1")))
+                .andExpect(jsonPath("$[0].relationship_status", is("HOT")));
+    }
+
+    @Test
+    void testGetRecentAccounts() throws Exception {
+        mockMvc.perform(get("/api/dashboard/recent-accounts")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].name", is("Kyoto Biopharma")))
+                .andExpect(jsonPath("$[0].category", is("Healthcare")));
+    }
+
+    @Test
+    void testGetFilterOptions() throws Exception {
+        mockMvc.perform(get("/api/dashboard/filter-options")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.businessLines", hasItem("Healthcare")))
+                .andExpect(jsonPath("$.countries", hasItem("Japan")))
+                .andExpect(jsonPath("$.tiers", hasSize(3)))
+                .andExpect(jsonPath("$.dealSides", hasSize(2)));
+    }
+
+    @Test
+    void testGetStaleContacts() throws Exception {
+        mockMvc.perform(get("/api/dashboard/stale-contacts")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$[0].reason", is("OVER_30_DAYS"))); // Yuki Tanaka last contacted 35 days ago
+    }
+
+    @Test
+    void testGetAccountsByCategory() throws Exception {
+        mockMvc.perform(get("/api/dashboard/accounts-by-category")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$[0].category", is("Healthcare")))
+                .andExpect(jsonPath("$[0].count", is(1)));
+    }
+
+    @Test
+    void testGetAccountsPerOwner() throws Exception {
+        mockMvc.perform(get("/api/dashboard/accounts-per-owner")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$[0].account_count", is(1)))
+                .andExpect(jsonPath("$[0].overdue_count", is(1)));
+    }
+
+    @Test
+    void testFilterParams_CountryFilter() throws Exception {
+        // Querying for Singapore returns 0 accounts
+        mockMvc.perform(get("/api/dashboard/kpis?country=Singapore")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(0)))
+                .andExpect(jsonPath("$.peopleNamed", is(0)));
+
+        // Querying for Japan returns 1 account
+        mockMvc.perform(get("/api/dashboard/kpis?country=Japan")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(1)));
+    }
+}

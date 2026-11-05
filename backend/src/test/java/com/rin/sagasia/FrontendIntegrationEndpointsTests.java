@@ -336,7 +336,7 @@ class FrontendIntegrationEndpointsTests {
                 Tier.TIER_1,
                 null,
                 null, // null status
-                null,
+                DealSide.BUY_SIDE,
                 null,
                 "SOURCE-01",
                 null,

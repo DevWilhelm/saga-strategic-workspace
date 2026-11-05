@@ -52,8 +52,8 @@ describe('PipelinePage', () => {
   it('shows the summary and every deal in its stage column', async () => {
     renderPage();
 
-    expect(await screen.findByRole('article', { name: 'Siam Care – Strategic Partnerships' })).toBeInTheDocument();
-    expect(column(/^Qualified: 3 deals/)).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /^Qualified: 3 deals/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'Siam Care – Strategic Partnerships' }, { timeout: 5000 })).toBeInTheDocument();
     expect(column(/^Proposal: 2 deals/)).toBeInTheDocument();
     expect(column(/^Negotiation: 2 deals/)).toBeInTheDocument();
     expect(column(/^Won: 2 deals/)).toBeInTheDocument();

@@ -40,9 +40,22 @@ erDiagram
     CATEGORY ||--o{ ACCOUNT : "classifies"
     SUB_CATEGORY ||--o{ ACCOUNT : "classifies"
     SERVICE ||--o{ ACCOUNT : "is assigned to"
+    BUSINESS_LINE ||--o{ ACCOUNT : "defines line & deal side"
     
     ACCOUNT ||--o{ CONTACT : "has"
     CONTACT ||--o{ FOLLOW_UP : "has"
+
+    BUSINESS_LINE {
+        UUID id PK
+        string name UK
+        string description
+        enum status "ACTIVE, INACTIVE"
+        boolean has_deal_side
+        UUID created_by FK
+        date created_date
+        UUID updated_by FK
+        date updated_date
+    }
 
     USER {
         UUID id PK
@@ -357,6 +370,17 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 | `PATCH` | `/api/services/{id}/status` | `ADMIN`, `SUPER_ADMIN` | Updates service status. | `200 OK` |
 | `DELETE` | `/api/services/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a service by UUID. | `204 No Content` |
 
+### Business Line Management (`/api/business-lines/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `GET` | `/api/business-lines` | `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of business lines with search (`q`), filters (`status`, `hasDealSide`), and `accountCount`. | `200 OK` |
+| `GET` | `/api/business-lines/options` | Authenticated | Returns active business lines for dropdowns and forms (`id`, `name`, `hasDealSide`). | `200 OK` |
+| `GET` | `/api/business-lines/{id}` | `ADMIN`, `SUPER_ADMIN` | Retrieves a single business line by UUID with `accountCount`. | `200 OK` |
+| `POST` | `/api/business-lines` | `ADMIN`, `SUPER_ADMIN` | Creates a new business line. Validates case-insensitive unique name (409 Conflict). | `201 Created` |
+| `PUT` | `/api/business-lines/{id}` | `ADMIN`, `SUPER_ADMIN` | Updates business line. If disabling `hasDealSide` when accounts have `dealSide != null`, returns 409 Conflict with `affectedAccounts` unless `confirmClearDealSide: true`. | `200 OK` |
+| `PATCH` | `/api/business-lines/{id}/status` | `ADMIN`, `SUPER_ADMIN` | Updates business line status (`ACTIVE` / `INACTIVE`). | `200 OK` |
+
 ### Account Management (`/api/accounts/**`)
 
 | Method | Endpoint | Access | Summary | Status |
@@ -398,6 +422,42 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 | `GET` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Retrieves a single follow-up by UUID. | `200 OK` |
 | `PUT` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates follow-up schedule, period, action, or remarks. | `200 OK` |
 | `DELETE` | `/api/follow-ups/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a follow-up record by UUID. | `204 No Content` |
+
+### Pipeline (Opportunity) Management (`/api/opportunities/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `POST` | `/api/opportunities` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new pipeline opportunity (starts in `QUALIFIED`, creates stage history). | `201 Created` |
+| `GET` | `/api/opportunities` | Authenticated | Returns a paginated list of opportunities with filters (`q`, `stage`, `ownerId`, `businessLineId`, `serviceId`, `accountId`, `contactId`, `closedWithinDays`, `sort`). | `200 OK` |
+| `GET` | `/api/opportunities/board` | Authenticated | Returns visual Kanban board with 5 stage columns, aggregated THB valuations, and items. | `200 OK` |
+| `GET` | `/api/opportunities/summary` | Authenticated | Returns summary metrics: open deals, pipeline THB, weighted THB, win rate, and stale deals count. | `200 OK` |
+| `GET` | `/api/opportunities/{id}` | Authenticated | Retrieves single opportunity details by UUID. | `200 OK` |
+| `PATCH` | `/api/opportunities/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates opportunity fields (excluding stage). Won/Lost deals allow only note update. | `200 OK` |
+| `POST` | `/api/opportunities/{id}/stage` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Transitions opportunity stage with stage-specific rules (`WON` locks exchange rate and requires `finalValue` & `closedDate`, `LOST` requires `lostReason`). Reopening requires Admin. | `200 OK` |
+| `GET` | `/api/opportunities/{id}/history` | Authenticated | Retrieves reverse-chronological list of stage transitions. | `200 OK` |
+| `DELETE` | `/api/opportunities/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Permanently deletes an opportunity and its history. | `204 No Content` |
+
+### Settings Management (`/api/settings/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `GET` | `/api/settings/exchange-rate` | Authenticated | Retrieves current USD to THB global exchange rate. | `200 OK` |
+| `PUT` | `/api/settings/exchange-rate` | `ADMIN`, `SUPER_ADMIN` | Updates USD to THB conversion rate (1.0 to 1000.0). | `200 OK` |
+
+### Executive Dashboard Analytics (`/api/dashboard/**`)
+
+| Method | Endpoint | Access | Summary | Status |
+|---|---|---|---|---|
+| `GET` | `/api/dashboard/kpis` | Authenticated | Returns executive KPI card numbers: total accounts, people named, meetings (HOT relationship), overdue follow-ups. | `200 OK` |
+| `GET` | `/api/dashboard/funnel` | Authenticated | Returns 4-stage outreach funnel counts and conversion percentages (`TO_CONTACT`, `CONNECTED`, `MESSAGED`, `MEETINGS`). | `200 OK` |
+| `GET` | `/api/dashboard/follow-ups` | Authenticated | Returns scheduled follow-ups categorized as `OVERDUE`, `TODAY`, or `THIS_WEEK`. | `200 OK` |
+| `GET` | `/api/dashboard/charts` | Authenticated | Returns chart datasets: relationship temperature, accounts by tier, and deal side distribution. | `200 OK` |
+| `GET` | `/api/dashboard/priority-contacts` | Authenticated | Returns top Tier 1 contacts prioritized by follow-up urgency and relationship temperature. | `200 OK` |
+| `GET` | `/api/dashboard/recent-accounts` | Authenticated | Returns recently active and modified accounts. | `200 OK` |
+| `GET` | `/api/dashboard/filter-options` | Authenticated | Returns metadata for dashboard dropdown filters (business lines, owners, tiers, deal sides, countries). | `200 OK` |
+| `GET` | `/api/dashboard/stale-contacts` | Authenticated | Returns contacts without follow-up or without interaction in over 30 days. | `200 OK` |
+| `GET` | `/api/dashboard/accounts-by-category` | Authenticated | Returns accounts grouped by industry/category. | `200 OK` |
+| `GET` | `/api/dashboard/accounts-per-owner` | Authenticated | Returns accounts managed and overdue follow-up counts per owner. | `200 OK` |
 
 ---
 
@@ -477,6 +537,18 @@ The test suite runs with `@ActiveProfiles("test")` configured in [`src/test/reso
     17. FollowUp get by ID, paginated listing, by-contact & by-owner filters.
     18. FollowUp update (`200 OK`).
     19. Cascaded delete verification across FollowUp, Contact, Account, Service, SubCategory, and Category.
+  - `BusinessLineControllerIntegrationTests` (11 tests):
+    1. Paginated listing of business lines requires `ADMIN` / `SUPER_ADMIN` (MEMBER returns `403 Forbidden`).
+    2. Active options dropdown accessible by all authenticated users including `MEMBER`.
+    3. Business line detail retrieval with account count.
+    4. Successful business line creation with unique name.
+    5. Rejection of duplicate business line name case-insensitively (`409 Conflict`).
+    6. Updating business line details (name, description, status).
+    7. Preventing deal-side disabling when existing accounts have dealSide set without confirmation (`409 Conflict` returning `affectedAccounts`).
+    8. Cascading deal-side nullification when disabling deal-side with `confirmClearDealSide: true`.
+    9. Status toggling between `ACTIVE` and `INACTIVE` (`200 OK`).
+    10. Enforcing mandatory deal-side when account is assigned to a business line with `hasDealSide == true` (`400 Bad Request`).
+    11. Enforcing prohibited deal-side when account is assigned to a business line with `hasDealSide == false` (`400 Bad Request`).
 
 Execute all tests anytime using:
 ```bash
