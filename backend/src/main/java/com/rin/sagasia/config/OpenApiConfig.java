@@ -36,10 +36,14 @@ public class OpenApiConfig {
                                 - **User Management (CRUD)**: Admin-only CRUD operations for managing CRM system users (`/api/users/**`).
                                 - **Category Management (CRUD)**: Industry and account categories (`/api/categories/**`).
                                 - **Sub-Category Management (CRUD)**: Sub-categories linked to categories (`/api/sub-categories/**`).
+                                - **Business Line Management (CRUD)**: Master operational sectors, active dropdown lookups, and deal-side rules (`/api/business-lines/**`).
                                 - **Service Management (CRUD)**: CRM offerings and services (`/api/services/**`).
                                 - **Account Management (CRUD)**: Company / client accounts, deal sides, and ownership (`/api/accounts/**`).
                                 - **Contact Management (CRUD)**: Key decision makers and company contacts (`/api/contacts/**`).
+                                - **Opportunity Pipeline (CRUD)**: Opportunity deals, kanban board, summaries, and stage transitions (`/api/opportunities/**`).
+                                - **Settings & Rates**: System settings and currency exchange rates (`/api/settings/**`).
                                 - **Follow-Up Management (CRUD)**: Follow-up schedules, logs, and action items (`/api/follow-ups/**`).
+                                - **Executive Dashboard Analytics**: KPIs, funnel, follow-ups, and portfolio distributions (`/api/dashboard/**`).
                                 
                                 #### Authentication Workflow:
                                 1. Call `POST /api/auth/login` with your registered email and password.
@@ -55,6 +59,9 @@ public class OpenApiConfig {
                                 .name("Proprietary")
                                 .url("https://sagasia.com")))
                 .servers(List.of(
+                        new Server()
+                                .url("/")
+                                .description("Default Server URL"),
                         new Server()
                                 .url("http://localhost:" + serverPort)
                                 .description("Local Development Server")

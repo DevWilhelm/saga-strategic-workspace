@@ -34,6 +34,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, canManage
           return (
             <section
               key={column.stage}
+              role="region"
               aria-label={`${STAGE_LABELS[column.stage]}: ${column.count} ${column.count === 1 ? 'deal' : 'deals'}`}
               onDragOver={(e) => {
                 if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;

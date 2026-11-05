@@ -35,6 +35,12 @@ build/
 # Environment variables
 .env
 
+# Uploaded files
+uploads/
+
 # Environment variables
 .env
+
+# Uploaded files
+uploads/
 

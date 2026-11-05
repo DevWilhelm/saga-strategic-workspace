@@ -1,0 +1,21 @@
+package com.rin.sagasia.repository;
+
+import com.rin.sagasia.entity.Opportunity;
+import com.rin.sagasia.enums.OpportunityStage;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+@Repository
+public interface OpportunityRepository extends JpaRepository<Opportunity, UUID>, JpaSpecificationExecutor<Opportunity> {
+    List<Opportunity> findByAccountId(UUID accountId);
+    List<Opportunity> findByAccountIdOrderByExpectedCloseDateAsc(UUID accountId);
+    List<Opportunity> findByContactId(UUID contactId);
+    boolean existsByAccountIdAndServiceIdAndStageIn(UUID accountId, UUID serviceId, Collection<OpportunityStage> stages);
+    List<Opportunity> findByOwnerId(UUID ownerId);
+}
+

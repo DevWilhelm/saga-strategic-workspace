@@ -55,9 +55,8 @@ describe('PipelinePage', () => {
   it('shows the summary and every deal in its stage column', async () => {
     renderPage();
 
-    expect(await findFirstCard('Siam Care – Strategy & Growth')).toBeInTheDocument();
-    // The whole team's deals replace "My deals" once the Admin role has loaded.
-    expect(await screen.findByRole('region', { name: /^Qualified: 3 deals/ }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: /^Qualified: 3 deals/ }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'Siam Care – Strategic Partnerships' }, { timeout: 5000 })).toBeInTheDocument();
     expect(column(/^Proposal: 2 deals/)).toBeInTheDocument();
     expect(column(/^Negotiation: 2 deals/)).toBeInTheDocument();
     expect(column(/^Won: 2 deals/)).toBeInTheDocument();

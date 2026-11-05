@@ -27,6 +27,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.rin.sagasia.entity.BusinessLine;
+import com.rin.sagasia.exception.FieldValidationException;
+import com.rin.sagasia.repository.BusinessLineRepository;
 import java.util.UUID;
 
 @org.springframework.stereotype.Service
@@ -41,6 +44,8 @@ public class AccountServiceImpl implements AccountService {
     private final ContactRepository contactRepository;
     private final FollowUpRepository followUpRepository;
     private final AccountNoteRepository accountNoteRepository;
+    private final com.rin.sagasia.repository.OpportunityRepository opportunityRepository;
+    private final BusinessLineRepository businessLineRepository;
 
     @Override
     @Transactional
@@ -60,6 +65,22 @@ public class AccountServiceImpl implements AccountService {
                 .createdDate(request.createdDate() != null ? request.createdDate() : LocalDate.now())
                 .updatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now())
                 .build();
+
+        if (request.businessLine() != null && !request.businessLine().isBlank()) {
+            BusinessLine bl = businessLineRepository.findByNameIgnoreCase(request.businessLine().trim()).orElse(null);
+            if (bl != null) {
+                account.setBusinessLineEntity(bl);
+                if (Boolean.TRUE.equals(bl.getHasDealSide())) {
+                    if (request.dealSide() == null) {
+                        throw new FieldValidationException("dealSide", "Deal side is required for this business line");
+                    }
+                } else {
+                    if (request.dealSide() != null) {
+                        throw new FieldValidationException("dealSide", "Deal side is not allowed for this business line");
+                    }
+                }
+            }
+        }
 
         if (request.categoryId() != null) {
             Category category = categoryRepository.findById(request.categoryId())
@@ -116,11 +137,17 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional(readOnly = true)
     public AccountLookupsResponse getAccountLookups(UserPrincipal principal) {
-        List<String> businessLines = List.of(
-                "Healthcare",
-                "Financial Advisory",
-                "Networking & Partnerships"
-        );
+        List<String> businessLines = businessLineRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
+                .stream()
+                .map(BusinessLine::getName)
+                .toList();
+        if (businessLines.isEmpty()) {
+            businessLines = List.of(
+                    "Healthcare",
+                    "Financial Advisory",
+                    "Networking & Partnerships"
+            );
+        }
 
         List<LookupOptionResponse> categories = categoryRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE)
                 .stream()
@@ -261,7 +288,18 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional(readOnly = true)
     public List<AccountDealResponse> getAccountDeals(UUID accountId) {
-        return List.of();
+        if (!accountRepository.existsById(accountId)) {
+            throw new ResourceNotFoundException("Account not found with id: " + accountId);
+        }
+        return opportunityRepository.findByAccountIdOrderByExpectedCloseDateAsc(accountId).stream()
+                .map(opp -> new AccountDealResponse(
+                        opp.getId().toString(),
+                        opp.getAccount().getId().toString(),
+                        opp.getName(),
+                        opp.getStage().name(),
+                        opp.getFinalValue() != null ? opp.getFinalValue().longValue() : (opp.getEstimatedValue() != null ? opp.getEstimatedValue().longValue() : 0L)
+                ))
+                .toList();
     }
 
     @Override
@@ -292,6 +330,22 @@ public class AccountServiceImpl implements AccountService {
         account.setFundInfo(request.fundInfo());
         account.setNote(request.note());
         account.setUpdatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now());
+
+        if (request.businessLine() != null && !request.businessLine().isBlank()) {
+            BusinessLine bl = businessLineRepository.findByNameIgnoreCase(request.businessLine().trim()).orElse(null);
+            if (bl != null) {
+                account.setBusinessLineEntity(bl);
+                if (Boolean.TRUE.equals(bl.getHasDealSide())) {
+                    if (request.dealSide() == null) {
+                        throw new FieldValidationException("dealSide", "Deal side is required for this business line");
+                    }
+                } else {
+                    if (request.dealSide() != null) {
+                        throw new FieldValidationException("dealSide", "Deal side is not allowed for this business line");
+                    }
+                }
+            }
+        }
 
         if (request.categoryId() != null) {
             Category category = categoryRepository.findById(request.categoryId())
