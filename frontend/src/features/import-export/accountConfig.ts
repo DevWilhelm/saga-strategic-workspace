@@ -21,7 +21,7 @@ export const accountImportExportConfig: ImportExportConfig<Account> = {
       'Keep the top header row intact; column order should follow the template.',
       'Maximum 500 data accounts per import file.',
       'Required columns are marked with an asterisk (*).',
-      'Categories, sub-categories, services, and owners are matched against system records.',
+      'Categories, sub-categories, industries, and owners are matched against system records.',
     ],
   },
 };

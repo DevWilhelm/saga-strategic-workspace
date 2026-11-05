@@ -17,21 +17,19 @@ export const BusinessLineDot: React.FC<BusinessLineDotProps> = ({
       ? businessLine.name
       : String(businessLine || '');
 
-  let dotColor = '#1BAE9E'; // Healthcare default fallback
+  let dotColor = '#64748B'; // Slate, for any other service
 
   const lower = lineName.toLowerCase();
-  if (lower.includes('healthcare')) {
+  if (lower.includes('strategy')) {
     dotColor = 'var(--business-healthcare)';
   } else if (lower.includes('financial')) {
     dotColor = 'var(--business-financial)';
-  } else if (lower.includes('network') || lower.includes('partner')) {
+  } else if (lower.includes('operation')) {
     dotColor = 'var(--business-networking)';
-  } else if (lower.includes('equity') || lower.includes('fund')) {
+  } else if (lower.includes('custom')) {
     dotColor = '#7C3AED'; // Distinct visible violet
-  } else if (lower.includes('tech') || lower.includes('digital')) {
+  } else if (lower.includes('digital')) {
     dotColor = '#0284C7'; // Distinct visible sky blue
-  } else if (lower.includes('infra')) {
-    dotColor = '#64748B'; // Slate
   }
 
   return (

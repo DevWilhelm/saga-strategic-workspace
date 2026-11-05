@@ -225,7 +225,7 @@ export const UserForm: React.FC<UserFormProps> = ({
         }}
         className="p-8 rounded-xl border shadow-xs text-center space-y-4"
       >
-        <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+        <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">
           <AlertCircle className="w-6 h-6" />
         </div>
         <h3 className="text-lg font-bold text-[var(--text)]">Super Admin Account Protected</h3>
@@ -252,7 +252,7 @@ export const UserForm: React.FC<UserFormProps> = ({
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
       {/* Top Banner Error if generic */}
       {serverErrors.form && (
-        <div className="flex items-center gap-2 rounded-xl bg-[var(--status-overdue-bg)] p-4 text-xs text-[var(--status-overdue-text)] border border-red-200">
+        <div className="flex items-center gap-2 rounded-xl bg-[var(--status-overdue-bg)] p-4 text-xs text-[var(--status-overdue-text)] border border-red-200 dark:border-red-900/60">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>{serverErrors.form}</span>
         </div>
@@ -282,7 +282,7 @@ export const UserForm: React.FC<UserFormProps> = ({
                 borderColor: 'var(--btn-secondary-border)',
                 color: 'var(--text)',
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border hover:bg-slate-50 transition-colors cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shadow-xs"
             >
               <KeyRound className="w-3.5 h-3.5 text-[var(--link)]" />
               <span>Reset Password</span>
@@ -466,7 +466,7 @@ export const UserForm: React.FC<UserFormProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -502,7 +502,7 @@ export const UserForm: React.FC<UserFormProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   >
                     {showConfirmPassword ? (
@@ -629,7 +629,7 @@ export const UserForm: React.FC<UserFormProps> = ({
                 borderColor: 'var(--border)',
                 backgroundColor: 'var(--background)',
               }}
-              className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer hover:bg-slate-50"
+              className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <input
                 type="radio"
@@ -650,7 +650,7 @@ export const UserForm: React.FC<UserFormProps> = ({
                 borderColor: 'var(--border)',
                 backgroundColor: 'var(--background)',
               }}
-              className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer hover:bg-slate-50"
+              className="flex items-start gap-3 p-3 rounded-lg border cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <input
                 type="radio"
@@ -684,7 +684,7 @@ export const UserForm: React.FC<UserFormProps> = ({
             borderColor: 'var(--btn-secondary-border)',
             color: 'var(--btn-secondary-text)',
           }}
-          className="px-5 py-2.5 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors cursor-pointer"
+          className="px-5 py-2.5 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
           Cancel
         </Link>

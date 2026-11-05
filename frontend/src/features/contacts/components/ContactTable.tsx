@@ -761,7 +761,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                         borderColor: 'var(--btn-secondary-border)',
                         color: 'var(--link)',
                       }}
-                      className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors"
+                      className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </Link>
@@ -777,7 +777,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                           borderColor: 'var(--btn-secondary-border)',
                           color: 'var(--text-secondary)',
                         }}
-                        className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors"
+                        className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                       >
                         <Pencil className="w-3.5 h-3.5" />
                       </Link>
@@ -811,9 +811,9 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                           borderColor: 'var(--btn-secondary-border)',
                           color: '#0d9488',
                         }}
-                        className="p-1.5 rounded-md border hover:bg-teal-50 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-md border hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+                        <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                       </button>
                     )}
 
@@ -829,7 +829,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                           borderColor: 'var(--btn-secondary-border)',
                           color: contact.isClosed ? 'var(--status-info-text)' : 'var(--text-secondary)',
                         }}
-                        className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                       >
                         <Archive className="w-3.5 h-3.5" />
                       </button>
@@ -904,7 +904,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
                     <button
                       type="button"
                       onClick={() => onMarkInterviewed?.(contact)}
-                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800 transition cursor-pointer"
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 dark:hover:bg-teal-950/40 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800 transition cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                       <span>Mark as Interviewed</span>

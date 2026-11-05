@@ -156,10 +156,10 @@ export const PipelinePage: React.FC = () => {
             </div>
             <div className="sm:w-48">
               <label htmlFor="pipeline-business-line" className="sr-only">
-                Business line
+                Service
               </label>
               <select id="pipeline-business-line" value={businessLineId} onChange={(e) => setBusinessLineId(e.target.value)} className={selectClass}>
-                <option value="">All business lines</option>
+                <option value="">All services</option>
                 {(businessLines.data ?? []).map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -169,10 +169,10 @@ export const PipelinePage: React.FC = () => {
             </div>
             <div className="sm:w-48">
               <label htmlFor="pipeline-service" className="sr-only">
-                Service
+                Industry
               </label>
               <select id="pipeline-service" value={serviceId} onChange={(e) => setServiceId(e.target.value)} className={selectClass}>
-                <option value="">All services</option>
+                <option value="">All industries</option>
                 {(services.data ?? []).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}

@@ -108,7 +108,7 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
         {stage === 'WON' && (
           <>
             <p className="text-sm text-[var(--text-secondary)]">
-              Won means the client signed and is buying {deal.serviceName}. Record what was agreed.
+              Won means the client signed and is buying {deal.businessLineName}. Record what was agreed.
             </p>
             <FieldShell
               label="Final value (USD)"

@@ -55,13 +55,13 @@ export interface Opportunity {
   accountName: string;
   contactId: string;
   contactName: string;
-  serviceId: string;
-  serviceName: string;
+  businessLineId: string; // shown as Service: what is being sold
+  businessLineName: string;
+  serviceId: string | null; // shown as Industry: read from the account
+  serviceName: string | null;
   ownerId: string;
   ownerName: string;
   ownerManagerId: string | null;
-  businessLineId: string | null;
-  businessLineName: string | null;
   dealSide: DealSide | null;
   stage: OpportunityStage;
   probability: number | null; // per-deal override; null = stage default
@@ -132,7 +132,7 @@ export interface PipelineSummary {
 
 export interface CreateOpportunityDTO {
   contactId: string;
-  serviceId: string;
+  businessLineId: string;
   name?: string | null;
   estimatedValue: number;
   expectedCloseDate: string;

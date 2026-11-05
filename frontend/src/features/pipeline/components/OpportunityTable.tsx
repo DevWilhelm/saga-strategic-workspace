@@ -84,7 +84,12 @@ export const OpportunityTable: React.FC<OpportunityTableProps> = ({ filters, can
     {
       key: 'service',
       header: 'Service',
-      render: (d) => <span className="text-[var(--text)]">{d.serviceName}</span>,
+      render: (d) => <span className="text-[var(--text)]">{d.businessLineName}</span>,
+    },
+    {
+      key: 'industry',
+      header: 'Industry',
+      render: (d) => <span className="text-[var(--text)]">{d.serviceName ?? '—'}</span>,
     },
     {
       key: 'value',

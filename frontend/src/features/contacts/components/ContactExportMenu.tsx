@@ -129,9 +129,9 @@ export const ContactExportMenu: React.FC<ContactExportMenuProps> = ({
         title={`Export ${totalCount} matching ${stage ? stageLabel.toLowerCase() + ' ' : ''}contacts as Excel`}
       >
         {isExporting ? (
-          <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
+          <Loader2 className="w-4 h-4 animate-spin text-slate-500 dark:text-slate-400" />
         ) : (
-          <Download className="w-4 h-4 text-slate-500" />
+          <Download className="w-4 h-4 text-slate-500 dark:text-slate-400" />
         )}
         <span>Export {stage ? `(${stageLabel})` : ''}</span>
       </button>
@@ -150,7 +150,7 @@ export const ContactExportMenu: React.FC<ContactExportMenuProps> = ({
         aria-label="Export options"
         aria-expanded={isOpen}
       >
-        <ChevronDown className="w-3.5 h-3.5 text-slate-500" />
+        <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
       </button>
 
       {/* Dropdown Menu */}

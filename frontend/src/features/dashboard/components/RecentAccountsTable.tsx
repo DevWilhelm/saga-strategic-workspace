@@ -30,9 +30,11 @@ export const RecentAccountsTable: React.FC<RecentAccountsTableProps> = ({ classN
   };
 
   const BUSINESS_LINE_COLORS: Record<string, string> = {
-    'Healthcare': 'var(--business-healthcare)',
-    'Financial Advisory': 'var(--business-financial)',
-    'Networking & Partnerships': 'var(--business-networking)',
+    'Strategy & Growth': 'var(--business-healthcare)',
+    'Financial / M&A': 'var(--business-financial)',
+    'Digital Transformation': '#0284C7',
+    'Operational Transformation': 'var(--business-networking)',
+    'Customized Services': '#7C3AED',
   };
 
   return (

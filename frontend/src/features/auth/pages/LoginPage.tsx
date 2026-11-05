@@ -61,7 +61,7 @@ export const LoginPage: React.FC = () => {
           </h2>
           <p className="text-sm leading-relaxed opacity-75">
             The strategic CRM for SAGASIA Consulting. Track every relationship, owner and next step across all
-            business lines.
+            services.
           </p>
         </div>
 

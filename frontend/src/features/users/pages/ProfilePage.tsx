@@ -333,7 +333,7 @@ export const ProfilePage: React.FC = () => {
       },
       {
         id: 'manage-lookups',
-        label: 'Manage categories, sub-categories and services',
+        label: 'Manage categories, sub-categories and industries',
         isAllowed: canManageLookups,
       },
       {
@@ -486,7 +486,7 @@ export const ProfilePage: React.FC = () => {
                       borderColor: 'var(--btn-secondary-border)',
                       color: 'var(--btn-secondary-text)',
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <span>Change photo</span>
@@ -501,7 +501,7 @@ export const ProfilePage: React.FC = () => {
                         borderColor: 'var(--border)',
                         color: 'var(--status-overdue-text)',
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border hover:bg-red-50 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>Remove photo</span>
@@ -690,7 +690,7 @@ export const ProfilePage: React.FC = () => {
                       borderColor: 'var(--btn-secondary-border)',
                       color: 'var(--btn-secondary-text)',
                     }}
-                    className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     Discard changes
                   </button>
@@ -832,7 +832,7 @@ export const ProfilePage: React.FC = () => {
                   borderColor: 'var(--btn-secondary-border)',
                   color: 'var(--btn-secondary-text)',
                 }}
-                className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors shrink-0 cursor-pointer"
+                className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
               >
                 Change password
               </button>

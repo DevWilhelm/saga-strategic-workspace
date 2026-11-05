@@ -9,7 +9,7 @@ interface FilterContextType {
 }
 
 const defaultFilters: DashboardFilters = {
-  businessLine: 'All lines',
+  businessLine: 'All services',
   ownerId: 'ALL',
   tier: 'ALL',
   dealSide: 'ALL',

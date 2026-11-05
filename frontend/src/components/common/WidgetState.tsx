@@ -101,7 +101,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
             borderColor: 'var(--btn-secondary-border)',
             color: 'var(--btn-secondary-text)',
           }}
-          className="px-4 py-2 rounded-md font-medium text-sm border hover:bg-slate-50 cursor-pointer"
+          className="px-4 py-2 rounded-md font-medium text-sm border hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
         >
           {actionLabel}
         </button>

@@ -127,16 +127,16 @@ export function validateImportRows(
     const rawBusinessLine = getVal('businessLine');
     let matchedBusinessLine: BusinessLineSummary | null = null;
     if (!rawBusinessLine) {
-      errors.push({ field: 'businessLine', message: 'Business line is required' });
+      errors.push({ field: 'businessLine', message: 'Service is required' });
     } else {
       matchedBusinessLine = normalizeBusinessLine(rawBusinessLine, lookups);
       if (!matchedBusinessLine) {
         const defaultLines: BusinessLineSummary[] = [
-          { id: '1', name: 'Healthcare', hasDealSide: true },
-          { id: '2', name: 'Private Equity & Funds', hasDealSide: true },
-          { id: '3', name: 'Financial Advisory', hasDealSide: false },
-          { id: '4', name: 'Networking & Partnerships', hasDealSide: false },
-          { id: '5', name: 'Technology & Digital', hasDealSide: false },
+          { id: '1', name: 'Strategy & Growth', hasDealSide: false },
+          { id: '2', name: 'Financial / M&A', hasDealSide: true },
+          { id: '3', name: 'Digital Transformation', hasDealSide: false },
+          { id: '4', name: 'Operational Transformation', hasDealSide: false },
+          { id: '5', name: 'Customized Services', hasDealSide: false },
         ];
         matchedBusinessLine =
           defaultLines.find(
@@ -147,7 +147,7 @@ export function validateImportRows(
       if (!matchedBusinessLine) {
         errors.push({
           field: 'businessLine',
-          message: `Business line "${rawBusinessLine}" not found in active business lines`,
+          message: `Service "${rawBusinessLine}" not found in active services`,
         });
       }
     }
@@ -199,7 +199,7 @@ export function validateImportRows(
     const rawService = getVal('service');
     let matchedServiceId = '';
     if (!rawService) {
-      errors.push({ field: 'service', message: 'Service is required' });
+      errors.push({ field: 'service', message: 'Industry is required' });
     } else {
       const match = lookups?.services.find(
         (s) => s.name.trim().toLowerCase() === rawService.toLowerCase()
@@ -209,7 +209,7 @@ export function validateImportRows(
       } else {
         errors.push({
           field: 'service',
-          message: `Service "${rawService}" not found in system lookups`,
+          message: `Industry "${rawService}" not found in system lookups`,
         });
       }
     }
@@ -278,14 +278,14 @@ export function validateImportRows(
         if (!dealSide) {
           errors.push({
             field: 'dealSide',
-            message: 'Deal side is required for this business line',
+            message: 'Deal side is required for this service',
           });
         }
       } else {
         if (rawDealSide) {
           errors.push({
             field: 'dealSide',
-            message: 'Deal side is not used for this business line',
+            message: 'Deal side is not used for this service',
           });
         }
       }

@@ -9,7 +9,7 @@ import { getApiErrorInfo } from '../../../api/errors';
 import { useAuth } from '../../../context/AuthContext';
 import { canManageOpportunity } from '../../../lib/permissions';
 import { useUserOptions } from '../../users/hooks/useUsers';
-import { useServiceOptions } from '../../services/hooks/useServices';
+import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
 import { useCreateOpportunity, useStageHistory, useUpdateOpportunity } from '../hooks/usePipeline';
 import { formatMoney } from '../utils/pipelineMath';
@@ -39,13 +39,13 @@ interface OpportunityFormModalProps {
   onSaved: (deal: Opportunity, mode: 'created' | 'updated') => void;
 }
 
-const FIELDS = ['contactId', 'serviceId', 'name', 'estimatedValue', 'expectedCloseDate', 'probability', 'ownerId', 'note'] as const;
+const FIELDS = ['contactId', 'businessLineId', 'name', 'estimatedValue', 'expectedCloseDate', 'probability', 'ownerId', 'note'] as const;
 type Field = (typeof FIELDS)[number];
 type FieldErrors = Partial<Record<Field, string>>;
 
 interface FormValues {
   contactId: string;
-  serviceId: string;
+  businessLineId: string;
   name: string;
   estimatedValue: string;
   expectedCloseDate: string;
@@ -59,7 +59,7 @@ const validate = (v: FormValues, lockedToNote: boolean): FieldErrors => {
   if (v.note.trim().length > OPPORTUNITY_NOTE_MAX) errors.note = `Keep the note to ${OPPORTUNITY_NOTE_MAX} characters or fewer.`;
   if (lockedToNote) return errors;
   if (!v.contactId) errors.contactId = 'Choose an interviewed contact.';
-  if (!v.serviceId) errors.serviceId = 'Choose the service they would buy.';
+  if (!v.businessLineId) errors.businessLineId = 'Choose the service they would buy.';
   if (v.name.trim().length > OPPORTUNITY_NAME_MAX) errors.name = `Keep the name to ${OPPORTUNITY_NAME_MAX} characters or fewer.`;
   const value = Number(v.estimatedValue);
   if (!v.estimatedValue || !Number.isFinite(value) || value <= 0) errors.estimatedValue = 'Enter an estimated value above zero.';
@@ -79,7 +79,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
   const canAssign = role === 'SUPER_ADMIN' || role === 'ADMIN';
   const [values, setValues] = useState<FormValues>({
     contactId: deal?.contactId ?? fixedContact?.id ?? '',
-    serviceId: deal?.serviceId ?? '',
+    businessLineId: deal?.businessLineId ?? '',
     name: deal?.name ?? '',
     estimatedValue: deal ? String(deal.estimatedValue) : '',
     expectedCloseDate: deal?.expectedCloseDate ?? addDaysISO(todayISO(), 60),
@@ -92,7 +92,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
   const contacts = useContactOptions();
-  const services = useServiceOptions();
+  const services = useBusinessLineOptions();
   const owners = useUserOptions();
   const history = useStageHistory(deal?.id);
   const create = useCreateOpportunity();
@@ -103,7 +103,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     setValues((prev) => ({ ...prev, [field]: e.target.value }));
-    if (field === 'serviceId' || field === 'contactId') setDuplicateWarning(null);
+    if (field === 'businessLineId' || field === 'contactId') setDuplicateWarning(null);
   };
 
   // Interviewed, open contacts this user may add deals for.
@@ -146,7 +146,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
           input: locked
             ? { note }
             : {
-                serviceId: values.serviceId,
+                businessLineId: values.businessLineId,
                 name: values.name.trim() || null,
                 estimatedValue: valueNumber,
                 expectedCloseDate: values.expectedCloseDate,
@@ -162,7 +162,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     create.mutate(
       {
         contactId: values.contactId,
-        serviceId: values.serviceId,
+        businessLineId: values.businessLineId,
         name: values.name.trim() || null,
         estimatedValue: valueNumber,
         expectedCloseDate: values.expectedCloseDate,
@@ -220,7 +220,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 {deal.stage === 'WON' ? 'Signed' : 'Lost'} {formatISODate(deal.closedDate)}
-                {deal.lostReason && ` · ${LOST_REASON_LABELS[deal.lostReason]}`} · {deal.serviceName} · {deal.ownerName}
+                {deal.lostReason && ` · ${LOST_REASON_LABELS[deal.lostReason]}`} · {deal.businessLineName} · {deal.ownerName}
               </p>
               <p className="text-xs text-[var(--text-secondary)]">Won and lost deals are locked. You can still update the note.</p>
             </div>
@@ -259,12 +259,12 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                 }
               </FieldShell>
 
-              <FieldShell label="Service" required error={fieldErrors.serviceId}>
+              <FieldShell label="Service" required error={fieldErrors.businessLineId}>
                 {({ inputId, describedBy, invalid }) => (
                   <select
                     id={inputId}
-                    value={values.serviceId}
-                    onChange={set('serviceId')}
+                    value={values.businessLineId}
+                    onChange={set('businessLineId')}
                     disabled={services.isLoading}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
@@ -277,6 +277,9 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                         {s.name}
                       </option>
                     ))}
+                    {deal && !(services.data ?? []).some((s) => s.id === deal.businessLineId) && (
+                      <option value={deal.businessLineId}>{deal.businessLineName}</option>
+                    )}
                   </select>
                 )}
               </FieldShell>

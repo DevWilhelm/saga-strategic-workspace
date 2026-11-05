@@ -198,7 +198,7 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
                   style={{ color: 'var(--text)' }}
                   className="inline-flex items-center gap-1.5 font-medium hover:underline mt-0.5"
                 >
-                  <Phone className="w-3.5 h-3.5 text-slate-500" />
+                  <Phone className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                   {contact.phoneNo}
                 </a>
               ) : (
@@ -226,7 +226,7 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
           className="p-6 rounded-xl border shadow-2xs space-y-4"
         >
           <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border)' }}>
-            <LinkedInIcon className="w-4 h-4 text-[#0077b5]" />
+            <LinkedInIcon className="w-4 h-4 text-[#0077b5] dark:text-sky-400" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
               LinkedIn & Social Intelligence
             </h3>
@@ -251,7 +251,7 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
                   href={contact.linkedinProfileUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0077b5] hover:underline mt-1"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0077b5] dark:text-sky-400 hover:underline mt-1"
                 >
                   <span>Open LinkedIn Profile</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -283,7 +283,7 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
             {contact.note && (
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider block text-slate-500 mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider block text-slate-500 dark:text-slate-400 mb-1">
                   Profile Note:
                 </span>
                 <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">
@@ -294,7 +294,7 @@ export const ContactOverviewCard: React.FC<ContactOverviewCardProps> = ({ contac
 
             {contact.remark && (
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider block text-slate-500 mb-1">
+                <span className="text-xs font-bold uppercase tracking-wider block text-slate-500 dark:text-slate-400 mb-1">
                   Internal Remarks:
                 </span>
                 <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line leading-relaxed">

@@ -103,7 +103,7 @@ export const AccountNextActionCard: React.FC<AccountNextActionCardProps> = ({ ne
             {nextAction.action}
           </p>
           <p style={{ color: 'var(--text-secondary)' }} className="text-xs mt-0.5">
-            Assigned Contact: <span className="font-medium text-slate-800">{nextAction.contactName}</span>
+            Assigned Contact: <span className="font-medium text-slate-800 dark:text-slate-100">{nextAction.contactName}</span>
           </p>
         </div>
       </div>

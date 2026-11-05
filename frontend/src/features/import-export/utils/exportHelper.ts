@@ -71,10 +71,10 @@ export function mapAccountToExportRow(
 
   return {
     'Name*': acc.name || '',
-    'Business line*': businessLineName,
+    'Service*': businessLineName,
     'Category*': categoryName,
     'Sub-category': subCategoryName,
-    'Service*': serviceName,
+    'Industry*': serviceName,
     'Tier*': tierLabel,
     'Owner username': ownerUsername,
     'Deal side': dealSideLabel,
@@ -154,10 +154,10 @@ export async function buildAccountsXlsx(
   // Set friendly column widths
   ws['!cols'] = [
     { wch: 25 }, // Name*
-    { wch: 24 }, // Business line*
+    { wch: 24 }, // Service*
     { wch: 24 }, // Category*
     { wch: 24 }, // Sub-category
-    { wch: 24 }, // Service*
+    { wch: 24 }, // Industry*
     { wch: 15 }, // Tier*
     { wch: 20 }, // Owner username
     { wch: 16 }, // Deal side

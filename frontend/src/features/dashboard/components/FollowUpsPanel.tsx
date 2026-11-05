@@ -64,21 +64,21 @@ export const FollowUpsPanel: React.FC = () => {
                 ? 'bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)] font-bold shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text)]';
               badgeClass = isActive
-                ? 'bg-[var(--status-overdue-text)] text-white'
+                ? 'bg-[var(--status-overdue-text)] text-[var(--surface)]'
                 : 'bg-[var(--status-overdue-bg)] text-[var(--status-overdue-text)]';
             } else if (tab.id === 'TODAY') {
               activeClass = isActive
                 ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] font-bold shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text)]';
               badgeClass = isActive
-                ? 'bg-[var(--status-warning-text)] text-white'
+                ? 'bg-[var(--status-warning-text)] text-[var(--surface)]'
                 : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]';
             } else {
               activeClass = isActive
                 ? 'bg-[var(--status-info-bg)] text-[var(--status-info-text)] font-bold shadow-xs'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text)]';
               badgeClass = isActive
-                ? 'bg-[var(--status-info-text)] text-white'
+                ? 'bg-[var(--status-info-text)] text-[var(--surface)]'
                 : 'bg-[var(--status-info-bg)] text-[var(--status-info-text)]';
             }
 

@@ -72,9 +72,9 @@ export const UserTable: React.FC<UserTableProps> = ({
     const isActive = currentField === field;
     if (isActive) {
       return currentDirection === 'asc' ? (
-        <ArrowUp className="w-3.5 h-3.5 ml-1 text-slate-700 shrink-0" aria-hidden="true" />
+        <ArrowUp className="w-3.5 h-3.5 ml-1 text-slate-700 dark:text-slate-200 shrink-0" aria-hidden="true" />
       ) : (
-        <ArrowDown className="w-3.5 h-3.5 ml-1 text-slate-700 shrink-0" aria-hidden="true" />
+        <ArrowDown className="w-3.5 h-3.5 ml-1 text-slate-700 dark:text-slate-200 shrink-0" aria-hidden="true" />
       );
     }
     return (
@@ -167,7 +167,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('name')}
                 onKeyDown={(e) => handleKeyDown(e, 'name')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--btn-primary)]"
+                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--btn-primary)]"
               >
                 <div className="flex items-center">
                   User {renderSortIcon('name')}
@@ -204,7 +204,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                 tabIndex={0}
                 onClick={() => handleSort('updatedDate')}
                 onKeyDown={(e) => handleKeyDown(e, 'updatedDate')}
-                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--btn-primary)]"
+                className="py-3 px-4 cursor-pointer group hover:bg-slate-200/50 dark:hover:bg-slate-800/50 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[var(--btn-primary)]"
               >
                 <div className="flex items-center">
                   Updated {renderSortIcon('updatedDate')}
@@ -230,7 +230,7 @@ export const UserTable: React.FC<UserTableProps> = ({
               return (
                 <tr
                   key={usr.id}
-                  className="hover:bg-slate-50/75 transition-colors group"
+                  className="hover:bg-slate-50/75 dark:hover:bg-slate-800/75 transition-colors group"
                 >
                   {/* User Column */}
                   <td className="py-3.5 px-4">
@@ -329,7 +329,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                               borderColor: 'var(--btn-secondary-border)',
                               color: 'var(--text-secondary)',
                             }}
-                            className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors"
+                            className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                             title={isTargetSelf ? 'Edit My Profile' : 'Edit User'}
                             aria-label={`Edit ${usr.name}`}
                           >
@@ -345,7 +345,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                               borderColor: 'var(--btn-secondary-border)',
                               color: 'var(--text-secondary)',
                             }}
-                            className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                             title={isTargetSelf ? 'Change Password' : 'Reset Password'}
                             aria-label={`Reset password for ${usr.name}`}
                           >
@@ -366,7 +366,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                                     ? 'var(--status-overdue-text)'
                                     : 'var(--status-success-text)',
                               }}
-                              className="p-1.5 rounded-md border hover:bg-slate-100 transition-colors disabled:opacity-50 cursor-pointer"
+                              className="p-1.5 rounded-md border hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 cursor-pointer"
                               title={
                                 usr.status === 'ACTIVE'
                                   ? 'Deactivate User Account'
@@ -449,7 +449,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                 borderColor: 'var(--btn-secondary-border)',
                 color: page <= 0 ? 'var(--text-secondary)' : 'var(--btn-secondary-text)',
               }}
-              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Previous Page"
               aria-label="Previous page"
             >
@@ -468,7 +468,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                 borderColor: 'var(--btn-secondary-border)',
                 color: page >= totalPages - 1 ? 'var(--text-secondary)' : 'var(--btn-secondary-text)',
               }}
-              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
+              className="p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               title="Next Page"
               aria-label="Next page"
             >

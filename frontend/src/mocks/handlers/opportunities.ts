@@ -32,14 +32,14 @@ import type { FieldValidationError } from '../../types/account';
 
 // Pipeline deals (docs/pipeline-api-contract.md). Stored here, not in
 // mockStore, until the OPPORTUNITY table is agreed (DL-04). Accounts,
-// contacts, owners and services are read from mockStore so names stay in step.
+// contacts, owners, services and industries are read from mockStore so names stay in step.
 
 interface StoredOpportunity {
   id: string;
   name: string;
   accountId: string;
   contactId: string;
-  serviceId: string;
+  businessLineId: string;
   ownerId: string;
   stage: OpportunityStage;
   probability: number | null;
@@ -61,7 +61,7 @@ interface StoredOpportunity {
 interface SeedDeal {
   id: string;
   contactId: string;
-  serviceId: string;
+  businessLineId: string;
   stage: OpportunityStage;
   estimatedValue: number; // USD
   closeIn: number;
@@ -74,17 +74,17 @@ interface SeedDeal {
 }
 
 const SEED_DEALS: SeedDeal[] = [
-  { id: 'opp-001', contactId: 'cnt-001', serviceId: 'srv-partnerships', stage: 'PROPOSAL', estimatedValue: 105000, closeIn: 45, createdAgo: 30, stageAgo: 11, note: 'Board review in mid-December.' },
-  { id: 'opp-002', contactId: 'cnt-004', serviceId: 'srv-ma', stage: 'NEGOTIATION', estimatedValue: 380000, closeIn: 20, createdAgo: 60, stageAgo: 8, note: 'Negotiating the success-fee cap.' },
-  { id: 'opp-003', contactId: 'cnt-006', serviceId: 'srv-cdd', stage: 'QUALIFIED', estimatedValue: 36000, closeIn: 75, createdAgo: 9, stageAgo: 9 },
-  { id: 'opp-004', contactId: 'cnt-007', serviceId: 'srv-market-entry', stage: 'QUALIFIED', estimatedValue: 45000, closeIn: 60, createdAgo: 40, stageAgo: 40 },
-  { id: 'opp-005', contactId: 'cnt-009', serviceId: 'srv-cdd', stage: 'QUALIFIED', estimatedValue: 27000, closeIn: 90, createdAgo: 3, stageAgo: 3, probability: 30, note: 'Warm intro from the CFO; higher chance than usual.' },
-  { id: 'opp-006', contactId: 'cnt-010', serviceId: 'srv-ma', stage: 'PROPOSAL', estimatedValue: 120000, closeIn: 30, createdAgo: 50, stageAgo: 36 },
-  { id: 'opp-007', contactId: 'cnt-011', serviceId: 'srv-partnerships', stage: 'NEGOTIATION', estimatedValue: 85000, closeIn: 10, createdAgo: 70, stageAgo: 5 },
-  { id: 'opp-008', contactId: 'cnt-002', serviceId: 'srv-ma', stage: 'WON', estimatedValue: 120000, finalValue: 115000, closeIn: -12, createdAgo: 80, stageAgo: 12, note: 'Engagement letter signed.' },
-  { id: 'opp-009', contactId: 'cnt-008', serviceId: 'srv-market-entry', stage: 'WON', estimatedValue: 60000, finalValue: 55000, closeIn: -40, createdAgo: 95, stageAgo: 40 },
-  { id: 'opp-010', contactId: 'cnt-013', serviceId: 'srv-cdd', stage: 'LOST', estimatedValue: 45000, lostReason: 'COMPETITOR', closeIn: -20, createdAgo: 60, stageAgo: 20 },
-  { id: 'opp-011', contactId: 'cnt-005', serviceId: 'srv-partnerships', stage: 'LOST', estimatedValue: 30000, lostReason: 'TIMING', closeIn: -150, createdAgo: 200, stageAgo: 150 },
+  { id: 'opp-001', contactId: 'cnt-001', businessLineId: 'bl-strategy', stage: 'PROPOSAL', estimatedValue: 105000, closeIn: 45, createdAgo: 30, stageAgo: 11, note: 'Board review in mid-December.' },
+  { id: 'opp-002', contactId: 'cnt-004', businessLineId: 'bl-financial-ma', stage: 'NEGOTIATION', estimatedValue: 380000, closeIn: 20, createdAgo: 60, stageAgo: 8, note: 'Negotiating the success-fee cap.' },
+  { id: 'opp-003', contactId: 'cnt-006', businessLineId: 'bl-operations', stage: 'QUALIFIED', estimatedValue: 36000, closeIn: 75, createdAgo: 9, stageAgo: 9 },
+  { id: 'opp-004', contactId: 'cnt-007', businessLineId: 'bl-digital', stage: 'QUALIFIED', estimatedValue: 45000, closeIn: 60, createdAgo: 40, stageAgo: 40 },
+  { id: 'opp-005', contactId: 'cnt-009', businessLineId: 'bl-operations', stage: 'QUALIFIED', estimatedValue: 27000, closeIn: 90, createdAgo: 3, stageAgo: 3, probability: 30, note: 'Warm intro from the CFO; higher chance than usual.' },
+  { id: 'opp-006', contactId: 'cnt-010', businessLineId: 'bl-financial-ma', stage: 'PROPOSAL', estimatedValue: 120000, closeIn: 30, createdAgo: 50, stageAgo: 36 },
+  { id: 'opp-007', contactId: 'cnt-011', businessLineId: 'bl-strategy', stage: 'NEGOTIATION', estimatedValue: 85000, closeIn: 10, createdAgo: 70, stageAgo: 5 },
+  { id: 'opp-008', contactId: 'cnt-002', businessLineId: 'bl-financial-ma', stage: 'WON', estimatedValue: 120000, finalValue: 115000, closeIn: -12, createdAgo: 80, stageAgo: 12, note: 'Engagement letter signed.' },
+  { id: 'opp-009', contactId: 'cnt-008', businessLineId: 'bl-digital', stage: 'WON', estimatedValue: 60000, finalValue: 55000, closeIn: -40, createdAgo: 95, stageAgo: 40 },
+  { id: 'opp-010', contactId: 'cnt-013', businessLineId: 'bl-operations', stage: 'LOST', estimatedValue: 45000, lostReason: 'COMPETITOR', closeIn: -20, createdAgo: 60, stageAgo: 20 },
+  { id: 'opp-011', contactId: 'cnt-005', businessLineId: 'bl-strategy', stage: 'LOST', estimatedValue: 30000, lostReason: 'TIMING', closeIn: -150, createdAgo: 200, stageAgo: 150 },
 ];
 
 const buildSeed = (): StoredOpportunity[] => {
@@ -97,11 +97,11 @@ const buildSeed = (): StoredOpportunity[] => {
     return {
       id: s.id,
       name: `${mockStore.accounts.find((a) => a.id === accountId)?.name ?? 'Account'} – ${
-        mockStore.services.find((v) => v.id === s.serviceId)?.name ?? 'Service'
+        mockStore.businessLines.find((b) => b.id === s.businessLineId)?.name ?? 'Service'
       }`,
       accountId,
       contactId: s.contactId,
-      serviceId: s.serviceId,
+      businessLineId: s.businessLineId,
       ownerId,
       stage: s.stage,
       probability: s.probability ?? null,
@@ -180,11 +180,11 @@ const toOpportunity = (d: StoredOpportunity, today: string): Opportunity => {
     ...d,
     accountName: account?.name ?? 'Unknown account',
     contactName: mockStore.contacts.find((c) => c.id === d.contactId)?.name ?? 'Unknown contact',
-    serviceName: mockStore.services.find((s) => s.id === d.serviceId)?.name ?? 'Unknown service',
+    businessLineName: mockStore.businessLines.find((b) => b.id === d.businessLineId)?.name ?? 'Unknown service',
+    serviceId: account?.serviceId ?? null,
+    serviceName: mockStore.services.find((s) => s.id === account?.serviceId)?.name ?? null,
     ownerName: userName(d.ownerId),
     ownerManagerId: managerOf(d.ownerId),
-    businessLineId: account?.businessLine?.id ?? account?.businessLineId ?? null,
-    businessLineName: account?.businessLine?.name ?? null,
     dealSide: account?.dealSide ?? null,
     effectiveProbability: effectiveProbability(d),
     value: dealValue(d),
@@ -239,8 +239,8 @@ const validateFields = (
   const errors: FieldValidationError[] = [];
   const has = (k: keyof CreateOpportunityDTO) => !partial || body[k] !== undefined;
   if (!partial && !body.contactId) errors.push({ field: 'contactId', message: 'Choose an interviewed contact.' });
-  if (has('serviceId') && !mockStore.services.some((s) => s.id === body.serviceId))
-    errors.push({ field: 'serviceId', message: 'Choose a service.' });
+  if (has('businessLineId') && !mockStore.businessLines.some((b) => b.id === body.businessLineId))
+    errors.push({ field: 'businessLineId', message: 'Choose a service.' });
   if (has('estimatedValue') && !(typeof body.estimatedValue === 'number' && body.estimatedValue > 0))
     errors.push({ field: 'estimatedValue', message: 'Enter an estimated value above zero.' });
   if (has('expectedCloseDate') && !isISODate(body.expectedCloseDate))
@@ -386,19 +386,19 @@ export const opportunityHandlers = [
 
     if (
       !body.allowDuplicate &&
-      pipelineStore.deals.some((d) => d.accountId === account.id && d.serviceId === body.serviceId && isOpenStage(d.stage))
+      pipelineStore.deals.some((d) => d.accountId === account.id && d.businessLineId === body.businessLineId && isOpenStage(d.stage))
     )
-      return conflictError('serviceId', `${account.name} already has an open deal for this service.`);
+      return conflictError('businessLineId', `${account.name} already has an open deal for this service.`);
 
     const today = todayISO();
     const user = currentUser();
-    const serviceName = mockStore.services.find((s) => s.id === body.serviceId)?.name ?? 'Service';
+    const serviceName = mockStore.businessLines.find((b) => b.id === body.businessLineId)?.name ?? 'Service';
     const deal: StoredOpportunity = {
       id: `opp-${Date.now()}`,
       name: body.name?.trim() || `${account.name} – ${serviceName}`,
       accountId: account.id,
       contactId: contact.id,
-      serviceId: body.serviceId,
+      businessLineId: body.businessLineId,
       ownerId,
       stage: 'QUALIFIED',
       probability: body.probability ?? null,
@@ -437,7 +437,7 @@ export const opportunityHandlers = [
       return forbidden('Only Admins can give a deal to someone else.');
 
     if (body.name !== undefined) deal.name = body.name?.trim() || deal.name;
-    if (body.serviceId !== undefined) deal.serviceId = body.serviceId;
+    if (body.businessLineId !== undefined) deal.businessLineId = body.businessLineId;
     if (body.estimatedValue !== undefined) deal.estimatedValue = body.estimatedValue;
     if (body.expectedCloseDate !== undefined) deal.expectedCloseDate = body.expectedCloseDate;
     if (body.probability !== undefined) deal.probability = body.probability;

@@ -76,7 +76,7 @@ export const UserFiltersBar: React.FC<UserFiltersBarProps> = ({
                 setSearchInput('');
                 onFilterChange({ q: undefined, page: 0 });
               }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-4 h-4" />
@@ -172,7 +172,7 @@ export const UserFiltersBar: React.FC<UserFiltersBarProps> = ({
               borderColor: 'var(--btn-secondary-border)',
               color: 'var(--btn-secondary-text)',
             }}
-            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset</span>

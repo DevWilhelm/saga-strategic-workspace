@@ -1,8 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, ChevronDown, User as UserIcon, LogOut } from 'lucide-react';
+import { Menu, ChevronDown, User as UserIcon, LogOut, Sun, Moon, Monitor } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { setThemePreference, useThemePreference, type ThemePreference } from '../../lib/theme';
 import type { UserRole } from '../../constants/users';
+
+const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dark', icon: Moon },
+  { value: 'system', label: 'System', icon: Monitor },
+];
 
 interface TopbarProps {
   onToggleSidebar: () => void;
@@ -10,6 +17,7 @@ interface TopbarProps {
 
 export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
+  const theme = useThemePreference();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
@@ -118,6 +126,34 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
               </div>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">@{user?.username}</p>
             </div>
+
+            {/* Appearance */}
+            <fieldset className="border-b border-[var(--border)] px-3 py-2.5">
+              <legend className="float-left mb-1.5 w-full text-xs font-medium text-[var(--text-secondary)]">Appearance</legend>
+              <div className="clear-both grid grid-cols-3 gap-1 rounded-lg bg-[var(--background)] p-1">
+                {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
+                  <label
+                    key={value}
+                    className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--btn-primary)] ${
+                      theme === value
+                        ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="theme"
+                      value={value}
+                      checked={theme === value}
+                      onChange={() => setThemePreference(value)}
+                      className="sr-only"
+                    />
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             {/* Profile Action */}
             <div className="pt-1">

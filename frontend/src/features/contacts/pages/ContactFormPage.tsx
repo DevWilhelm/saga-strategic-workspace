@@ -54,7 +54,7 @@ export const ContactFormPage: React.FC = () => {
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Closed Contact Engagement
             </h2>
-            <p className="text-sm text-slate-500 mt-1">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
               <strong>{contact.name}</strong> is currently flagged as Closed. Closed contacts are read-only until reopened.
             </p>
           </div>

@@ -127,14 +127,14 @@ export const ServiceListPage: React.FC = () => {
         <div>
           <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
             <Handshake className="h-5 w-5 text-[var(--btn-primary)]" />
-            Services
+            Industries
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
-            The advisory services an account can be linked to, such as M&amp;A Advisory or Commercial Due Diligence.
+            The industries an account can be linked to, such as Healthcare &amp; Life Sciences or Energy &amp; Renewables.
           </p>
         </div>
         <Button icon={Plus} onClick={() => setForm({ mode: 'create' })} className="self-start sm:self-auto">
-          Add service
+          Add industry
         </Button>
       </div>
 
@@ -166,7 +166,7 @@ export const ServiceListPage: React.FC = () => {
         <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1 sm:max-w-sm">
             <label htmlFor="service-search" className="sr-only">
-              Search services
+              Search industries
             </label>
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]" />
             <input
@@ -208,7 +208,7 @@ export const ServiceListPage: React.FC = () => {
         </div>
 
         <DataTable
-          caption="Services"
+          caption="Industries"
           columns={columns}
           rows={data?.content}
           rowKey={(c) => c.id}
@@ -218,8 +218,8 @@ export const ServiceListPage: React.FC = () => {
           onRetry={() => refetch()}
           emptyMessage={
             debouncedSearch || status
-              ? 'No services match your search. Try a different name or status.'
-              : 'No services yet. Add the first one so accounts can be linked to it.'
+              ? 'No industries match your search. Try a different name or status.'
+              : 'No industries yet. Add the first one so accounts can be linked to it.'
           }
           sort={sort}
           onSortChange={setSort}
@@ -242,7 +242,7 @@ export const ServiceListPage: React.FC = () => {
 
       <ConfirmDialog
         isOpen={!!statusTarget}
-        title={deactivating ? 'Deactivate service?' : 'Activate service?'}
+        title={deactivating ? 'Deactivate industry?' : 'Activate industry?'}
         message={
           deactivating
             ? `${statusTarget?.name} will be marked inactive. Accounts that already use it keep it.`

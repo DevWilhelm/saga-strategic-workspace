@@ -8,10 +8,10 @@ export const createAccountSchema = (hasDealSideMap?: Record<string, boolean>) =>
         .min(1, 'Account name is required')
         .max(200, 'Account name must not exceed 200 characters'),
       stage: z.enum(['PRELIMINARY', 'INTERVIEWED']).optional(),
-      businessLineId: z.string().min(1, 'Please select a business line'),
+      businessLineId: z.string().min(1, 'Please select a service'),
       categoryId: z.string().min(1, 'Category is required'),
       subCategoryId: z.string().optional().nullable(),
-      serviceId: z.string().min(1, 'Service is required'),
+      serviceId: z.string().min(1, 'Industry is required'),
       tier: z.enum(['TIER_1', 'TIER_2', 'TIER_3'], {
         message: 'Please select a tier',
       }),
@@ -54,7 +54,7 @@ export const createAccountSchema = (hasDealSideMap?: Record<string, boolean>) =>
         } else if (!lineHasDealSide && data.dealSide) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: 'Deal side is not used for this business line',
+            message: 'Deal side is not used for this service',
             path: ['dealSide'],
           });
         }

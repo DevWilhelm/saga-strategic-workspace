@@ -53,7 +53,7 @@ export const ConflictModalDialog: React.FC<ConflictModalDialogProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Close dialog"
         >
           <X className="w-5 h-5" />
@@ -74,7 +74,7 @@ export const ConflictModalDialog: React.FC<ConflictModalDialogProps> = ({
             <h3 id="conflict-dialog-title" className="text-lg font-bold tracking-tight text-[var(--text)]">
               {title}
             </h3>
-            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-50 text-rose-700 border border-rose-200 uppercase">
+            <span className="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 uppercase">
               HTTP 409 Conflict
             </span>
           </div>

@@ -1,10 +1,8 @@
 @import "tailwindcss";
 @import "./styles/theme.css";
 
-/* The CRM has one (light) theme. Without this, Tailwind applies every dark:
-   class whenever the computer is in dark mode, turning text light grey on the
-   light screens. dark: styles now apply only under a .dark class, which the app
-   never sets. */
+/* dark: styles apply under the .dark class on <html>, not the computer's setting
+   directly, so people can choose Light or Dark as well as System (lib/theme.ts). */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {

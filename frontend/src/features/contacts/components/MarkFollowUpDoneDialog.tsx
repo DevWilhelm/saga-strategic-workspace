@@ -102,11 +102,11 @@ export const MarkFollowUpDoneDialog: React.FC<MarkFollowUpDoneDialogProps> = ({
             }}
             className="p-3.5 rounded-lg border text-xs space-y-1"
           >
-            <span className="font-semibold text-slate-500 uppercase tracking-wider block">
+            <span className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
               Completing Action:
             </span>
             <p className="font-bold text-sm text-slate-900 dark:text-slate-100">{followUp.action}</p>
-            <p className="text-slate-500">
+            <p className="text-slate-500 dark:text-slate-400">
               Scheduled Due: {followUp.dueDate} • Assigned: {followUp.ownerName || 'Unassigned'}
             </p>
           </div>

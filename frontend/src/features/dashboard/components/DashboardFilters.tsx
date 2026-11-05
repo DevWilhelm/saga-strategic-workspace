@@ -27,7 +27,7 @@ export const DashboardFilters: React.FC = () => {
     if (filters.tier && filters.tier !== 'ALL') count++;
     if (filters.dealSide && filters.dealSide !== 'ALL') count++;
     if (filters.country && filters.country !== 'ALL') count++;
-    if (filters.businessLine && filters.businessLine !== 'All lines' && filters.businessLine !== 'ALL') count++;
+    if (filters.businessLine && filters.businessLine !== 'All services' && filters.businessLine !== 'ALL') count++;
     return count;
   }, [filters]);
 
@@ -91,15 +91,15 @@ export const DashboardFilters: React.FC = () => {
           {/* Business Line Filter (was in the old top bar) */}
           <div className="relative">
             <label htmlFor="filter-business-line" className="sr-only">
-              Business line
+              Service
             </label>
             <select
               id="filter-business-line"
-              value={filters.businessLine || 'All lines'}
+              value={filters.businessLine || 'All services'}
               onChange={(e) => setBusinessLine(e.target.value)}
               className="w-full appearance-none rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 pr-8 pl-3 text-xs font-medium text-[var(--text)] shadow-xs transition hover:border-[var(--btn-primary)] focus:border-[var(--btn-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--btn-primary)] cursor-pointer"
             >
-              {(data?.businessLines?.length ? data.businessLines : ['All lines']).map((line) => (
+              {(data?.businessLines?.length ? data.businessLines : ['All services']).map((line) => (
                 <option key={line} value={line}>
                   {line}
                 </option>

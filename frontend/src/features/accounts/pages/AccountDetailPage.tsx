@@ -102,16 +102,16 @@ export const AccountDetailPage: React.FC = () => {
 
           {/* Sub-line: Category > SubCategory & Owner, Status */}
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
-            <span className="font-medium text-slate-700">
+            <span className="font-medium text-slate-700 dark:text-slate-200">
               {account.categoryName} {account.subCategoryName ? `› ${account.subCategoryName}` : ''}
             </span>
             <span>•</span>
             <span>
-              Owner: <strong className="text-slate-800">{account.ownerName}</strong>
+              Owner: <strong className="text-slate-800 dark:text-slate-100">{account.ownerName}</strong>
             </span>
             <span>•</span>
             <span>
-              Status: <strong className="text-slate-800">{account.status}</strong>
+              Status: <strong className="text-slate-800 dark:text-slate-100">{account.status}</strong>
             </span>
           </div>
         </div>

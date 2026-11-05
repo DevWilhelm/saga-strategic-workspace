@@ -34,7 +34,7 @@ export const DashboardPage: React.FC = () => {
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--link)] shadow-xs">
             <Activity className="h-3.5 w-3.5" />
-            <span>Scope: {filters.businessLine || 'All lines'}</span>
+            <span>Scope: {filters.businessLine || 'All services'}</span>
           </div>
         </div>
       </div>

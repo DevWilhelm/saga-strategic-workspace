@@ -17,10 +17,12 @@ export const MOCK_OWNERS: OwnerOption[] = [
 ];
 
 export const MOCK_BUSINESS_LINES = [
-  'All lines',
-  'Healthcare',
-  'Financial Advisory',
-  'Networking & Partnerships',
+  'All services',
+  'Strategy & Growth',
+  'Financial / M&A',
+  'Digital Transformation',
+  'Operational Transformation',
+  'Customized Services',
 ];
 
 export const MOCK_COUNTRIES = [
@@ -185,7 +187,6 @@ const NETWORKING_COMPANIES = [
 // Combine into exactly 134 interleaved accounts
 interface CompanyMeta {
   name: string;
-  category: 'Healthcare' | 'Financial Advisory' | 'Networking & Partnerships';
 }
 
 const rawCompanyList: CompanyMeta[] = [];
@@ -197,13 +198,13 @@ const maxRounds = Math.max(
 
 for (let r = 0; r < maxRounds; r++) {
   if (r < HEALTHCARE_COMPANIES.length) {
-    rawCompanyList.push({ name: HEALTHCARE_COMPANIES[r], category: 'Healthcare' });
+    rawCompanyList.push({ name: HEALTHCARE_COMPANIES[r] });
   }
   if (r < FINANCIAL_COMPANIES.length) {
-    rawCompanyList.push({ name: FINANCIAL_COMPANIES[r], category: 'Financial Advisory' });
+    rawCompanyList.push({ name: FINANCIAL_COMPANIES[r] });
   }
   if (r < NETWORKING_COMPANIES.length) {
-    rawCompanyList.push({ name: NETWORKING_COMPANIES[r], category: 'Networking & Partnerships' });
+    rawCompanyList.push({ name: NETWORKING_COMPANIES[r] });
   }
 }
 
@@ -246,7 +247,7 @@ export const MOCK_ACCOUNTS: Account[] = rawCompanyList.map((comp, idx) => {
     deal_side,
     owner_id: owner.id,
     owner_name: owner.name,
-    category: comp.category,
+    category: MOCK_BUSINESS_LINES[(idx % 5) + 1],
     updated_at: updatedDate.toISOString(),
   };
 });

@@ -70,3 +70,122 @@
   --chart-temp-warm: #0F4C8A;
   --chart-temp-cold: #475569;
 }
+
+/* Tokens the screens use that had no value yet. */
+:root {
+  --input-bg: #FFFFFF;
+  --input-border: #E2E8F0;
+
+  --status-active-text: #15803D;
+  --status-active-bg: #DCFCE7;
+  --status-inactive-text: #475569;
+  --status-inactive-bg: #EEF2F7;
+  --status-danger-text: #B91C1C;
+  --status-danger-bg: #FEE2E2;
+  --status-danger-border: #FECACA;
+  --status-overdue-border: #FECACA;
+  --status-warning-border: #FDE68A;
+
+  --badge-blue-text: #0F4C8A;
+  --badge-blue-bg: #E0ECF8;
+  --badge-yellow-text: #B45309;
+  --badge-yellow-bg: #FEF3C7;
+  --badge-yellow-border: #FDE68A;
+
+  color-scheme: light;
+}
+
+/* Dark mode: lib/theme.ts puts .dark on <html>. */
+.dark {
+  color-scheme: dark;
+
+  /* Base */
+  --sidebar: #0A1A33;
+  --sidebar-text: #FFFFFF;
+  --sidebar-selected: #2BBFAE;
+
+  --topbar-bg: #141C2B;
+  --border: #2A3648;
+  --background: #0B1220;
+  --surface: #141C2B;
+
+  --table-header-bg: #1C2636;
+  --table-header-text: #B6C2D1;
+
+  --btn-primary: #2BBFAE;
+  --btn-primary-hover: #4FD3C4;
+  --btn-primary-text: #04201C;
+
+  --btn-secondary-bg: #1C2636;
+  --btn-secondary-border: #2A3648;
+  --btn-secondary-text: #E6EDF5;
+
+  --link: #7CB8F5;
+
+  --tag-bg: #12332F;
+  --tag-text: #5EEAD4;
+  --tag-tier1-bg: #2BBFAE;
+  --tag-tier1-text: #04201C;
+
+  --text: #E6EDF5;
+  --text-secondary: #A3B1C2;
+
+  --input-bg: #0F1725;
+  --input-border: #2A3648;
+
+  /* Status (text / background) */
+  --status-overdue-text: #FCA5A5;
+  --status-overdue-bg: #3B1616;
+  --status-overdue-border: #7F1D1D;
+
+  --status-warning-text: #FCD34D;
+  --status-warning-bg: #3A2A0B;
+  --status-warning-border: #78530F;
+  --warning: #FCD34D;
+  --warning-bg: #3A2A0B;
+
+  --status-info-text: #93C5FD;
+  --status-info-bg: #15294A;
+
+  --status-success-text: #86EFAC;
+  --status-success-bg: #0F2E1C;
+
+  --status-active-text: #86EFAC;
+  --status-active-bg: #0F2E1C;
+  --status-inactive-text: #B6C2D1;
+  --status-inactive-bg: #1C2636;
+  --status-danger-text: #FCA5A5;
+  --status-danger-bg: #3B1616;
+  --status-danger-border: #7F1D1D;
+
+  --badge-blue-text: #93C5FD;
+  --badge-blue-bg: #15294A;
+  --badge-yellow-text: #FCD34D;
+  --badge-yellow-bg: #3A2A0B;
+  --badge-yellow-border: #78530F;
+
+  /* Relationship Badges */
+  --relationship-hot-text: #FCD34D;
+  --relationship-hot-bg: #3A2A0B;
+  --relationship-warm-text: #93C5FD;
+  --relationship-warm-bg: #15294A;
+  --relationship-cold-text: #B6C2D1;
+  --relationship-cold-bg: #1C2636;
+
+  /* Business lines (charts, dots, icons only - NEVER for text) */
+  --business-healthcare: #2BBFAE;
+  --business-financial: #5B9BE0;
+  --business-networking: #F58A47;
+
+  /* Charts */
+  --chart-funnel: #5B9BE0;
+  --chart-funnel-meetings: #2BBFAE;
+  --chart-tier-1: #2BBFAE;
+  --chart-tier-2: #5B9BE0;
+  --chart-tier-3: #94A3B8;
+  --chart-dealside-buy: #5B9BE0;
+  --chart-dealside-sell: #2BBFAE;
+  --chart-temp-hot: #F59E0B;
+  --chart-temp-warm: #5B9BE0;
+  --chart-temp-cold: #94A3B8;
+}

@@ -82,7 +82,7 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
         <button
           type="button"
           onClick={handleClose}
-          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="absolute top-4 right-4 p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Close dialog"
         >
           <X className="w-5 h-5" />
@@ -111,7 +111,7 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
 
         {/* Success message banner */}
         {successMsg && (
-          <div className="flex items-center gap-2 rounded-lg bg-[var(--status-success-bg)] p-3 text-xs text-[var(--status-success-text)] font-semibold border border-green-200">
+          <div className="flex items-center gap-2 rounded-lg bg-[var(--status-success-bg)] p-3 text-xs text-[var(--status-success-text)] font-semibold border border-green-200 dark:border-green-900/60">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -119,7 +119,7 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
 
         {/* Error message banner */}
         {errorMsg && (
-          <div className="flex items-center gap-2 rounded-lg bg-[var(--status-overdue-bg)] p-3 text-xs text-[var(--status-overdue-text)] font-semibold border border-red-200">
+          <div className="flex items-center gap-2 rounded-lg bg-[var(--status-overdue-bg)] p-3 text-xs text-[var(--status-overdue-text)] font-semibold border border-red-200 dark:border-red-900/60">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -148,7 +148,7 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -185,7 +185,7 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
                 borderColor: 'var(--btn-secondary-border)',
                 color: 'var(--btn-secondary-text)',
               }}
-              className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 rounded-lg text-sm font-semibold border hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
               Cancel
             </button>

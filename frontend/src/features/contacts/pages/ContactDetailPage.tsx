@@ -330,7 +330,7 @@ export const ContactDetailPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-sm font-medium shadow-2xs hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                 title="Edit Contact"
               >
-                <Pencil className="w-4 h-4 text-slate-500" />
+                <Pencil className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                 <span>Edit</span>
               </Link>
             )}
@@ -398,7 +398,7 @@ export const ContactDetailPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <Mail className="w-4 h-4 text-slate-400 shrink-0" />
             <div className="truncate">
-              <span className="text-[11px] block text-slate-500 uppercase tracking-wider font-semibold">Email</span>
+              <span className="text-[11px] block text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">Email</span>
               {contact.email ? (
                 <a
                   href={`mailto:${contact.email}`}
@@ -417,7 +417,7 @@ export const ContactDetailPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <Phone className="w-4 h-4 text-slate-400 shrink-0" />
             <div className="truncate">
-              <span className="text-[11px] block text-slate-500 uppercase tracking-wider font-semibold">Phone</span>
+              <span className="text-[11px] block text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">Phone</span>
               {contact.phoneNo ? (
                 <a
                   href={`tel:${contact.phoneNo}`}
@@ -434,9 +434,9 @@ export const ContactDetailPage: React.FC = () => {
 
           {/* LinkedIn Profile */}
           <div className="flex items-center gap-2">
-            <LinkedInIcon className="w-4 h-4 text-[#0077b5] shrink-0" />
+            <LinkedInIcon className="w-4 h-4 text-[#0077b5] dark:text-sky-400 shrink-0" />
             <div className="truncate">
-              <span className="text-[11px] block text-slate-500 uppercase tracking-wider font-semibold">LinkedIn</span>
+              <span className="text-[11px] block text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">LinkedIn</span>
               {contact.linkedinProfileUrl ? (
                 <a
                   href={contact.linkedinProfileUrl}
@@ -462,7 +462,7 @@ export const ContactDetailPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <Calendar className="w-4 h-4 text-slate-400 shrink-0" />
             <div className="truncate">
-              <span className="text-[11px] block text-slate-500 uppercase tracking-wider font-semibold">Last Contacted</span>
+              <span className="text-[11px] block text-slate-500 dark:text-slate-400 uppercase tracking-wider font-semibold">Last Contacted</span>
               <span style={{ color: 'var(--text)' }} className="font-medium block">
                 {contact.lastContactedDate || 'Never'}
               </span>
@@ -644,7 +644,7 @@ export const ContactDetailPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
                 className="p-3.5 rounded-lg border space-y-1"
               >
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Created By
                 </span>
                 <span className="font-semibold text-slate-900 dark:text-slate-100 block">
@@ -656,7 +656,7 @@ export const ContactDetailPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
                 className="p-3.5 rounded-lg border space-y-1"
               >
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Created Date
                 </span>
                 <span className="font-semibold text-slate-900 dark:text-slate-100 block">
@@ -668,7 +668,7 @@ export const ContactDetailPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
                 className="p-3.5 rounded-lg border space-y-1"
               >
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Updated By
                 </span>
                 <span className="font-semibold text-slate-900 dark:text-slate-100 block">
@@ -680,7 +680,7 @@ export const ContactDetailPage: React.FC = () => {
                 style={{ backgroundColor: 'var(--table-header-bg)', borderColor: 'var(--border)' }}
                 className="p-3.5 rounded-lg border space-y-1"
               >
-                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">
                   Updated Date
                 </span>
                 <span className="font-semibold text-slate-900 dark:text-slate-100 block">

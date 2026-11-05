@@ -66,7 +66,7 @@ export const AccountDealsTab: React.FC<AccountDealsTabProps> = ({ accountId }) =
               {deals.map((deal) => (
                 <tr
                   key={deal.id}
-                  className="hover:bg-slate-50/75 transition-colors"
+                  className="hover:bg-slate-50/75 dark:hover:bg-slate-800/75 transition-colors"
                   style={{ color: 'var(--text)' }}
                 >
                   <td className="py-3 px-4 font-semibold text-sm">

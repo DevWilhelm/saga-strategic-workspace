@@ -105,7 +105,7 @@ const MarkAccountInterviewedContent: React.FC<
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 transition"
+            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600 dark:hover:text-slate-200 transition"
             aria-label="Close dialog"
           >
             <X className="h-5 w-5" />
@@ -126,20 +126,20 @@ const MarkAccountInterviewedContent: React.FC<
             className="p-3.5 rounded-xl border flex flex-col sm:flex-row justify-between gap-2 text-xs"
           >
             <div>
-              <span className="text-slate-500 block font-medium">Account Name</span>
+              <span className="text-slate-500 dark:text-slate-400 block font-medium">Account Name</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5 mt-0.5">
                 <Building2 className="w-3.5 h-3.5 opacity-60" />
                 {account.name}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block font-medium">Business Line / Category</span>
+              <span className="text-slate-500 dark:text-slate-400 block font-medium">Service / Category</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 block">
                 {typeof account.businessLine === 'object' ? account.businessLine?.name : account.businessLine} ({account.categoryName})
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block font-medium">Country</span>
+              <span className="text-slate-500 dark:text-slate-400 block font-medium">Country</span>
               <span className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 block">{account.country || '—'}</span>
             </div>
           </div>

@@ -66,7 +66,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
       </p>
       <p className="mt-1.5">
         <span className="inline-block rounded bg-[var(--table-header-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text)]">
-          {deal.serviceName}
+          {deal.businessLineName}
         </span>
       </p>
 

@@ -448,15 +448,15 @@ export const accountHandlers = [
       );
 
       if (!blEntity) {
-        errors.push({ field: 'businessLine', message: 'Must match an active business line name' });
+        errors.push({ field: 'businessLine', message: 'Must match an active service name' });
       } else {
         if (blEntity.hasDealSide) {
           if (!row.dealSide) {
-            errors.push({ field: 'dealSide', message: `Deal side is required for business line "${blEntity.name}"` });
+            errors.push({ field: 'dealSide', message: `Deal side is required for service "${blEntity.name}"` });
           }
         } else {
           if (row.dealSide) {
-            errors.push({ field: 'dealSide', message: 'Deal side is not used for this business line' });
+            errors.push({ field: 'dealSide', message: 'Deal side is not used for this service' });
           }
         }
       }
@@ -477,9 +477,9 @@ export const accountHandlers = [
       }
 
       if (!row.serviceId) {
-        errors.push({ field: 'serviceId', message: 'Service is required' });
+        errors.push({ field: 'serviceId', message: 'Industry is required' });
       } else if (!mockStore.services.some((s) => s.id === row.serviceId)) {
-        errors.push({ field: 'serviceId', message: 'Service not found' });
+        errors.push({ field: 'serviceId', message: 'Industry not found' });
       }
 
       if (!row.tier) {
@@ -624,7 +624,7 @@ export const accountHandlers = [
       ...account,
       categoryName: category?.name || 'Uncategorized',
       subCategoryName: subCategory?.name || null,
-      serviceName: service?.name || 'Unassigned Service',
+      serviceName: service?.name || 'Unassigned Industry',
       ownerName: owner?.name || 'Unassigned',
       createdByName: createdBy?.name || account.createdBy,
       updatedByName: updatedBy?.name || account.updatedBy,
@@ -657,17 +657,17 @@ export const accountHandlers = [
     );
 
     if (!blEntity) {
-      errors.push({ field: 'businessLineId', message: 'Business line is required' });
+      errors.push({ field: 'businessLineId', message: 'Service is required' });
     } else {
       // Core rule: if business line has hasDealSide = true, dealSide is REQUIRED (BUY_SIDE or SELL_SIDE).
       // If hasDealSide = false, dealSide must be null/absent everywhere.
       if (blEntity.hasDealSide) {
         if (!body.dealSide || (body.dealSide !== 'BUY_SIDE' && body.dealSide !== 'SELL_SIDE')) {
-          errors.push({ field: 'dealSide', message: 'Deal side is required for this business line' });
+          errors.push({ field: 'dealSide', message: 'Deal side is required for this service' });
         }
       } else {
         if (body.dealSide !== undefined && body.dealSide !== null) {
-          errors.push({ field: 'dealSide', message: 'Deal side is not allowed for this business line' });
+          errors.push({ field: 'dealSide', message: 'Deal side is not allowed for this service' });
         }
       }
     }
@@ -677,7 +677,7 @@ export const accountHandlers = [
     }
 
     if (!body.serviceId) {
-      errors.push({ field: 'serviceId', message: 'Service is required' });
+      errors.push({ field: 'serviceId', message: 'Industry is required' });
     }
 
     if (!body.tier) {
@@ -791,11 +791,11 @@ export const accountHandlers = [
       const effectiveDealSide = body.dealSide !== undefined ? body.dealSide : existing.dealSide;
       if (blEntity.hasDealSide) {
         if (!effectiveDealSide || (effectiveDealSide !== 'BUY_SIDE' && effectiveDealSide !== 'SELL_SIDE')) {
-          errors.push({ field: 'dealSide', message: 'Deal side is required for this business line' });
+          errors.push({ field: 'dealSide', message: 'Deal side is required for this service' });
         }
       } else {
         if (body.dealSide !== undefined && body.dealSide !== null) {
-          errors.push({ field: 'dealSide', message: 'Deal side is not allowed for this business line' });
+          errors.push({ field: 'dealSide', message: 'Deal side is not allowed for this service' });
         }
       }
     }

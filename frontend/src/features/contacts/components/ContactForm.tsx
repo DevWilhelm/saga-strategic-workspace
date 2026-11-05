@@ -344,12 +344,12 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                   className="w-full px-3.5 py-2 text-sm rounded-lg border flex items-center justify-between"
                 >
                   <div className="flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-slate-500" />
+                    <Building2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {matchedAccount?.name || 'Pre-selected Account'}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     <Lock className="w-3.5 h-3.5" />
                     Locked from Account
                   </span>
@@ -589,7 +589,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
           className="p-6 rounded-xl border shadow-2xs space-y-4"
         >
           <div className="flex items-center gap-2 pb-2 border-b" style={{ borderColor: 'var(--border)' }}>
-            <LinkedInIcon className="w-4 h-4 text-[#0077b5]" />
+            <LinkedInIcon className="w-4 h-4 text-[#0077b5] dark:text-sky-400" />
             <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
               3. LinkedIn & Intelligence
             </h2>
@@ -775,7 +775,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                   Mark as Closed / Archived
                 </span>
               </label>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 Archived contacts preserve past records without active cadence.
               </p>
             </div>
@@ -884,12 +884,12 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                 className="w-full max-w-md px-3.5 py-2.5 text-sm rounded-lg border flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
-                  <UserIcon className="w-4 h-4 text-slate-500" />
+                  <UserIcon className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   <span className="font-semibold text-slate-800 dark:text-slate-200">
                     {currentUser.name} ({currentUser.code})
                   </span>
                 </div>
-                <span className="text-xs text-slate-500">Auto-assigned to self (Member role)</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Auto-assigned to self (Member role)</span>
               </div>
             ) : (
               <div className="max-w-md">
@@ -911,7 +911,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   {currentUser?.role === 'ADMIN'
                     ? 'Admins can assign contacts to themselves or their direct team members.'
                     : 'Super Admins can assign contacts to any active team member.'}

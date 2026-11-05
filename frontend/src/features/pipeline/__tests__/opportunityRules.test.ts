@@ -19,7 +19,7 @@ const signInAs = (userId: 'usr-ploy' | 'usr-1') => {
 // Resolves with the error details, or null if the call succeeded.
 const failure = (call: Promise<unknown>) => call.then(() => null, (e) => getApiErrorInfo(e));
 
-const newDeal = { serviceId: 'srv-ma', estimatedValue: 50_000, expectedCloseDate: '2027-01-31' };
+const newDeal = { businessLineId: 'bl-financial-ma', estimatedValue: 50_000, expectedCloseDate: '2027-01-31' };
 
 describe('pipeline deal rules', () => {
   beforeEach(() => {
@@ -45,7 +45,7 @@ describe('pipeline deal rules', () => {
       stage: 'QUALIFIED',
       ownerId: 'usr-1',
       accountId: 'acc-001',
-      name: 'Siam Care – M&A Advisory',
+      name: 'Siam Care – Financial / M&A',
       effectiveProbability: 20,
       weightedValue: 10_000,
     });
@@ -55,9 +55,27 @@ describe('pipeline deal rules', () => {
     expect(history[0]).toMatchObject({ fromStage: null, toStage: 'QUALIFIED', changedByName: 'Danai K.' });
   });
 
+  it('records the Service being sold and reads the Industry from the account', async () => {
+    signInAs('usr-1');
+    const created = await opportunitiesApi.createOpportunity({ ...newDeal, contactId: 'cnt-003' });
+    expect(created).toMatchObject({
+      businessLineId: 'bl-financial-ma',
+      businessLineName: 'Financial / M&A',
+      serviceId: 'srv-healthcare',
+      serviceName: 'Healthcare & Life Sciences',
+    });
+
+    // Filters use the deal's Service and the account's Industry.
+    const byService = await opportunitiesApi.getSummary({ businessLineId: 'bl-strategy' });
+    expect(byService.openCount).toBe(2); // opp-001, opp-007
+    const byIndustry = await opportunitiesApi.getSummary({ serviceId: 'srv-healthcare' });
+    expect(byIndustry.openCount).toBeGreaterThan(0);
+    expect((await opportunitiesApi.getSummary({ businessLineId: 'bl-customized' })).openCount).toBe(0);
+  });
+
   it('warns about a second open deal for the same account and service', async () => {
-    // opp-001 is open for Siam Care / Strategic Partnerships.
-    const input = { ...newDeal, contactId: 'cnt-001', serviceId: 'srv-partnerships' };
+    // opp-001 is open for Siam Care / Strategy & Growth.
+    const input = { ...newDeal, contactId: 'cnt-001', businessLineId: 'bl-strategy' };
     const error = await failure(opportunitiesApi.createOpportunity(input));
     expect(error?.status).toBe(409);
     const created = await opportunitiesApi.createOpportunity({ ...input, allowDuplicate: true });

@@ -58,7 +58,7 @@ export const AccountContactsTab: React.FC<AccountContactsTabProps> = ({ accountI
           {contacts.map((contact) => (
             <tr
               key={contact.id}
-              className="hover:bg-slate-50/75 transition-colors"
+              className="hover:bg-slate-50/75 dark:hover:bg-slate-800/75 transition-colors"
               style={{ color: 'var(--text)' }}
             >
               {/* Name & Title */}
