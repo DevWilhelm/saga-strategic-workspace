@@ -43,15 +43,15 @@ const baseNavItems: NavItem[] = [
   { name: 'Users', to: '/users', icon: UserCog, requiredAction: 'user.manage' },
   { name: 'Categories', to: '/settings/categories', icon: Tags, requiredAction: 'lookup.manage' },
   { name: 'Sub-categories', to: '/settings/sub-categories', icon: ListTree, requiredAction: 'lookup.manage' },
-  // On screen, business lines are "Services" and services are "Industries". The
-  // code, API, database and URLs keep the old names.
+  // On screen and in page URLs, business lines are "Services" and services are
+  // "Industries". The code, API and database keep the old names.
   {
     name: 'Services',
-    to: '/business-lines',
+    to: '/settings/services',
     icon: Network,
     requiredAction: 'businessLine.view',
   },
-  { name: 'Industries', to: '/settings/services', icon: Handshake, requiredAction: 'lookup.manage' },
+  { name: 'Industries', to: '/settings/industries', icon: Handshake, requiredAction: 'lookup.manage' },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {

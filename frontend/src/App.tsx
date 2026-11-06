@@ -60,15 +60,8 @@ export const App: React.FC = () => {
                 <Route path="/accounts/new" element={<AccountFormPage />} />
                 <Route path="/accounts/:id" element={<AccountDetailPage />} />
                 <Route path="/accounts/:id/edit" element={<AccountFormPage />} />
-                {/* Business Lines Route */}
-                <Route
-                  path="/business-lines"
-                  element={
-                    <PermissionRoute action="businessLine.view">
-                      <BusinessLineListPage />
-                    </PermissionRoute>
-                  }
-                />
+                {/* The Services page's old address, for existing bookmarks */}
+                <Route path="/business-lines" element={<Navigate to="/settings/services" replace />} />
                 {/* Contacts Module Routes */}
                 <Route path="/contacts" element={<ContactListPage />} />
                 <Route path="/contacts/new" element={<ContactFormPage />} />
@@ -131,8 +124,17 @@ export const App: React.FC = () => {
                     </PermissionRoute>
                   }
                 />
+                {/* On screen, business lines are Services and services are Industries. */}
                 <Route
                   path="/settings/services"
+                  element={
+                    <PermissionRoute action="businessLine.view">
+                      <BusinessLineListPage />
+                    </PermissionRoute>
+                  }
+                />
+                <Route
+                  path="/settings/industries"
                   element={
                     <PermissionRoute action="lookup.manage">
                       <ServiceListPage />
