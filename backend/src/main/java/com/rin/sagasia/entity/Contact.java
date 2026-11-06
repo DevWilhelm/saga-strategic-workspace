@@ -101,5 +101,9 @@ public class Contact extends BaseEntity {
 
     @Column(name = "updated_date")
     private LocalDate updatedDate;
+
+    @Column(name = "stage", length = 20)
+    @Builder.Default
+    private String stage = "INTERVIEWED";
 }
 

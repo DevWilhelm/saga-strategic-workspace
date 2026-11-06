@@ -1,0 +1,397 @@
+package com.rin.sagasia;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rin.sagasia.dto.CreateAccountRequest;
+import com.rin.sagasia.dto.CreateBusinessLineRequest;
+import com.rin.sagasia.dto.LoginRequest;
+import com.rin.sagasia.dto.StatusUpdateRequest;
+import com.rin.sagasia.dto.UpdateBusinessLineRequest;
+import com.rin.sagasia.entity.Account;
+import com.rin.sagasia.entity.BusinessLine;
+import com.rin.sagasia.entity.User;
+import com.rin.sagasia.enums.AccountStatus;
+import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.enums.DealSide;
+import com.rin.sagasia.enums.Role;
+import com.rin.sagasia.enums.UserStatus;
+import com.rin.sagasia.repository.AccountRepository;
+import com.rin.sagasia.repository.BusinessLineRepository;
+import com.rin.sagasia.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@org.springframework.test.annotation.DirtiesContext
+class BusinessLineControllerIntegrationTests {
+
+    @Autowired
+    private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private BusinessLineRepository businessLineRepository;
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private MockMvc mockMvc;
+    private String adminToken;
+    private String memberToken;
+    private User adminUser;
+    private User memberUser;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        mockMvc = MockMvcBuilders
+                .webAppContextSetup(webApplicationContext)
+                .apply(springSecurity())
+                .build();
+
+        adminUser = userRepository.findByEmail("admin-bl-test@sagasia.com").orElseGet(() ->
+                userRepository.save(User.builder()
+                        .name("Admin User")
+                        .email("admin-bl-test@sagasia.com")
+                        .password(passwordEncoder.encode("Password@123"))
+                        .role(Role.ADMIN)
+                        .status(UserStatus.ACTIVE)
+                        .build())
+        );
+
+        memberUser = userRepository.findByEmail("member-bl-test@sagasia.com").orElseGet(() ->
+                userRepository.save(User.builder()
+                        .name("Member User")
+                        .email("member-bl-test@sagasia.com")
+                        .password(passwordEncoder.encode("Password@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build())
+        );
+
+        MvcResult adminLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("admin-bl-test@sagasia.com", "Password@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        adminToken = "Bearer " + objectMapper.readTree(adminLogin.getResponse().getContentAsString())
+                .get("accessToken").asText();
+
+        MvcResult memberLogin = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("member-bl-test@sagasia.com", "Password@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        memberToken = "Bearer " + objectMapper.readTree(memberLogin.getResponse().getContentAsString())
+                .get("accessToken").asText();
+    }
+
+    @Test
+    void shouldListBusinessLinesAsAdminWithFiltersAndSorting() throws Exception {
+        mockMvc.perform(get("/api/business-lines")
+                        .header("Authorization", adminToken)
+                        .param("page", "0")
+                        .param("size", "10")
+                        .param("sort", "name,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isArray())
+                .andExpect(jsonPath("$.totalElements", greaterThanOrEqualTo(5)))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10));
+
+        // Search q=Health
+        mockMvc.perform(get("/api/business-lines")
+                        .header("Authorization", adminToken)
+                        .param("q", "Health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name", is("Healthcare")));
+
+        // Filter status=INACTIVE
+        mockMvc.perform(get("/api/business-lines")
+                        .header("Authorization", adminToken)
+                        .param("status", "INACTIVE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name", is("Infrastructure & Real Assets")));
+
+        // Filter hasDealSide=true
+        mockMvc.perform(get("/api/business-lines")
+                        .header("Authorization", adminToken)
+                        .param("hasDealSide", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", everyItem(hasEntry("hasDealSide", true))));
+    }
+
+    @Test
+    void shouldDenyListingBusinessLinesForMember() throws Exception {
+        mockMvc.perform(get("/api/business-lines")
+                        .header("Authorization", memberToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shouldAllowMemberToGetActiveOptions() throws Exception {
+        mockMvc.perform(get("/api/business-lines/options")
+                        .header("Authorization", memberToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$", hasItem(hasEntry("name", "Healthcare"))))
+                .andExpect(jsonPath("$", not(hasItem(hasEntry("name", "Infrastructure & Real Assets")))));
+    }
+
+    @Test
+    void shouldGetBusinessLineById() throws Exception {
+        BusinessLine healthcare = businessLineRepository.findByNameIgnoreCase("Healthcare")
+                .orElseThrow();
+
+        mockMvc.perform(get("/api/business-lines/" + healthcare.getId())
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(healthcare.getId().toString()))
+                .andExpect(jsonPath("$.name").value("Healthcare"))
+                .andExpect(jsonPath("$.hasDealSide").value(true))
+                .andExpect(jsonPath("$.accountCount").isNumber());
+    }
+
+    @Test
+    void shouldReturn404ForUnknownBusinessLineId() throws Exception {
+        mockMvc.perform(get("/api/business-lines/" + UUID.randomUUID())
+                        .header("Authorization", adminToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void shouldCreateBusinessLineSuccessfully() throws Exception {
+        CreateBusinessLineRequest request = new CreateBusinessLineRequest(
+                "Biotechnology & Genomics",
+                "Gene therapies, bioinformatics, and precision medicine mandates.",
+                CommonStatus.ACTIVE,
+                true
+        );
+
+        mockMvc.perform(post("/api/business-lines")
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Biotechnology & Genomics"))
+                .andExpect(jsonPath("$.hasDealSide").value(true))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.accountCount").value(0));
+    }
+
+    @Test
+    void shouldRejectDuplicateBusinessLineNameWith409() throws Exception {
+        CreateBusinessLineRequest request = new CreateBusinessLineRequest(
+                "HEALTHCARE", // case-insensitive duplicate
+                "Duplicate description",
+                CommonStatus.ACTIVE,
+                false
+        );
+
+        mockMvc.perform(post("/api/business-lines")
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.field").value("name"))
+                .andExpect(jsonPath("$.errors[0].field").value("name"));
+    }
+
+    @Test
+    void shouldUpdateBusinessLine() throws Exception {
+        BusinessLine bl = businessLineRepository.save(BusinessLine.builder()
+                .name("Old Line Name")
+                .description("Old Desc")
+                .status(CommonStatus.ACTIVE)
+                .hasDealSide(false)
+                .build());
+
+        UpdateBusinessLineRequest updateReq = new UpdateBusinessLineRequest(
+                "New Line Name",
+                "New Desc",
+                CommonStatus.ACTIVE,
+                false,
+                null
+        );
+
+        mockMvc.perform(put("/api/business-lines/" + bl.getId())
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("New Line Name"))
+                .andExpect(jsonPath("$.description").value("New Desc"));
+    }
+
+    @Test
+    void shouldRequireConfirmationWhenDisablingDealSideWithAffectedAccounts() throws Exception {
+        // Create a business line with deal side = true
+        BusinessLine bl = businessLineRepository.save(BusinessLine.builder()
+                .name("Fintech & Payments")
+                .description("Fintech deals")
+                .status(CommonStatus.ACTIVE)
+                .hasDealSide(true)
+                .build());
+
+        // Create an account attached to this line with deal side = BUY_SIDE
+        Account acc = accountRepository.save(Account.builder()
+                .name("Fintech Client Ltd")
+                .businessLineEntity(bl)
+                .businessLine(bl.getName())
+                .dealSide(DealSide.BUY_SIDE)
+                .status(AccountStatus.ACTIVE)
+                .build());
+
+        // Attempt to disable deal side without confirmClearDealSide
+        UpdateBusinessLineRequest reqWithoutConfirm = new UpdateBusinessLineRequest(
+                "Fintech & Payments",
+                "Fintech deals",
+                CommonStatus.ACTIVE,
+                false,
+                false
+        );
+
+        mockMvc.perform(put("/api/business-lines/" + bl.getId())
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reqWithoutConfirm)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.affectedAccounts").value(1));
+
+        // Now confirm clearing deal side
+        UpdateBusinessLineRequest reqWithConfirm = new UpdateBusinessLineRequest(
+                "Fintech & Payments",
+                "Fintech deals",
+                CommonStatus.ACTIVE,
+                false,
+                true
+        );
+
+        mockMvc.perform(put("/api/business-lines/" + bl.getId())
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reqWithConfirm)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.hasDealSide").value(false));
+
+        // Verify account's dealSide was cleared to null
+        Account refreshed = accountRepository.findById(acc.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertNull(refreshed.getDealSide());
+    }
+
+    @Test
+    void shouldToggleBusinessLineStatus() throws Exception {
+        BusinessLine bl = businessLineRepository.save(BusinessLine.builder()
+                .name("Logistics & Supply")
+                .status(CommonStatus.ACTIVE)
+                .hasDealSide(false)
+                .build());
+
+        // Toggle from ACTIVE to INACTIVE (no body)
+        mockMvc.perform(patch("/api/business-lines/" + bl.getId() + "/status")
+                        .header("Authorization", adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        // Set back to ACTIVE with body
+        mockMvc.perform(patch("/api/business-lines/" + bl.getId() + "/status")
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new StatusUpdateRequest(CommonStatus.ACTIVE))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void shouldEnforceDealSideRuleOnAccountCreation() throws Exception {
+        // Healthcare has hasDealSide == true -> dealSide is required
+        CreateAccountRequest missingDealSideReq = new CreateAccountRequest(
+                "Health Account Invalid",
+                "Healthcare",
+                "Thailand",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null, // dealSide missing!
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(missingDealSideReq)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("dealSide"))
+                .andExpect(jsonPath("$.errors[0].message", containsString("Deal side is required")));
+
+        // Financial Advisory has hasDealSide == false -> dealSide must be null
+        CreateAccountRequest prohibitedDealSideReq = new CreateAccountRequest(
+                "Finance Account Invalid",
+                "Financial Advisory",
+                "Thailand",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                DealSide.BUY_SIDE, // dealSide prohibited!
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+
+        mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(prohibitedDealSideReq)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("dealSide"))
+                .andExpect(jsonPath("$.errors[0].message", containsString("Deal side is not allowed")));
+    }
+}
