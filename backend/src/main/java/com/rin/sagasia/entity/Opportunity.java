@@ -1,6 +1,5 @@
 package com.rin.sagasia.entity;
 
-import com.rin.sagasia.enums.Currency;
 import com.rin.sagasia.enums.LostReason;
 import com.rin.sagasia.enums.OpportunityStage;
 import jakarta.persistence.*;
@@ -35,7 +34,11 @@ public class Opportunity extends BaseEntity {
     private Contact contact;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "service_id", nullable = false)
+    @JoinColumn(name = "business_line_id")
+    private BusinessLine businessLine;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "service_id")
     private Service service;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -50,18 +53,11 @@ public class Opportunity extends BaseEntity {
     @Column(name = "probability")
     private Integer probability;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 3)
-    private Currency currency;
-
     @Column(name = "estimated_value", nullable = false, precision = 18, scale = 2)
     private BigDecimal estimatedValue;
 
     @Column(name = "final_value", precision = 18, scale = 2)
     private BigDecimal finalValue;
-
-    @Column(name = "exchange_rate", precision = 10, scale = 4)
-    private BigDecimal exchangeRate;
 
     @Column(name = "expected_close_date", nullable = false)
     private LocalDate expectedCloseDate;

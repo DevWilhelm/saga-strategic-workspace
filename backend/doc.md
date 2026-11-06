@@ -238,6 +238,34 @@ erDiagram
    - `owner_id`: FK to `User`
    - `action`: Concrete deliverable or task to execute
 
+8. **`Opportunity` (`opportunities` table)**:
+   - `id`: UUID (PK)
+   - `account_id`: FK to `Account` (company/firm)
+   - `contact_id`: FK to `Contact` (lead contact, must have been interviewed)
+   - `business_line_id`: FK to `BusinessLine` (the service offering being sold)
+   - `service_id`: FK to `Service` (optional legacy compatibility link)
+   - `stage`: Stage enum (`QUALIFIED`, `CONTACT_MADE`, `PROPOSAL_SENT`, `NEGOTIATION`, `WON`, `LOST`)
+   - `confidence`: Confidence enum (`LOW` 20%, `MEDIUM` 50%, `HIGH` 80%)
+   - `estimated_value`: BigDecimal (estimated deal value in USD)
+   - `final_value`: BigDecimal (actual closed deal value in USD, required when `WON`)
+   - `target_date`: Scheduled deal target close date
+   - `closed_date`: Actual deal close date (required when `WON`)
+   - `lost_reason`: Text rationale for lost deals (required when `LOST`)
+   - `owner_id`: FK to `User`
+   - `notes`: Internal opportunity notes
+   - `created_by` / `created_date`: Audit creator user and date
+   - `updated_by` / `updated_date`: Audit modifier user and date
+
+9. **`OpportunityStageHistory` (`opportunity_stage_history` table)**:
+   - `id`: UUID (PK)
+   - `opportunity_id`: FK to `Opportunity`
+   - `from_stage`: Previous stage (`null` for initial creation)
+   - `to_stage`: New stage transitioned to
+   - `changed_by_id`: FK to `User` who performed the transition
+   - `changed_at`: Timestamp of stage transition
+   - `note`: Transition commentary or lost reason
+
+
 ---
 
 ## 4. Security & Authentication Architecture
@@ -427,13 +455,13 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/opportunities` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new pipeline opportunity (starts in `QUALIFIED`, creates stage history). | `201 Created` |
-| `GET` | `/api/opportunities` | Authenticated | Returns a paginated list of opportunities with filters (`q`, `stage`, `ownerId`, `businessLineId`, `serviceId`, `accountId`, `contactId`, `closedWithinDays`, `sort`). | `200 OK` |
-| `GET` | `/api/opportunities/board` | Authenticated | Returns visual Kanban board with 5 stage columns, aggregated THB valuations, and items. | `200 OK` |
-| `GET` | `/api/opportunities/summary` | Authenticated | Returns summary metrics: open deals, pipeline THB, weighted THB, win rate, and stale deals count. | `200 OK` |
+| `POST` | `/api/opportunities` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new pipeline opportunity (starts in `QUALIFIED`, checks duplicate open deals on account & business line, creates stage history). | `201 Created` |
+| `GET` | `/api/opportunities` | Authenticated | Returns a paginated list of opportunities with filters (`q`, `stage`, `ownerId`, `businessLineId`, `serviceId`, `accountId`, `contactId`, `closedWithinDays`, `sort`). All values in USD. | `200 OK` |
+| `GET` | `/api/opportunities/board` | Authenticated | Returns visual Kanban board with 5 stage columns, aggregated USD valuations (`value`, `weightedValue`), and cards. | `200 OK` |
+| `GET` | `/api/opportunities/summary` | Authenticated | Returns summary metrics: open deals, pipeline value (USD), weighted value (USD), won value (USD), average deal (USD), win rate (%), average cycle days, and stale deals count. | `200 OK` |
 | `GET` | `/api/opportunities/{id}` | Authenticated | Retrieves single opportunity details by UUID. | `200 OK` |
 | `PATCH` | `/api/opportunities/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates opportunity fields (excluding stage). Won/Lost deals allow only note update. | `200 OK` |
-| `POST` | `/api/opportunities/{id}/stage` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Transitions opportunity stage with stage-specific rules (`WON` locks exchange rate and requires `finalValue` & `closedDate`, `LOST` requires `lostReason`). Reopening requires Admin. | `200 OK` |
+| `POST` | `/api/opportunities/{id}/stage` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Transitions opportunity stage with stage-specific rules (`WON` requires `finalValue` & `closedDate`, `LOST` requires `lostReason`). Reopening requires Admin. | `200 OK` |
 | `GET` | `/api/opportunities/{id}/history` | Authenticated | Retrieves reverse-chronological list of stage transitions. | `200 OK` |
 | `DELETE` | `/api/opportunities/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Permanently deletes an opportunity and its history. | `204 No Content` |
 

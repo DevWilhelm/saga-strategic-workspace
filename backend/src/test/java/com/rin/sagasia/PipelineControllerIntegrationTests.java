@@ -235,8 +235,8 @@ class PipelineControllerIntegrationTests {
                 .andExpect(jsonPath("$.name", is("Siam Care – Strategic Partnerships")))
                 .andExpect(jsonPath("$.stage", is("QUALIFIED")))
                 .andExpect(jsonPath("$.effectiveProbability", is(20)))
-                .andExpect(jsonPath("$.valueThb").value(3500000))
-                .andExpect(jsonPath("$.weightedValueThb").value(700000))
+                .andExpect(jsonPath("$.value").value(3500000))
+                .andExpect(jsonPath("$.weightedValue").value(700000))
                 .andExpect(jsonPath("$.accountName", is("Siam Care")))
                 .andExpect(jsonPath("$.contactName", is("Dr. Somchai P.")))
                 .andExpect(jsonPath("$.serviceName", is("Strategic Partnerships")))
@@ -283,7 +283,7 @@ class PipelineControllerIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.field", is("serviceId")));
+                .andExpect(jsonPath("$.field", is("businessLineId")));
 
         // Third creation with allowDuplicate=true succeeds
         CreateOpportunityRequest allowDupReq = new CreateOpportunityRequest(
@@ -412,10 +412,9 @@ class PipelineControllerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stage", is("WON")))
                 .andExpect(jsonPath("$.finalValue").value(95000))
-                .andExpect(jsonPath("$.exchangeRate").value(35.0))
-                .andExpect(jsonPath("$.valueThb").value(3325000)); // 95000 * 35 = 3325000
+                .andExpect(jsonPath("$.value").value(95000));
 
-        // 4. Change rate to 40.0; Won deal value remains locked at 35.0 rate
+        // 4. Change rate to 40.0; Won deal value remains in USD
         mockMvc.perform(put("/api/settings/exchange-rate")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -425,7 +424,7 @@ class PipelineControllerIntegrationTests {
         mockMvc.perform(get("/api/opportunities/" + dealId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.valueThb").value(3325000));
+                .andExpect(jsonPath("$.value").value(95000));
 
         // 5. Won deal fields cannot be edited via patch except note
         mockMvc.perform(patch("/api/opportunities/" + dealId)
@@ -465,8 +464,7 @@ class PipelineControllerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stage", is("QUALIFIED")))
                 .andExpect(jsonPath("$.finalValue").doesNotExist())
-                .andExpect(jsonPath("$.closedDate").doesNotExist())
-                .andExpect(jsonPath("$.exchangeRate").doesNotExist());
+                .andExpect(jsonPath("$.closedDate").doesNotExist());
     }
 
     @Test
@@ -498,15 +496,14 @@ class PipelineControllerIntegrationTests {
                 .andExpect(jsonPath("$.columns", hasSize(5)))
                 .andExpect(jsonPath("$.columns[0].stage", is("QUALIFIED")))
                 .andExpect(jsonPath("$.columns[0].count", is(2)))
-                .andExpect(jsonPath("$.columns[0].valueThb", is(3000000)));
+                .andExpect(jsonPath("$.columns[0].value", is(3000000)));
 
         // Test Summary
         mockMvc.perform(get("/api/opportunities/summary")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.openCount", is(2)))
-                .andExpect(jsonPath("$.pipelineValueThb", is(3000000)))
-                .andExpect(jsonPath("$.openValueByCurrency.THB", is(3000000.0)));
+                .andExpect(jsonPath("$.pipelineValue", is(3000000)));
 
         // Test Paged List
         mockMvc.perform(get("/api/opportunities?page=0&size=10")

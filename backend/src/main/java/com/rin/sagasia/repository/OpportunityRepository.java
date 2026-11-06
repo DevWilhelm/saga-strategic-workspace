@@ -15,6 +15,7 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, UUID>,
     List<Opportunity> findByAccountId(UUID accountId);
     List<Opportunity> findByAccountIdOrderByExpectedCloseDateAsc(UUID accountId);
     List<Opportunity> findByContactId(UUID contactId);
+    boolean existsByAccountIdAndBusinessLineIdAndStageIn(UUID accountId, UUID businessLineId, Collection<OpportunityStage> stages);
     boolean existsByAccountIdAndServiceIdAndStageIn(UUID accountId, UUID serviceId, Collection<OpportunityStage> stages);
     List<Opportunity> findByOwnerId(UUID ownerId);
 }
