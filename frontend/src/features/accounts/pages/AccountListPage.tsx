@@ -5,6 +5,7 @@ import { useAccounts, useAccountLookups } from '../hooks/useAccounts';
 import type { AccountFilters, AccountStage, AccountListItem } from '../../../types/account';
 import { AccountFiltersBar } from '../components/AccountFiltersBar';
 import { AccountTable } from '../components/AccountTable';
+import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { LoadingSkeleton, EmptyState, ErrorState } from '../../../components/common/WidgetState';
 import { Can } from '../../../auth/Can';
 import { usePermissions } from '../../../auth/permissions';
@@ -24,6 +25,7 @@ export const AccountListPage: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
   const [promotingAccount, setPromotingAccount] = useState<AccountListItem | null>(null);
+  const [deletingAccount, setDeletingAccount] = useState<AccountListItem | null>(null);
 
   const mobileMenuRef = useRef<HTMLDivElement>(null);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -497,6 +499,7 @@ export const AccountListPage: React.FC = () => {
           onSizeChange={(newSize) => updateFilters({ size: newSize, page: 0 })}
           onSortChange={(newSort) => updateFilters({ sort: newSort, page: 0 })}
           onMarkInterviewed={(acc) => setPromotingAccount(acc)}
+          onDelete={(acc) => setDeletingAccount(acc)}
         />
       ) : (
         <EmptyState
@@ -516,6 +519,18 @@ export const AccountListPage: React.FC = () => {
           }
           actionLabel="Clear Filters"
           onAction={resetFilters}
+        />
+      )}
+
+      {deletingAccount && (
+        <DeleteAccountDialog
+          key={deletingAccount.id}
+          account={deletingAccount}
+          onClose={() => setDeletingAccount(null)}
+          onDeleted={(name) => {
+            setDeletingAccount(null);
+            setActionFeedback(`Account "${name}" was deleted.`);
+          }}
         />
       )}
 

@@ -1,3 +1,5 @@
+import { pipelineStore } from './opportunities';
+import { conflictError, countOf } from './lookupHelpers';
 import { http, HttpResponse, delay } from 'msw';
 import { mockStore } from '../store';
 import type {
@@ -43,6 +45,12 @@ const ensureSeedFollowUps = () => {
   }
 };
 ensureSeedFollowUps();
+
+// Follow-ups follow their contact's team, so a manager can manage them too.
+const followUpOwnership = (contactId: string, ownerId: string) => {
+  const contact = mockStore.contacts.find((c) => c.id === contactId);
+  return { ownerId: contact?.ownerId ?? ownerId, ownerManagerId: contact?.ownerManagerId ?? null };
+};
 
 export const contactHandlers = [
   // 0. GET /api/contacts/lookups (Distinct Countries & Departments for filters)
@@ -566,6 +574,12 @@ export const contactHandlers = [
       );
     }
 
+    // A deal needs its contact, so its deals have to go first.
+    const deals = pipelineStore.deals.filter((d) => d.contactId === id).length;
+    if (deals) {
+      return conflictError('id', `${existing.name} has ${countOf(deals, 'deal')}. Delete them first, or close this contact instead.`);
+    }
+
     mockStore.contacts.splice(contactIndex, 1);
     // Also remove associated follow-ups
     mockStore.followUps = mockStore.followUps.filter((f) => f.contactId !== id);
@@ -683,7 +697,7 @@ export const contactHandlers = [
     const existing = mockStore.followUps[index];
     const canManage = can(
       'followup.manage',
-      { ownerId: existing.ownerId },
+      followUpOwnership(existing.contactId, existing.ownerId),
       currentUser
     );
     if (!canManage) {
@@ -733,7 +747,7 @@ export const contactHandlers = [
     const existing = mockStore.followUps[index];
     const canManage = can(
       'followup.manage',
-      { ownerId: existing.ownerId },
+      followUpOwnership(existing.contactId, existing.ownerId),
       currentUser
     );
     if (!canManage) {

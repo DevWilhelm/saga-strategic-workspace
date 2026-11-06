@@ -52,6 +52,19 @@ export function useUpdateBusinessLine() {
   });
 }
 
+export function useDeleteBusinessLine() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => businessLinesApi.deleteBusinessLine(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BUSINESS_LINES_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: BUSINESS_LINE_OPTIONS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+  });
+}
+
 export function useToggleBusinessLineStatus() {
   const queryClient = useQueryClient();
 

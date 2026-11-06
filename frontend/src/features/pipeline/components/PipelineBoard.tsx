@@ -18,13 +18,15 @@ interface PipelineBoardProps {
   pipeline?: PipelineKind;
   canManage: (deal: Opportunity) => boolean;
   canReopen: boolean;
+  canDelete: (deal: Opportunity) => boolean;
   onMove: (deal: Opportunity, stage: OpportunityStage) => void;
   onEdit: (deal: Opportunity) => void;
+  onDelete: (deal: Opportunity) => void;
 }
 
 // One column per stage. Cards move by drag and drop, or with each card's
 // "Move to" menu (keyboard and touch).
-export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, pipeline = 'GENERAL', canManage, canReopen, onMove, onEdit }) => {
+export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, pipeline = 'GENERAL', canManage, canReopen, canDelete, onMove, onEdit, onDelete }) => {
   const isFa = pipeline === 'FA';
   const [dropTarget, setDropTarget] = useState<OpportunityStage | null>(null);
   const findDeal = (id: string) => columns.flatMap((c) => c.items).find((d) => d.id === id);
@@ -92,8 +94,10 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, pipeline 
                       deal={deal}
                       canManage={canManage(deal)}
                       canReopen={canReopen}
+                      canDelete={canDelete(deal)}
                       onMove={onMove}
                       onEdit={onEdit}
+                      onDelete={onDelete}
                     />
                   ))
                 )}

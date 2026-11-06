@@ -72,6 +72,11 @@ export const opportunitiesApi = {
     return response.data;
   },
 
+  // DELETE /api/opportunities/:id (Won and Lost deals: Admins only)
+  deleteOpportunity: async (id: string): Promise<void> => {
+    await apiClient.delete(`/opportunities/${id}`);
+  },
+
   getHistory: async (id: string): Promise<StageHistoryEntry[]> => {
     const response = await apiClient.get<StageHistoryEntry[]>(`/opportunities/${id}/history`);
     return response.data;

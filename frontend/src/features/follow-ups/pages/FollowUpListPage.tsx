@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, CircleCheckBig, Clock, Pencil, Plus, Search } from 'lucide-react';
+import { AlertCircle, CheckCircle2, CircleCheckBig, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { Button } from '../../../components/common/Button';
 import { FollowUpDateBadge } from '../../accounts/components/FollowUpDateBadge';
+import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
+import { getApiErrorInfo } from '../../../api/errors';
 import { MarkFollowUpDoneDialog } from '../../contacts/components/MarkFollowUpDoneDialog';
 import { FollowUpFormModal } from '../components/FollowUpFormModal';
-import { useFollowUpCounts, useFollowUps, useMarkFollowUpDone } from '../hooks/useFollowUps';
+import { useDeleteFollowUpRecord, useFollowUpCounts, useFollowUps, useMarkFollowUpDone } from '../hooks/useFollowUps';
 import { useAuth } from '../../../context/AuthContext';
 import { canManageFollowUp, usePermissions } from '../../../lib/permissions';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
@@ -51,6 +53,8 @@ export const FollowUpListPage: React.FC = () => {
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [doneTarget, setDoneTarget] = useState<FollowUpRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FollowUpRecord | null>(null);
 
   const ownerId = scope === 'me' ? 'me' : undefined;
   const debouncedSearch = useDebouncedValue(search);
@@ -64,6 +68,7 @@ export const FollowUpListPage: React.FC = () => {
   });
   const counts = useFollowUpCounts(ownerId);
   const markDone = useMarkFollowUpDone();
+  const deleteFollowUp = useDeleteFollowUpRecord();
 
   useEffect(() => {
     if (!notice) return;
@@ -74,6 +79,22 @@ export const FollowUpListPage: React.FC = () => {
   // Same rule as the contact page: followup.manage, checked against the contact's owner.
   const canManage = (f: FollowUpRecord) =>
     !f.isDone && canManageFollowUp({ ownerId: f.contactOwnerId, ownerManagerId: f.contactOwnerManagerId }, user);
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setPageError(null);
+    deleteFollowUp.mutate(target.id, {
+      onSuccess: () => {
+        setDeleteTarget(null);
+        setNotice(`Follow-up "${target.action}" was deleted.`);
+      },
+      onError: (error) => {
+        setDeleteTarget(null);
+        setPageError(getApiErrorInfo(error).message);
+      },
+    });
+  };
 
   const confirmDone = async (dto: MarkFollowUpDoneDTO) => {
     if (!doneTarget) return;
@@ -174,6 +195,15 @@ export const FollowUpListPage: React.FC = () => {
             >
               <Pencil className="h-3.5 w-3.5" />
               Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(f)}
+              aria-label={`Delete ${f.action}`}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--status-overdue-text)] transition hover:bg-[var(--status-overdue-bg)] cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
             </button>
           </div>
         ) : (
@@ -301,6 +331,27 @@ export const FollowUpListPage: React.FC = () => {
           onPageChange={(displayPage) => setPage(displayPage - 1)}
         />
       </section>
+
+      {pageError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg bg-[var(--status-overdue-bg)] px-4 py-2.5 text-sm font-medium text-[var(--status-overdue-text)]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{pageError}</span>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        title="Delete follow-up?"
+        message={`"${deleteTarget?.action}" will be permanently deleted. This can't be undone.`}
+        confirmLabel="Delete Follow-up"
+        isDestructive
+        isLoading={deleteFollowUp.isPending}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       {form.mode !== 'closed' && (
         <FollowUpFormModal

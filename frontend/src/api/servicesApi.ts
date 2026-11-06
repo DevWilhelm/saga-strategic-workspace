@@ -32,6 +32,11 @@ export const servicesApi = {
   },
 
   // PATCH /api/services/:id/status (lookup.manage)
+  // DELETE /api/services/:id (lookup.manage; 409 while anything uses it)
+  deleteService: async (id: string): Promise<void> => {
+    await apiClient.delete(`/services/${id}`);
+  },
+
   updateServiceStatus: async (id: string, status: RecordStatus): Promise<ServiceRecord> => {
     const response = await apiClient.patch<ServiceRecord>(`/services/${id}/status`, { status });
     return response.data;

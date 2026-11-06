@@ -55,6 +55,11 @@ export const businessLinesApi = {
     return response.data;
   },
 
+  // DELETE /api/business-lines/:id (businessLine.delete; 409 while active or in use)
+  deleteBusinessLine: async (id: string): Promise<void> => {
+    await apiClient.delete(`/business-lines/${id}`);
+  },
+
   // 6. PATCH /api/business-lines/:id/status
   toggleBusinessLineStatus: async (id: string): Promise<BusinessLine> => {
     const response = await apiClient.patch<BusinessLine>(`/business-lines/${id}/status`);

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Columns3, Landmark, List, Plus, Search, TrendingUp } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
+import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { ErrorState } from '../../../components/common/WidgetState';
 import { PipelineSummaryStrip } from '../components/PipelineSummaryStrip';
 import { PipelineBoard } from '../components/PipelineBoard';
@@ -8,7 +9,7 @@ import { OpportunityTable } from '../components/OpportunityTable';
 import { OpportunityFormModal } from '../components/OpportunityFormModal';
 import { ChangeStageDialog } from '../components/ChangeStageDialog';
 import { FaInterviewPrompt } from '../components/FaInterviewPrompt';
-import { useChangeStage, usePipelineBoard, usePipelineSummary } from '../hooks/usePipeline';
+import { useChangeStage, useDeleteOpportunity, usePipelineBoard, usePipelineSummary } from '../hooks/usePipeline';
 import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 import { useServiceOptions } from '../../services/hooks/useServices';
 import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
@@ -51,6 +52,7 @@ export const PipelinePage: React.FC<{ pipeline?: PipelineKind }> = ({ pipeline =
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [stageTarget, setStageTarget] = useState<{ deal: Opportunity; stage: OpportunityStage } | null>(null);
   const [interviewDeal, setInterviewDeal] = useState<Opportunity | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Opportunity | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
   const debouncedSearch = useDebouncedValue(search);
@@ -71,6 +73,7 @@ export const PipelinePage: React.FC<{ pipeline?: PipelineKind }> = ({ pipeline =
   const services = useServiceOptions();
   const contactOptions = useContactOptions();
   const changeStage = useChangeStage();
+  const deleteDeal = useDeleteOpportunity();
 
   useEffect(() => {
     if (!notice) return;
@@ -80,6 +83,24 @@ export const PipelinePage: React.FC<{ pipeline?: PipelineKind }> = ({ pipeline =
 
   const canManage = (deal: Opportunity) =>
     canManageOpportunity({ ownerId: deal.ownerId, ownerManagerId: deal.ownerManagerId }, user);
+
+  // Won and Lost deals feed the reported figures, so only Admins can delete them.
+  const canDelete = (deal: Opportunity) => canManage(deal) && (isOpenStage(deal.stage) || isAdmin);
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    deleteDeal.mutate(target.id, {
+      onSuccess: () => {
+        setDeleteTarget(null);
+        setNotice({ tone: 'success', text: `${target.name} was deleted.` });
+      },
+      onError: (error) => {
+        setDeleteTarget(null);
+        setNotice({ tone: 'error', text: getApiErrorInfo(error).message });
+      },
+    });
+  };
 
   // An FA deal reached Meeting: offer to mark a contact who isn't interviewed yet.
   const offerInterview = (deal: Opportunity) => {
@@ -249,12 +270,20 @@ export const PipelinePage: React.FC<{ pipeline?: PipelineKind }> = ({ pipeline =
               pipeline={pipeline}
               canManage={canManage}
               canReopen={isAdmin}
+              canDelete={canDelete}
               onMove={requestMove}
               onEdit={(deal) => setForm({ mode: 'edit', deal })}
+              onDelete={setDeleteTarget}
             />
           )
         ) : (
-          <OpportunityTable filters={filters} canManage={canManage} onEdit={(deal) => setForm({ mode: 'edit', deal })} />
+          <OpportunityTable
+            filters={filters}
+            canManage={canManage}
+            canDelete={canDelete}
+            onEdit={(deal) => setForm({ mode: 'edit', deal })}
+            onDelete={setDeleteTarget}
+          />
         )}
       </section>
 
@@ -295,6 +324,21 @@ export const PipelinePage: React.FC<{ pipeline?: PipelineKind }> = ({ pipeline =
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        title="Delete deal?"
+        message={
+          deleteTarget && !isOpenStage(deleteTarget.stage)
+            ? `${deleteTarget.name} and its stage history will be permanently deleted. This deal is ${deleteTarget.stage === 'WON' ? 'Won' : 'Lost'}, so win rate and totals will change. This can't be undone.`
+            : `${deleteTarget?.name} and its stage history will be permanently deleted. This can't be undone.`
+        }
+        confirmLabel="Delete Deal"
+        isDestructive
+        isLoading={deleteDeal.isPending}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       {interviewDeal && (
         <FaInterviewPrompt

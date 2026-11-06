@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpDown, ArrowUp, ArrowDown, Edit2, Power, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, Edit2, Power, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
 import type { BusinessLineListItem } from '../types';
 import { usePermissions } from '../../../lib/permissions';
 
@@ -14,6 +14,7 @@ interface BusinessLineTableProps {
   onSortChange: (newSort: string) => void;
   onEdit: (line: BusinessLineListItem) => void;
   onToggleStatus: (line: BusinessLineListItem) => void;
+  onDelete: (line: BusinessLineListItem) => void;
 }
 
 export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
@@ -27,10 +28,12 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
   onSortChange,
   onEdit,
   onToggleStatus,
+  onDelete,
 }) => {
   const { can } = usePermissions();
   const canEdit = can('businessLine.edit');
   const canToggle = can('businessLine.toggleStatus');
+  const canDelete = can('businessLine.delete');
 
   const [currentField = 'name', currentDirection = 'asc'] = sort.split(',');
 
@@ -275,6 +278,24 @@ export const BusinessLineTable: React.FC<BusinessLineTableProps> = ({
                           aria-label={`${line.status === 'ACTIVE' ? 'Deactivate' : 'Activate'} ${line.name}`}
                         >
                           <Power className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => onDelete(line)}
+                          disabled={line.status === 'ACTIVE'}
+                          style={{
+                            backgroundColor: 'var(--btn-secondary-bg)',
+                            borderColor: 'var(--btn-secondary-border)',
+                            color: 'var(--status-overdue-text)',
+                          }}
+                          className="p-1.5 rounded-md border transition-colors cursor-pointer hover:bg-[var(--status-overdue-bg)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                          title={line.status === 'ACTIVE' ? 'Deactivate first to delete' : 'Delete Service'}
+                          aria-label={`Delete ${line.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>

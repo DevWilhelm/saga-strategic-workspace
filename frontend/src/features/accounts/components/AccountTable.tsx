@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpDown, ArrowUp, ArrowDown, Eye, Edit2, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, Eye, Edit2, ChevronLeft, ChevronRight, Sparkles, Trash2 } from 'lucide-react';
 import type { AccountListItem, AccountStage } from '../../../types/account';
 import { TierBadge } from './TierBadge';
 import { StatusBadge } from './StatusBadge';
@@ -19,6 +19,7 @@ interface AccountTableProps {
   onSizeChange: (newSize: number) => void;
   onSortChange: (newSort: string) => void;
   onMarkInterviewed?: (account: AccountListItem) => void;
+  onDelete?: (account: AccountListItem) => void;
 }
 
 export const AccountTable: React.FC<AccountTableProps> = ({
@@ -31,6 +32,7 @@ export const AccountTable: React.FC<AccountTableProps> = ({
   onSizeChange,
   onSortChange,
   onMarkInterviewed,
+  onDelete,
 }) => {
   const { can } = usePermissions();
   const [currentField = 'updatedDate', currentDirection = 'desc'] = sort.split(',');
@@ -86,7 +88,7 @@ export const AccountTable: React.FC<AccountTableProps> = ({
     >
       {/* Horizontal Scrollable Table Wrapper */}
       <div className="overflow-x-auto w-full">
-        <table className="w-full text-left text-sm border-collapse table-fixed min-w-[1002px]">
+        <table className={`w-full text-left text-sm border-collapse table-fixed ${can('account.delete') ? 'min-w-[1034px]' : 'min-w-[1002px]'}`}>
           {/* Explicit Column Width Definitions (Total: 1002px) */}
           <colgroup>
             <col style={{ width: '150px' }} />
@@ -98,7 +100,8 @@ export const AccountTable: React.FC<AccountTableProps> = ({
             <col style={{ width: '76px' }} />
             <col style={{ width: '100px' }} />
             <col style={{ width: '92px' }} />
-            <col style={{ width: '106px' }} />
+            {/* Room for the Delete button, for those who get one. */}
+            <col style={{ width: can('account.delete') ? '138px' : '106px' }} />
           </colgroup>
 
           <thead>
@@ -324,6 +327,24 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                       </button>
                     ) : (
                       <div className="w-7 h-7 shrink-0" aria-hidden="true" />
+                    )}
+
+                    {/* Slot 4: Delete Button */}
+                    {can('account.delete') && (
+                      <button
+                        type="button"
+                        onClick={() => onDelete?.(acc)}
+                        aria-label={`Delete ${acc.name}`}
+                        title="Delete Account"
+                        style={{
+                          backgroundColor: 'var(--btn-secondary-bg)',
+                          borderColor: 'var(--btn-secondary-border)',
+                          color: 'var(--status-overdue-text)',
+                        }}
+                        className="w-7 h-7 flex items-center justify-center rounded-md border hover:bg-[var(--status-overdue-bg)] transition-colors cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     )}
                   </div>
                 </td>

@@ -40,6 +40,11 @@ export const subCategoriesApi = {
   },
 
   // PATCH /api/sub-categories/:id/status (lookup.manage)
+  // DELETE /api/sub-categories/:id (lookup.manage; 409 while anything uses it)
+  deleteSubCategory: async (id: string): Promise<void> => {
+    await apiClient.delete(`/sub-categories/${id}`);
+  },
+
   updateSubCategoryStatus: async (id: string, status: RecordStatus): Promise<SubCategoryRecord> => {
     const response = await apiClient.patch<SubCategoryRecord>(`/sub-categories/${id}/status`, { status });
     return response.data;

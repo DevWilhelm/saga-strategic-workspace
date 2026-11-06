@@ -7,6 +7,8 @@ import {
   paginate,
   parseSort,
   requireLookupManage,
+  stillActiveError,
+  countOf,
   validationError,
 } from './lookupHelpers';
 import type { Service } from '../../types/lookup';
@@ -138,5 +140,24 @@ export const serviceHandlers = [
       return validationError([{ field: 'status', message: 'Status must be ACTIVE or INACTIVE' }]);
     }
     return HttpResponse.json(toRecord(replaceService(id, { status })));
+  }),
+
+  // DELETE /api/services/:id (only when inactive and no account uses it)
+  http.delete('*/api/services/:id', async ({ params }) => {
+    await delay(300);
+    const denied = requireLookupManage('industries');
+    if (denied) return denied;
+
+    const id = String(params.id);
+    const service = mockStore.services.find((s) => s.id === id);
+    if (!service) return notFoundError('Industry not found');
+    if ((service.status ?? 'ACTIVE') === 'ACTIVE') return stillActiveError(service.name);
+
+    const accounts = mockStore.accounts.filter((a) => a.serviceId === id).length;
+    if (accounts) {
+      return conflictError('id', `${service.name} is used by ${countOf(accounts, 'account')}. Deactivate it instead, or move them first.`);
+    }
+    mockStore.services = mockStore.services.filter((s) => s.id !== id);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

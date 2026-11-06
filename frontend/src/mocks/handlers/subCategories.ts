@@ -8,6 +8,8 @@ import {
   paginate,
   parseSort,
   requireLookupManage,
+  stillActiveError,
+  countOf,
   validationError,
 } from './lookupHelpers';
 import type { SubCategory } from '../../types/lookup';
@@ -170,5 +172,24 @@ export const subCategoryHandlers = [
     const invalid = validate(next, previous);
     if (invalid) return invalid;
     return HttpResponse.json(save(next));
+  }),
+
+  // DELETE /api/sub-categories/:id (only when inactive and no account uses it)
+  http.delete('*/api/sub-categories/:id', async ({ params }) => {
+    await delay(300);
+    const denied = requireLookupManage('sub-categories');
+    if (denied) return denied;
+
+    const id = String(params.id);
+    const subCategory = mockStore.subCategories.find((s) => s.id === id);
+    if (!subCategory) return notFoundError('Sub-category not found');
+    if ((subCategory.status ?? 'ACTIVE') === 'ACTIVE') return stillActiveError(subCategory.name);
+
+    const accounts = mockStore.accounts.filter((a) => a.subCategoryId === id).length;
+    if (accounts) {
+      return conflictError('id', `${subCategory.name} is used by ${countOf(accounts, 'account')}. Deactivate it instead, or move them first.`);
+    }
+    mockStore.subCategories = mockStore.subCategories.filter((s) => s.id !== id);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

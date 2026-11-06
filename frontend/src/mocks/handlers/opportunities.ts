@@ -568,6 +568,18 @@ export const opportunityHandlers = [
     return HttpResponse.json(toOpportunity(deal, todayISO()));
   }),
 
+  // DELETE /api/opportunities/:id (Won and Lost deals: Admins only)
+  http.delete('*/api/opportunities/:id', async ({ params }) => {
+    await delay(200);
+    const deal = pipelineStore.deals.find((d) => d.id === params.id);
+    if (!deal) return notFoundError('Deal not found.');
+    if (!mayManage(deal.ownerId)) return forbidden('You can only delete deals you manage.');
+    if (!isOpenStage(deal.stage) && !isAdmin()) return forbidden('Only Admins can delete a won or lost deal.');
+    pipelineStore.deals = pipelineStore.deals.filter((d) => d.id !== deal.id);
+    pipelineStore.history = pipelineStore.history.filter((h) => h.opportunityId !== deal.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // POST /api/opportunities/:id/stage
   http.post('*/api/opportunities/:id/stage', async ({ params, request }) => {
     await delay(200);

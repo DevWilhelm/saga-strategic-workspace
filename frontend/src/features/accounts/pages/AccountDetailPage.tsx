@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ChevronRight, Edit2, Users, FileText, TrendingUp, ArrowLeft } from 'lucide-react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { ChevronRight, Edit2, Users, FileText, TrendingUp, ArrowLeft, Trash2 } from 'lucide-react';
 import { useAccountDetail } from '../hooks/useAccounts';
 import { TierBadge } from '../components/TierBadge';
 import { StatusBadge } from '../components/StatusBadge';
@@ -9,6 +9,7 @@ import { AccountOverviewCard } from '../components/AccountOverviewCard';
 import { AccountContactsTab } from '../components/AccountContactsTab';
 import { AccountNotesTab } from '../components/AccountNotesTab';
 import { AccountDealsTab } from '../components/AccountDealsTab';
+import { DeleteAccountDialog } from '../components/DeleteAccountDialog';
 import { LoadingSkeleton, ErrorState } from '../../../components/common/WidgetState';
 import { usePermissions } from '../../../auth/permissions';
 
@@ -17,7 +18,9 @@ type TabKey = 'contacts' | 'notes' | 'deals';
 export const AccountDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState<TabKey>('contacts');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const { can } = usePermissions();
+  const navigate = useNavigate();
 
   const { data: account, isLoading, isError, error, refetch } = useAccountDetail(id || '');
 
@@ -116,9 +119,24 @@ export const AccountDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Action Button: Edit */}
-        {can('account.edit', { ownerId: account.ownerId }) && (
-          <div className="flex items-center gap-2">
+        {/* Action Buttons: Edit and Delete */}
+        <div className="flex items-center gap-2">
+          {can('account.delete') && (
+            <button
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--status-overdue-text)',
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-semibold hover:bg-[var(--status-overdue-bg)] transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              Delete
+            </button>
+          )}
+          {can('account.edit', { ownerId: account.ownerId }) && (
             <Link
               to={`/accounts/${account.id}/edit`}
               style={{
@@ -130,9 +148,17 @@ export const AccountDetailPage: React.FC = () => {
               <Edit2 className="w-4 h-4" />
               Edit Account
             </Link>
-          </div>
-        )}
+          )}
+        </div>
       </div>
+
+      {confirmingDelete && (
+        <DeleteAccountDialog
+          account={account}
+          onClose={() => setConfirmingDelete(false)}
+          onDeleted={() => navigate('/accounts')}
+        />
+      )}
 
       {/* Next Action Priority Card */}
       <AccountNextActionCard nextAction={account.nextAction} />

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarClock, Pencil, User as UserIcon } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Pencil, Trash2, User as UserIcon } from 'lucide-react';
 import { faCommission, formatMoney } from '../utils/pipelineMath';
 import { formatISODate, todayISO } from '../../../utils/dates';
 import {
@@ -18,8 +18,11 @@ interface OpportunityCardProps {
   canManage: boolean;
   // May move a Won/Lost deal back to an open stage (Admins).
   canReopen: boolean;
+  // May delete this deal: whoever manages it while open, Admins once Won or Lost.
+  canDelete: boolean;
   onMove: (deal: Opportunity, stage: OpportunityStage) => void;
   onEdit: (deal: Opportunity) => void;
+  onDelete: (deal: Opportunity) => void;
 }
 
 export const DRAG_TYPE = 'application/x-crm-opportunity';
@@ -34,7 +37,7 @@ const faPricing = (deal: Opportunity) => {
   return null;
 };
 
-export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManage, canReopen, onMove, onEdit }) => {
+export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManage, canReopen, canDelete, onMove, onEdit, onDelete }) => {
   const open = isOpenStage(deal.stage);
   const canMove = canManage && (open || canReopen);
   const closePassed = open && !!deal.expectedCloseDate && deal.expectedCloseDate < todayISO();
@@ -167,6 +170,17 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
             <Pencil className="h-3.5 w-3.5" />
             {open ? 'Edit' : 'Details'}
           </button>
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(deal)}
+              aria-label={`Delete ${deal.name}`}
+              title="Delete deal"
+              className="shrink-0 rounded-md p-1 text-[var(--status-overdue-text)] transition hover:bg-[var(--status-overdue-bg)] cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       )}
       {!canManage && <p className="mt-2.5 text-[11px] text-[var(--text-secondary)]">View only</p>}

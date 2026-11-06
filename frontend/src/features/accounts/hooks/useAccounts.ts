@@ -65,6 +65,20 @@ export const useAccountNotes = (accountId: string) => {
   });
 };
 
+export const useDeleteAccount = () => {
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => accountsApi.deleteAccount(id),
+    onSuccess: (_, id) => {
+      // Not invalidated: the detail page is open while this runs, and would refetch a missing account.
+      queryClient.removeQueries({ queryKey: accountKeys.detail(id) });
+      queryClient.invalidateQueries({ queryKey: accountKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['files'] });
+    },
+  });
+};
+
 export const useAddAccountNote = (accountId: string) => {
   const queryClient = useQueryClient();
   return useMutation<AccountNote, Error, { text: string }>({

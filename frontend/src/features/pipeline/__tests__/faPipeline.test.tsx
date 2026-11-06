@@ -204,7 +204,7 @@ describe('FA pipeline', () => {
       renderPage('FA');
       await findCard('Hangang Biopharma – Series B Placement');
 
-      await user.click(screen.getByRole('button', { name: 'Add deal' }));
+      await user.click(await screen.findByRole('button', { name: 'Add deal' }));
       const dialog = await screen.findByRole('dialog', { name: 'Add FA deal' });
       expect(within(dialog).queryByLabelText(/^Service/)).not.toBeInTheDocument();
 
@@ -272,7 +272,8 @@ describe('FA pipeline', () => {
       await within(filter).findByRole('option', { name: 'Strategy & Growth' }, { timeout: 3000 });
       expect(within(filter).queryByRole('option', { name: 'Financial / M&A' })).not.toBeInTheDocument();
 
-      await user.click(screen.getByRole('button', { name: 'Add deal' }));
+      // Add deal appears once the user's role has loaded.
+      await user.click(await screen.findByRole('button', { name: 'Add deal' }));
       const dialog = await screen.findByRole('dialog', { name: 'Add deal to pipeline' });
       const service = within(dialog).getByLabelText(/^Service/);
       await within(service).findByRole('option', { name: 'Strategy & Growth' }, { timeout: 3000 });

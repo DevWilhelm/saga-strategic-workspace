@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, ListTree, Pencil, Plus, Power, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ListTree, Pencil, Plus, Power, Search, Trash2, X } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { RecordStatusBadge } from '../../../components/common/RecordStatusBadge';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { Button } from '../../../components/common/Button';
 import { SubCategoryFormModal } from '../components/SubCategoryFormModal';
-import { useSetSubCategoryStatus, useSubCategories } from '../hooks/useSubCategories';
+import { useDeleteSubCategory, useSetSubCategoryStatus, useSubCategories } from '../hooks/useSubCategories';
 import { useCategoryOptions } from '../../categories/hooks/useCategories';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { getApiErrorInfo } from '../../../api/errors';
@@ -27,6 +27,7 @@ export const SubCategoryListPage: React.FC = () => {
   const [page, setPage] = useState(0);
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [statusTarget, setStatusTarget] = useState<SubCategoryRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SubCategoryRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -41,6 +42,7 @@ export const SubCategoryListPage: React.FC = () => {
   });
   const categoryOptions = useCategoryOptions();
   const setSubCategoryStatus = useSetSubCategoryStatus();
+  const deleteSubCategory = useDeleteSubCategory();
   const closeStatusDialog = useCallback(() => setStatusTarget(null), []);
 
   useEffect(() => {
@@ -48,6 +50,22 @@ export const SubCategoryListPage: React.FC = () => {
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setPageError(null);
+    deleteSubCategory.mutate(target.id, {
+      onSuccess: () => {
+        setNotice(`${target.name} was deleted.`);
+        setDeleteTarget(null);
+      },
+      onError: (err) => {
+        setPageError(getApiErrorInfo(err).message);
+        setDeleteTarget(null);
+      },
+    });
+  };
 
   const confirmStatusChange = () => {
     if (!statusTarget) return;
@@ -129,6 +147,17 @@ export const SubCategoryListPage: React.FC = () => {
           >
             <Power className="h-3.5 w-3.5" />
             {s.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(s)}
+            disabled={s.status === 'ACTIVE'}
+            aria-label={`Delete ${s.name}`}
+            title={s.status === 'ACTIVE' ? 'Deactivate first to delete' : undefined}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--status-overdue-text)] transition hover:bg-[var(--status-overdue-bg)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
           </button>
         </div>
       ),
@@ -283,6 +312,17 @@ export const SubCategoryListPage: React.FC = () => {
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        title="Delete sub-category?"
+        message={`${deleteTarget?.name} will be permanently deleted. This only works if nothing is using it. This can't be undone.`}
+        confirmLabel="Delete Sub-category"
+        isDestructive
+        isLoading={deleteSubCategory.isPending}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       <ConfirmDialog
         isOpen={!!statusTarget}
