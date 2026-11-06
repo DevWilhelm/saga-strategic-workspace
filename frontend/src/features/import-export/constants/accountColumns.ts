@@ -103,7 +103,7 @@ export const ACCOUNT_COLUMNS: ColumnDefinition[] = [
     required: false,
     maxLength: 100,
     acceptedValues: 'Country name or 2-letter ISO code',
-    example: 'Singapore',
+    example: 'Thailand',
     aliases: ['country', 'nation', 'region', 'location'],
     description: 'Country of headquarters or primary operations.',
   },

@@ -56,6 +56,7 @@ export const followUpHandlers = [
         name: c.name,
         companyId: c.companyId,
         companyName: mockStore.accounts.find((a) => a.id === c.companyId)?.name ?? null,
+        companyStatus: mockStore.accounts.find((a) => a.id === c.companyId)?.status,
         stage: c.stage,
         ownerId: c.ownerId,
         ownerManagerId: c.ownerManagerId ?? managerOf(c.ownerId),

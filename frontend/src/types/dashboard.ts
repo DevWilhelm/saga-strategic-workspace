@@ -26,6 +26,7 @@ export interface Contact {
   title?: string;
   email?: string;
   company_name?: string;
+  stage?: string;
 }
 
 export interface FollowUp {

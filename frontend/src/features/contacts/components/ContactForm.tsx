@@ -390,7 +390,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                 id="contact-department"
                 type="text"
                 list="contact-departments-list"
-                placeholder="e.g. Clinical Operations, Strategy"
+                placeholder="e.g. Operations, Strategy"
                 {...register('department')}
                 style={{
                   backgroundColor: 'var(--input-bg)',
@@ -415,7 +415,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                 id="contact-country"
                 type="text"
                 list="contact-countries-list"
-                placeholder="e.g. Singapore, Thailand, Japan"
+                placeholder="e.g. Thailand, Vietnam, South Korea"
                 {...register('country')}
                 style={{
                   backgroundColor: 'var(--input-bg)',
@@ -485,7 +485,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
               <input
                 id="contact-targetRole"
                 type="text"
-                placeholder="e.g. Chief Medical Officer"
+                placeholder="e.g. Chief Financial Officer"
                 {...register('targetRole')}
                 style={{
                   backgroundColor: 'var(--input-bg)',
@@ -523,7 +523,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
               <input
                 id="contact-roleKeyword"
                 type="text"
-                placeholder="e.g. Medical Officer, Clinical Trials"
+                placeholder="e.g. Finance, Corporate Development"
                 {...register('roleKeyword')}
                 style={{
                   backgroundColor: 'var(--input-bg)',
@@ -662,7 +662,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
               <input
                 id="contact-email"
                 type="email"
-                placeholder="e.g. somchai.p@siamcare.th"
+                placeholder="e.g. name@company.com"
                 {...register('email')}
                 style={{
                   backgroundColor: 'var(--input-bg)',
@@ -789,7 +789,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
             <input
               id="contact-nextStep"
               type="text"
-              placeholder="e.g. Finalize terms for telehealth pilot across 3 flagship hospitals"
+              placeholder="e.g. Finalize the acquisition target shortlist"
               {...register('nextStep')}
               style={{
                 backgroundColor: 'var(--input-bg)',

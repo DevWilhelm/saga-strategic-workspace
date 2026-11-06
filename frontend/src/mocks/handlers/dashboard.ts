@@ -1,12 +1,12 @@
 import { http, HttpResponse, delay } from 'msw';
 import {
-  MOCK_ACCOUNTS,
-  MOCK_BUSINESS_LINES,
-  MOCK_CONTACTS,
-  MOCK_COUNTRIES,
-  MOCK_OWNERS,
-  getEnrichedFollowUps,
   computeDashboardMetrics,
+  getBusinessLines,
+  getCountries,
+  getDashboardAccounts,
+  getDashboardContacts,
+  getEnrichedFollowUps,
+  getOwners,
 } from '../dashboard/data';
 import type {
   Account,
@@ -27,7 +27,7 @@ function filterAccounts(url: URL): Account[] {
   const dealSide = url.searchParams.get('dealSide');
   const country = url.searchParams.get('country');
 
-  return MOCK_ACCOUNTS.filter((acc) => {
+  return getDashboardAccounts().filter((acc) => {
     if (businessLine && businessLine !== 'All services' && businessLine !== 'ALL' && acc.category !== businessLine) {
       return false;
     }
@@ -51,7 +51,7 @@ function filterContacts(filteredAccounts: Account[], url: URL): Contact[] {
   const allowedAccountIds = new Set(filteredAccounts.map((a) => a.id));
   const tier = url.searchParams.get('tier');
 
-  return MOCK_CONTACTS.filter((c) => {
+  return getDashboardContacts().filter((c) => {
     if (!allowedAccountIds.has(c.company_id)) {
       return false;
     }
@@ -241,11 +241,11 @@ export const dashboardHandlers = [
   http.get('*/api/dashboard/filter-options', async () => {
     await delay(100);
     const options: DashboardFilterOptions = {
-      businessLines: MOCK_BUSINESS_LINES,
-      owners: MOCK_OWNERS,
+      businessLines: getBusinessLines(),
+      owners: getOwners(),
       tiers: ['TIER_1', 'TIER_2', 'TIER_3'],
       dealSides: ['BUY_SIDE', 'SELL_SIDE'],
-      countries: MOCK_COUNTRIES,
+      countries: getCountries(),
     };
     return HttpResponse.json(options);
   }),
@@ -318,7 +318,7 @@ export const dashboardHandlers = [
     const url = new URL(request.url);
     const accounts = filterAccounts(url);
 
-    const categories = MOCK_BUSINESS_LINES.slice(1);
+    const categories = getBusinessLines().slice(1);
     const countsMap = new Map<string, number>();
     categories.forEach((cat) => countsMap.set(cat, 0));
 
@@ -347,8 +347,8 @@ export const dashboardHandlers = [
     const ownerFilter = url.searchParams.get('ownerId');
     const ownersInScope =
       ownerFilter && ownerFilter !== 'ALL'
-        ? MOCK_OWNERS.filter((o) => o.id === ownerFilter)
-        : MOCK_OWNERS;
+        ? getOwners().filter((o) => o.id === ownerFilter)
+        : getOwners();
 
     const result: OwnerWorkloadMetric[] = ownersInScope.map((owner) => {
       const account_count = accounts.filter((a) => a.owner_id === owner.id).length;

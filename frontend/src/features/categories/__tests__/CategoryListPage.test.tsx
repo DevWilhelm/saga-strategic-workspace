@@ -34,28 +34,28 @@ describe('CategoryListPage', () => {
   it('lists the categories from the mock store by name', async () => {
     renderPage();
 
-    expect(await screen.findByText('Hospitals / Providers')).toBeInTheDocument();
+    expect(await screen.findByText('Regional Conglomerate')).toBeInTheDocument();
     expect(screen.getByText('Showing 1–4 of 4')).toBeInTheDocument();
     const [, firstRow] = screen.getAllByRole('row');
-    expect(firstRow).toHaveTextContent('Hospitals / Providers');
+    expect(firstRow).toHaveTextContent('Growth Company');
     expect(firstRow).toHaveTextContent('Active');
   });
 
   it('searches by name', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Hospitals / Providers');
+    await screen.findByText('Regional Conglomerate');
 
-    await user.type(screen.getByLabelText('Search categories'), 'pharma');
+    await user.type(screen.getByLabelText('Search categories'), 'multinational');
 
-    await waitFor(() => expect(screen.queryByText('Hospitals / Providers')).not.toBeInTheDocument());
-    expect(screen.getByText('Pharmaceuticals & Biotech')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Regional Conglomerate')).not.toBeInTheDocument());
+    expect(screen.getByText('Multinational Corporation')).toBeInTheDocument();
   });
 
   it('checks the form, reports a duplicate, then adds a category the Accounts form can use', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Hospitals / Providers');
+    await screen.findByText('Regional Conglomerate');
 
     await user.click(screen.getByRole('button', { name: 'Add category' }));
     const dialog = screen.getByRole('dialog', { name: 'Add category' });
@@ -65,10 +65,10 @@ describe('CategoryListPage', () => {
     expect(within(dialog).getByText('Enter a category name.')).toBeInTheDocument();
 
     const name = within(dialog).getByLabelText(/Name/);
-    await user.type(name, 'private equity & funds');
+    await user.type(name, 'investor');
     await user.click(submit);
     expect(
-      await within(dialog).findByText("A category named 'private equity & funds' already exists.")
+      await within(dialog).findByText("A category named 'investor' already exists.")
     ).toBeInTheDocument();
 
     await user.clear(name);
@@ -83,14 +83,14 @@ describe('CategoryListPage', () => {
   it('deactivates a category after confirmation', async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Hospitals / Providers');
+    await screen.findByText('Regional Conglomerate');
 
-    await user.click(screen.getByRole('button', { name: 'Deactivate Hospitals / Providers' }));
+    await user.click(screen.getByRole('button', { name: 'Deactivate Regional Conglomerate' }));
     const dialog = screen.getByRole('dialog', { name: 'Deactivate category?' });
     await user.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Hospitals / Providers is now inactive.');
-    const row = await screen.findByRole('row', { name: /Hospitals \/ Providers/ });
+    expect(await screen.findByRole('status')).toHaveTextContent('Regional Conglomerate is now inactive.');
+    const row = await screen.findByRole('row', { name: /Regional Conglomerate/ });
     await waitFor(() => expect(within(row).getByText('Inactive')).toBeInTheDocument());
   });
 
@@ -98,9 +98,9 @@ describe('CategoryListPage', () => {
     actAs('usr-1'); // MEMBER: no lookup.manage
     const user = userEvent.setup();
     renderPage();
-    await screen.findByText('Hospitals / Providers');
+    await screen.findByText('Regional Conglomerate');
 
-    await user.click(screen.getByRole('button', { name: 'Edit Hospitals / Providers' }));
+    await user.click(screen.getByRole('button', { name: 'Edit Regional Conglomerate' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit category' });
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
 

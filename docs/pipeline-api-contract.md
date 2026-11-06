@@ -224,6 +224,10 @@ Example: fee $100,000 × 20% = $20,000 commission; at Negotiation (60%) the weig
 - `WON` needs `projectFee`, `commissionPercent` and `closedDate` ≤ today, and sets `finalValue`. `finalValue` in the request is ignored for FA.
 - Reopen (Admin/Super Admin): clears `finalValue`, `closedDate` and `lostReason`, and keeps the fee and share.
 
+### Contact list for Add deal
+
+`GET /api/contacts/options` adds `companyStatus` (`ACTIVE` or `INACTIVE`). The Add deal forms leave out contacts on inactive accounts, because saving a deal for one fails with 422. Without this field they would be listed and then fail.
+
 ### Reaching Meeting
 
 When a deal reaches `MEETING` and its contact isn't `INTERVIEWED`, the page offers to mark the contact using the existing contact update. The API doesn't change the contact by itself.

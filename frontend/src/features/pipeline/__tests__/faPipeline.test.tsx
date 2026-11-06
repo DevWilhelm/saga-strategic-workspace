@@ -183,12 +183,12 @@ describe('FA pipeline', () => {
       renderPage('FA');
       expect(screen.getByRole('heading', { name: 'FA Pipeline' })).toBeInTheDocument();
 
-      const priced = await findCard('Northwind Pharma – Series B Placement');
+      const priced = await findCard('Hangang Biopharma – Series B Placement');
       expect(within(priced).getByText('$20,000')).toBeInTheDocument();
       expect(within(priced).getByText('Fee $100K × 20%')).toBeInTheDocument();
       expect(within(priced).getByText('Project $5M')).toBeInTheDocument();
 
-      const noShare = await findCard('Orion Labs – Growth Funding');
+      const noShare = await findCard('Saigon Pearl – Growth Funding');
       expect(within(noShare).getByText('Not priced yet')).toBeInTheDocument();
       expect(within(noShare).getByText('Fee $160K · share not set')).toBeInTheDocument();
 
@@ -202,7 +202,7 @@ describe('FA pipeline', () => {
     it('adds a deal from just a contact, showing the commission as you type', async () => {
       const user = userEvent.setup();
       renderPage('FA');
-      await findCard('Northwind Pharma – Series B Placement');
+      await findCard('Hangang Biopharma – Series B Placement');
 
       await user.click(screen.getByRole('button', { name: 'Add deal' }));
       const dialog = await screen.findByRole('dialog', { name: 'Add FA deal' });
@@ -215,18 +215,18 @@ describe('FA pipeline', () => {
       await user.clear(within(dialog).getByLabelText(/SAGASIA share/));
 
       const contact = within(dialog).getByLabelText(/^Contact/);
-      await within(contact).findByRole('option', { name: /Worapoj Tantisuk/ }, { timeout: 3000 });
-      await user.selectOptions(contact, within(contact).getByRole('option', { name: /Worapoj Tantisuk/ }));
-      await user.type(within(dialog).getByLabelText(/Deal name/), 'Harbor Capital – New Mandate');
+      await within(contact).findByRole('option', { name: /Ka-Ming Lau/ }, { timeout: 3000 });
+      await user.selectOptions(contact, within(contact).getByRole('option', { name: /Ka-Ming Lau/ }));
+      await user.type(within(dialog).getByLabelText(/Deal name/), 'Victoria Harbour – New Mandate');
       await user.click(within(dialog).getByRole('button', { name: 'Add FA deal' }));
 
-      expect(await screen.findByText('Harbor Capital – New Mandate added to Outreach.')).toBeInTheDocument();
+      expect(await screen.findByText('Victoria Harbour – New Mandate added to Outreach.')).toBeInTheDocument();
     });
 
     it('asks for the final fee and share to win, showing the commission', async () => {
       const user = userEvent.setup();
       renderPage('FA');
-      const card = await findCard('Northwind Pharma – Series B Placement');
+      const card = await findCard('Hangang Biopharma – Series B Placement');
 
       await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'WON');
       const dialog = await screen.findByRole('dialog', { name: 'Mark deal as won' });
@@ -235,7 +235,7 @@ describe('FA pipeline', () => {
       expect(within(dialog).getByText('Commission: $20,000.')).toBeInTheDocument();
 
       await user.click(within(dialog).getByRole('button', { name: 'Mark won' }));
-      expect(await screen.findByText('Northwind Pharma – Series B Placement won: $20,000 commission.')).toBeInTheDocument();
+      expect(await screen.findByText('Hangang Biopharma – Series B Placement won: $20,000 commission.')).toBeInTheDocument();
     });
 
     it('offers to mark the contact as interviewed when a deal reaches Meeting', async () => {
@@ -243,12 +243,12 @@ describe('FA pipeline', () => {
       const contact = mockStore.contacts.find((c) => c.id === 'cnt-014');
       contact!.stage = 'PRELIMINARY';
       renderPage('FA');
-      const card = await findCard('Aura Health – Regional Expansion');
+      const card = await findCard('Lanna Precision – Regional Expansion');
       await within(screen.getByLabelText('Whose deals')).findByRole('option', { name: 'Everyone' });
 
       await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'MEETING');
 
-      expect(await screen.findByText('Aura Health – Regional Expansion moved to Meeting.')).toBeInTheDocument();
+      expect(await screen.findByText('Lanna Precision – Regional Expansion moved to Meeting.')).toBeInTheDocument();
       expect(await screen.findByRole('dialog', {}, { timeout: 3000 })).toHaveTextContent(contact!.name);
     });
 
@@ -257,11 +257,11 @@ describe('FA pipeline', () => {
       const contact = mockStore.contacts.find((c) => c.id === 'cnt-016');
       contact!.stage = 'INTERVIEWED';
       renderPage('FA');
-      const card = await findCard('Bluecrest – Asset Sale');
+      const card = await findCard('Irrawaddy Logistics – Asset Sale');
 
       await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'MEETING');
 
-      expect(await screen.findByText('Bluecrest – Asset Sale moved to Meeting.')).toBeInTheDocument();
+      expect(await screen.findByText('Irrawaddy Logistics – Asset Sale moved to Meeting.')).toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 

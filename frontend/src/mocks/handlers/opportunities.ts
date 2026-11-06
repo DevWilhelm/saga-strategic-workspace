@@ -30,7 +30,7 @@ import {
   type StageHistoryEntry,
   type UpdateOpportunityDTO,
 } from '../../types/opportunity';
-import type { FieldValidationError } from '../../types/account';
+import type { AccountDeal, FieldValidationError } from '../../types/account';
 
 // Pipeline deals (docs/pipeline-api-contract.md). Stored here, not in
 // mockStore, until the OPPORTUNITY table is agreed (DL-04). Accounts,
@@ -110,16 +110,16 @@ interface FaSeedDeal {
 }
 
 const FA_SEED_DEALS: FaSeedDeal[] = [
-  { id: 'fa-001', name: 'Aura Health – Regional Expansion', contactId: 'cnt-014', stage: 'OUTREACH', createdAgo: 4, stageAgo: 4 },
-  { id: 'fa-002', name: 'BioNexus – Partner Search', contactId: 'cnt-015', stage: 'OUTREACH', createdAgo: 2, stageAgo: 2 },
-  { id: 'fa-003', name: 'Bluecrest – Asset Sale', contactId: 'cnt-016', stage: 'CALL_SETUP', createdAgo: 12, stageAgo: 3, projectValue: 3000000 },
-  { id: 'fa-004', name: 'Orion Labs – Growth Funding', contactId: 'cnt-020', stage: 'MEETING', createdAgo: 20, stageAgo: 6, closeIn: 120, projectValue: 8000000, projectFee: 160000, note: 'Our share still to be agreed.' },
+  { id: 'fa-001', name: 'Lanna Precision – Regional Expansion', contactId: 'cnt-014', stage: 'OUTREACH', createdAgo: 4, stageAgo: 4 },
+  { id: 'fa-002', name: 'Kowloon Bay Telecom – Partner Search', contactId: 'cnt-015', stage: 'OUTREACH', createdAgo: 2, stageAgo: 2 },
+  { id: 'fa-003', name: 'Irrawaddy Logistics – Asset Sale', contactId: 'cnt-016', stage: 'CALL_SETUP', createdAgo: 12, stageAgo: 3, projectValue: 3000000 },
+  { id: 'fa-004', name: 'Saigon Pearl – Growth Funding', contactId: 'cnt-020', stage: 'MEETING', createdAgo: 20, stageAgo: 6, closeIn: 120, projectValue: 8000000, projectFee: 160000, note: 'Our share still to be agreed.' },
   { id: 'fa-005', name: 'Siam Care – Clinic Acquisition', contactId: 'cnt-021', stage: 'MEETING', createdAgo: 25, stageAgo: 5, closeIn: 90, projectValue: 5000000, projectFee: 100000, commissionPercent: 20 },
-  { id: 'fa-006', name: 'Northwind Pharma – Series B Placement', contactId: 'cnt-004', stage: 'NEGOTIATION', createdAgo: 45, stageAgo: 8, closeIn: 30, projectValue: 5000000, projectFee: 100000, commissionPercent: 20 },
-  { id: 'fa-007', name: 'Apex Capital – Portfolio Sale', contactId: 'cnt-010', stage: 'NEGOTIATION', createdAgo: 70, stageAgo: 36, closeIn: 25, projectValue: 20000000, projectFee: 400000, commissionPercent: 10 },
+  { id: 'fa-006', name: 'Hangang Biopharma – Series B Placement', contactId: 'cnt-004', stage: 'NEGOTIATION', createdAgo: 45, stageAgo: 8, closeIn: 30, projectValue: 5000000, projectFee: 100000, commissionPercent: 20 },
+  { id: 'fa-007', name: 'Hanbit Motors – Division Sale', contactId: 'cnt-010', stage: 'NEGOTIATION', createdAgo: 70, stageAgo: 36, closeIn: 25, projectValue: 20000000, projectFee: 400000, commissionPercent: 10 },
   { id: 'fa-008', name: 'Siam Care – Hospital Group Sale', contactId: 'cnt-002', stage: 'WON', createdAgo: 80, stageAgo: 12, projectValue: 15000000, projectFee: 300000, commissionPercent: 50, note: 'Agreement signed.' },
-  { id: 'fa-009', name: 'Lumen Partners – Fund Placement', contactId: 'cnt-008', stage: 'WON', createdAgo: 95, stageAgo: 40, projectValue: 6000000, projectFee: 120000, commissionPercent: 20 },
-  { id: 'fa-010', name: 'Bluecrest – Minority Stake', contactId: 'cnt-013', stage: 'LOST', createdAgo: 60, stageAgo: 20, projectValue: 4000000, lostReason: 'COMPETITOR' },
+  { id: 'fa-009', name: 'Nusantara Solar – Project Financing', contactId: 'cnt-008', stage: 'WON', createdAgo: 95, stageAgo: 40, projectValue: 6000000, projectFee: 120000, commissionPercent: 20 },
+  { id: 'fa-010', name: 'Irrawaddy Logistics – Minority Stake', contactId: 'cnt-013', stage: 'LOST', createdAgo: 60, stageAgo: 20, projectValue: 4000000, lostReason: 'COMPETITOR' },
 ];
 
 const buildFaSeed = (): StoredOpportunity[] => {
@@ -366,6 +366,12 @@ const addHistory = (deal: StoredOpportunity, fromStage: OpportunityStage | null,
     note,
   });
 };
+
+// The deals an account's Deals tab lists, from both pipelines.
+export const accountDealsOf = (accountId: string): AccountDeal[] =>
+  pipelineStore.deals
+    .filter((d) => d.accountId === accountId)
+    .map((d) => ({ id: d.id, accountId: d.accountId, name: d.name, stage: d.stage, value: dealValue(d) }));
 
 export const opportunityHandlers = [
   // GET /api/opportunities/board

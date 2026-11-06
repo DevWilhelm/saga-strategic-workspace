@@ -85,21 +85,17 @@ export const ContactFiltersBar: React.FC<ContactFiltersBarProps> = ({
   const accounts = accountsData?.content || [];
   const users = usersData || [];
   const countries = lookupsData?.countries || [
+    'Hong Kong',
     'Thailand',
-    'Singapore',
-    'United States',
-    'United Kingdom',
-    'Switzerland',
-    'Germany',
-    'Japan',
-    'France',
-    'Australia',
-    'Canada',
+    'Vietnam',
+    'Indonesia',
+    'Myanmar',
+    'South Korea',
   ];
   const departments = lookupsData?.departments || [
     'Executive Office',
     'Corporate Strategy & M&A',
-    'Clinical Operations',
+    'Operations',
     'Regulatory Affairs & Compliance',
     'Corporate Development',
     'Finance & Accounting',

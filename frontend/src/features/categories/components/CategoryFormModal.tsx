@@ -101,7 +101,7 @@ export const CategoryFormModal: React.FC<CategoryFormModalProps> = ({ category, 
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Hospitals / Providers"
+              placeholder="e.g. Regional Conglomerate"
               aria-invalid={invalid}
               aria-describedby={describedBy}
               aria-required

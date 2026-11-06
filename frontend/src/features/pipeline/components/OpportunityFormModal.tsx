@@ -133,9 +133,10 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     if (field === 'businessLineId' || field === 'contactId') setDuplicateWarning(null);
   };
 
-  // Open contacts this user may add deals for: interviewed ones, or any in the FA Pipeline.
+  // Open contacts on active accounts this user may add deals for: interviewed ones,
+  // or any in the FA Pipeline.
   const eligibleContacts = (contacts.data ?? []).filter(
-    (c) => (isFa || c.stage === 'INTERVIEWED') && canManageOpportunity({ ownerId: c.ownerId, ownerManagerId: c.ownerManagerId }, user)
+    (c) => c.companyStatus !== 'INACTIVE' && (isFa || c.stage === 'INTERVIEWED') && canManageOpportunity({ ownerId: c.ownerId, ownerManagerId: c.ownerManagerId }, user)
   );
   const selectedContact = (contacts.data ?? []).find((c) => c.id === values.contactId);
   // A new deal goes to the contact's owner unless an Admin picks someone else.
@@ -287,8 +288,8 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                   contactLabel
                     ? 'A deal stays with its contact.'
                     : isFa
-                      ? 'Open contacts you manage are listed.'
-                      : 'Only interviewed contacts you manage are listed.'
+                      ? 'Open contacts you manage, on active accounts, are listed.'
+                      : 'Only interviewed contacts you manage, on active accounts, are listed.'
                 }
                 error={fieldErrors.contactId}
               >

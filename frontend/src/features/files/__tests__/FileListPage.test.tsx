@@ -55,8 +55,8 @@ describe('FileListPage', () => {
     expect(await screen.findByText('Research Vol 02.pdf')).toBeInTheDocument();
     const searchInput = screen.getByLabelText('Search files');
 
-    // Invoice-Dec-23.doc is linked to Northwind Pharma.
-    await user.type(searchInput, 'northwind');
+    // Invoice-Dec-23.doc is linked to Hangang Biopharma.
+    await user.type(searchInput, 'hangang');
     await waitFor(() => expect(screen.queryByText('Research Vol 02.pdf')).not.toBeInTheDocument());
     expect(screen.getByText('Invoice-Dec-23.doc')).toBeInTheDocument();
 
