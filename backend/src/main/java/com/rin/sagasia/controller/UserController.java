@@ -122,7 +122,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete user", description = "Permanently deletes a CRM user by UUID.")
+    @Operation(summary = "Delete user", description = "Permanently deletes a CRM user by UUID. Cannot delete yourself or the Super Admin.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "User deleted successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized - Missing or invalid Bearer token"),
@@ -131,7 +131,11 @@ public class UserController {
     })
     public ResponseEntity<Void> deleteUser(
             @Parameter(description = "UUID of the user to delete", required = true)
-            @PathVariable UUID id) {
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        if (principal != null && id.equals(principal.getId())) {
+            throw new com.rin.sagasia.exception.BusinessConflictException("You cannot delete your own account.");
+        }
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }

@@ -88,7 +88,7 @@ public class GlobalExceptionHandler {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("status", HttpStatus.BAD_REQUEST.value());
         body.put("error", "Bad Request");
-        body.put("message", "Validation failed for account payload");
+        body.put("message", ex.getMessage() != null && !ex.getMessage().isBlank() ? ex.getMessage() : "Validation failed");
         body.put("timestamp", Instant.now().toString());
         body.put("errors", java.util.List.of(Map.of("field", ex.getField(), "message", ex.getMessage())));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
@@ -173,9 +173,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, Object>> handleRuntime(RuntimeException ex) {
-        log.error("Unhandled runtime exception: ", ex);
-        return buildResponse(HttpStatus.BAD_REQUEST, "Bad Request",
-                ex.getMessage() != null ? ex.getMessage() : "Unexpected runtime error occurred");
+        log.error("Unhandled runtime exception: {}", ex.getMessage(), ex);
+        // Do NOT expose internal exception message to the client — it may leak DB schema, paths, or logic details
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error",
+                "An unexpected error occurred. Please try again later.");
     }
 
     @ExceptionHandler(Exception.class)

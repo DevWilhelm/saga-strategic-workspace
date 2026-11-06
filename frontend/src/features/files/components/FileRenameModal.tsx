@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { X, Pencil, Loader2 } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import type { FileAsset } from '../../../types/file';
@@ -18,15 +18,15 @@ export const FileRenameModal: React.FC<FileRenameModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const [fileName, setFileName] = useState('');
+  const [prevFile, setPrevFile] = useState(file);
+  const [fileName, setFileName] = useState(file?.fileName || '');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (file) {
-      setFileName(file.fileName);
-      setError(null);
-    }
-  }, [file]);
+  if (file !== prevFile) {
+    setPrevFile(file);
+    setFileName(file?.fileName || '');
+    setError(null);
+  }
 
   if (!isOpen || !file) return null;
 

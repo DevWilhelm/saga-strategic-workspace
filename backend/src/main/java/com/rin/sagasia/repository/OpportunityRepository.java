@@ -14,6 +14,7 @@ import java.util.UUID;
 public interface OpportunityRepository extends JpaRepository<Opportunity, UUID>, JpaSpecificationExecutor<Opportunity> {
     List<Opportunity> findByAccountId(UUID accountId);
     List<Opportunity> findByAccountIdOrderByExpectedCloseDateAsc(UUID accountId);
+    long countByAccountId(UUID accountId);
     List<Opportunity> findByContactId(UUID contactId);
     boolean existsByAccountIdAndBusinessLineIdAndStageIn(UUID accountId, UUID businessLineId, Collection<OpportunityStage> stages);
     boolean existsByAccountIdAndServiceIdAndStageIn(UUID accountId, UUID serviceId, Collection<OpportunityStage> stages);

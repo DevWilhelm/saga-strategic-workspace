@@ -2,6 +2,8 @@ package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.UserResponse;
 import com.rin.sagasia.entity.User;
+import com.rin.sagasia.exception.BusinessConflictException;
+import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AuthService;
@@ -41,13 +43,20 @@ public class MeController {
             @AuthenticationPrincipal UserPrincipal userPrincipal,
             @RequestBody Map<String, String> body) {
         User user = userRepository.findById(userPrincipal.getId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userPrincipal.getId()));
 
         if (body.containsKey("name") && body.get("name") != null && !body.get("name").isBlank()) {
             user.setName(body.get("name").trim());
         }
         if (body.containsKey("email") && body.get("email") != null && !body.get("email").isBlank()) {
-            user.setEmail(body.get("email").trim());
+            String newEmail = body.get("email").trim();
+            if (!newEmail.contains("@")) {
+                throw new IllegalArgumentException("Invalid email format");
+            }
+            if (!newEmail.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmail(newEmail)) {
+                throw new BusinessConflictException("Email already in use: " + newEmail);
+            }
+            user.setEmail(newEmail);
         }
         if (body.containsKey("phone")) {
             user.setPhoneNo(body.get("phone"));
@@ -72,7 +81,7 @@ public class MeController {
         }
 
         User user = userRepository.findById(userPrincipal.getId())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userPrincipal.getId()));
 
         if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
             throw new BadCredentialsException("Incorrect current password");

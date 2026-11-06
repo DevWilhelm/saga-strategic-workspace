@@ -164,7 +164,11 @@ public class UserServiceImpl implements UserService {
             user.setUsername(request.effectiveUsername());
         }
         if (request.email() != null && !request.email().isBlank()) {
-            user.setEmail(request.email().trim());
+            String newEmail = request.email().trim();
+            if (!newEmail.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmail(newEmail)) {
+                throw new BusinessConflictException("Email already in use: " + newEmail);
+            }
+            user.setEmail(newEmail);
         }
         if (request.effectivePhone() != null) {
             user.setPhone(request.effectivePhone());
@@ -172,6 +176,15 @@ public class UserServiceImpl implements UserService {
         }
         if (request.managerId() != null) {
             user.setManagerId(request.managerId());
+        }
+
+        if (user.getRole() == Role.SUPER_ADMIN) {
+            if (request.role() != null && request.role() != Role.SUPER_ADMIN) {
+                throw new BusinessConflictException("The Super Admin account cannot be demoted.");
+            }
+            if (request.status() != null && request.status() == UserStatus.INACTIVE) {
+                throw new BusinessConflictException("The Super Admin account cannot be deactivated.");
+            }
         }
 
         if (request.role() != null) {
@@ -195,6 +208,9 @@ public class UserServiceImpl implements UserService {
     public void deleteUser(UUID id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        if (user.getRole() == Role.SUPER_ADMIN) {
+            throw new BusinessConflictException("The Super Admin account cannot be deleted.");
+        }
         userRepository.delete(user);
     }
 

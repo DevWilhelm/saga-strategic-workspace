@@ -31,21 +31,21 @@ public class UserDataInitializer implements CommandLineRunner {
         String adminPassword = appProperties.getSecurity().getSeed().getAdmin().getPassword();
 
         User admin = null;
-        if (adminEmail != null) {
-            admin = userRepository.findByEmail(adminEmail).orElse(null);
+        if (adminEmail != null && !adminEmail.isBlank() && adminPassword != null && !adminPassword.isBlank()) {
+            admin = userRepository.findByEmail(adminEmail.trim()).orElse(null);
             if (admin == null) {
                 admin = User.builder()
                         .name("Administrator")
                         .code("ADM-001")
                         .displayName("Admin")
                         .username("admin")
-                        .email(adminEmail)
+                        .email(adminEmail.trim())
                         .password(passwordEncoder.encode(adminPassword))
                         .role(Role.ADMIN)
                         .status(UserStatus.ACTIVE)
                         .build();
                 admin = userRepository.save(admin);
-                log.info("Admin user seeded with email: {}", adminEmail);
+                log.info("Admin user successfully initialized.");
             }
         }
 

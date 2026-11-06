@@ -494,6 +494,7 @@ public class DashboardServiceImpl implements DashboardService {
 
         return followUpRepository.findAll().stream()
                 .filter(f -> f.getContact() != null && allowedContactIds.contains(f.getContact().getId()))
+                .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
                 .collect(Collectors.toList());
     }
 

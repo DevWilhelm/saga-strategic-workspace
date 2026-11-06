@@ -136,4 +136,20 @@ describe('FollowUpListPage', () => {
     const row = await screen.findByRole('row', { name: /Nathalie Dupont/ }, { timeout: 3000 });
     expect(within(row).getByText('View only')).toBeInTheDocument();
   });
+
+  it('deletes a follow-up after user confirmation', async () => {
+    const user = userEvent.setup();
+    const target = ployOpen[0];
+    renderPage();
+    await screen.findByText(target.action);
+
+    await user.click(screen.getByRole('button', { name: `Delete ${target.action}` }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Follow-up' });
+    expect(within(dialog).getByText(/Are you sure you want to delete/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent(`Follow-up "${target.action}" deleted.`);
+    expect(mockStore.followUps.find((f) => f.id === target.id)).toBeUndefined();
+  });
 });

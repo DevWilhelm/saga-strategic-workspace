@@ -3,6 +3,7 @@ package com.rin.sagasia;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rin.sagasia.dto.*;
 import com.rin.sagasia.entity.*;
+import com.rin.sagasia.entity.Service;
 import com.rin.sagasia.enums.*;
 import com.rin.sagasia.repository.*;
 import org.junit.jupiter.api.AfterEach;
@@ -75,7 +76,7 @@ class PipelineControllerIntegrationTests {
     private User memberUser;
     private Account testAccount;
     private Contact testContact;
-    private com.rin.sagasia.entity.Service testService;
+    private Service testService;
     private Category testCategory;
 
     @BeforeEach
@@ -141,7 +142,7 @@ class PipelineControllerIntegrationTests {
                 .status(CommonStatus.ACTIVE)
                 .build());
 
-        testService = serviceRepository.save(com.rin.sagasia.entity.Service.builder()
+        testService = serviceRepository.save(Service.builder()
                 .name("Strategic Partnerships")
                 .description("Advisory service")
                 .status(CommonStatus.ACTIVE)

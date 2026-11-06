@@ -68,3 +68,12 @@ export const useMarkFollowUpDone = () => {
     onSuccess: invalidate,
   });
 };
+
+// DELETE /follow-ups/:id
+export const useDeleteFollowUp = () => {
+  const invalidate = useInvalidateFollowUpData();
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => contactsApi.deleteFollowUp(id),
+    onSuccess: invalidate,
+  });
+};

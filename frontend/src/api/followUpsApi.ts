@@ -1,11 +1,10 @@
 import { apiClient } from './client';
+import { contactsApi } from './contactsApi';
 import type { PageResponse } from '../types/common';
+import type { CreateFollowUpDTO, FollowUp, MarkFollowUpDoneDTO, UpdateFollowUpDTO } from '../types/contact';
 import type { ContactOption, FollowUpCounts, FollowUpListParams, FollowUpRecord } from '../types/followUp';
 
-// Read-only views across all contacts for the Follow-ups page. Creating,
-// editing, deleting and marking follow-ups done use the shared endpoints in
-// contactsApi (POST /contacts/:id/follow-ups, PUT /follow-ups/:id,
-// DELETE /follow-ups/:id, PATCH /follow-ups/:id/done).
+// Follow-ups API for both cross-contact views and CRUD operations
 export const followUpsApi = {
   // GET /api/follow-ups?q=&state=overdue|today|week|upcoming|done&ownerId=me|<id>&page=&size=&sort=dueDate,asc
   getFollowUps: async ({ q, state, ownerId, page, size, sort }: FollowUpListParams): Promise<PageResponse<FollowUpRecord>> => {
@@ -15,6 +14,12 @@ export const followUpsApi = {
     if (ownerId) params.set('ownerId', ownerId);
     if (sort) params.set('sort', `${sort.field},${sort.direction}`);
     const response = await apiClient.get<PageResponse<FollowUpRecord>>('/follow-ups', { params });
+    return response.data;
+  },
+
+  // GET /api/follow-ups/:id
+  getFollowUpById: async (id: string): Promise<FollowUpRecord> => {
+    const response = await apiClient.get<FollowUpRecord>(`/follow-ups/${id}`);
     return response.data;
   },
 
@@ -30,5 +35,25 @@ export const followUpsApi = {
   getContactOptions: async (): Promise<ContactOption[]> => {
     const response = await apiClient.get<ContactOption[]>('/contacts/options');
     return response.data;
+  },
+
+  // POST /api/contacts/:id/follow-ups (or /api/follow-ups)
+  createFollowUp: async (contactId: string, payload: CreateFollowUpDTO): Promise<FollowUp> => {
+    return contactsApi.createFollowUp(contactId, payload);
+  },
+
+  // PUT /api/follow-ups/:id
+  updateFollowUp: async (id: string, payload: UpdateFollowUpDTO): Promise<FollowUp> => {
+    return contactsApi.updateFollowUp(id, payload);
+  },
+
+  // DELETE /api/follow-ups/:id
+  deleteFollowUp: async (id: string): Promise<void> => {
+    return contactsApi.deleteFollowUp(id);
+  },
+
+  // PATCH /api/follow-ups/:id/done
+  markFollowUpDone: async (id: string, payload: MarkFollowUpDoneDTO): Promise<FollowUp> => {
+    return contactsApi.markFollowUpDone(id, payload);
   },
 };

@@ -6,6 +6,7 @@ import com.rin.sagasia.entity.Service;
 import com.rin.sagasia.enums.*;
 import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.BusinessRuleException;
+import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.*;
 import com.rin.sagasia.security.UserPrincipal;
@@ -461,18 +462,18 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         if (request.stage() == OpportunityStage.WON) {
             if (request.finalValue() == null || request.finalValue().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalArgumentException("Enter the final value above zero.");
+                throw new FieldValidationException("finalValue", "Enter the final value above zero.");
             }
             if (request.closedDate() == null) {
-                throw new IllegalArgumentException("Choose the date it was signed.");
+                throw new FieldValidationException("closedDate", "Choose the date it was signed.");
             }
             if (request.closedDate().isAfter(today)) {
-                throw new IllegalArgumentException("The signed date can't be in the future.");
+                throw new FieldValidationException("closedDate", "The signed date can't be in the future.");
             }
         }
 
         if (request.stage() == OpportunityStage.LOST && request.lostReason() == null) {
-            throw new IllegalArgumentException("Choose why the deal was lost.");
+            throw new FieldValidationException("lostReason", "Choose why the deal was lost.");
         }
 
         OpportunityStage from = opp.getStage();
@@ -570,8 +571,10 @@ public class OpportunityServiceImpl implements OpportunityService {
             effectiveOwnerId = principal.getId();
         } else if (ownerId != null && !ownerId.isBlank() && !"ALL".equalsIgnoreCase(ownerId)) {
             try {
-                effectiveOwnerId = UUID.fromString(ownerId);
-            } catch (Exception ignored) {}
+                effectiveOwnerId = UUID.fromString(ownerId.trim());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid owner UUID format: " + ownerId);
+            }
         }
 
         final UUID targetOwner = effectiveOwnerId;
@@ -579,22 +582,23 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         return deals.stream()
                 .map(this::toOpportunityResponse)
-                .filter(o -> targetOwner == null || o.ownerId().equals(targetOwner))
+                .filter(o -> targetOwner == null || (o.ownerId() != null && o.ownerId().equals(targetOwner)))
                 .filter(o -> businessLineId == null || (o.businessLineId() != null && o.businessLineId().equals(businessLineId)))
                 .filter(o -> serviceId == null || (o.serviceId() != null && o.serviceId().equals(serviceId)))
-                .filter(o -> accountId == null || o.accountId().equals(accountId))
-                .filter(o -> contactId == null || o.contactId().equals(contactId))
+                .filter(o -> accountId == null || (o.accountId() != null && o.accountId().equals(accountId)))
+                .filter(o -> contactId == null || (o.contactId() != null && o.contactId().equals(contactId)))
                 .filter(o -> {
                     if (search == null) return true;
-                    return o.name().toLowerCase().contains(search)
-                            || o.accountName().toLowerCase().contains(search)
-                            || o.contactName().toLowerCase().contains(search);
+                    return (o.name() != null && o.name().toLowerCase().contains(search))
+                            || (o.accountName() != null && o.accountName().toLowerCase().contains(search))
+                            || (o.contactName() != null && o.contactName().toLowerCase().contains(search));
                 })
                 .filter(o -> {
                     if (closedWithinDays == null) return true;
                     if (o.stage().isOpen()) return true;
                     if (o.closedDate() == null) return false;
-                    return !o.closedDate().isBefore(today.minusDays(closedWithinDays));
+                    return !o.closedDate().isBefore(today.minusDays(closedWithinDays))
+                            && !o.closedDate().isAfter(today);
                 })
                 .collect(Collectors.toList());
     }
@@ -632,9 +636,9 @@ public class OpportunityServiceImpl implements OpportunityService {
         if (opp.getContact() != null) {
             List<FollowUp> followUps = followUpRepository.findByContactIdOrderByDueDateAsc(opp.getContact().getId());
             nextFollowUpDate = followUps.stream()
+                    .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
                     .map(FollowUp::getDueDate)
                     .filter(Objects::nonNull)
-                    .filter(d -> !d.isBefore(today))
                     .findFirst()
                     .orElse(null);
         }

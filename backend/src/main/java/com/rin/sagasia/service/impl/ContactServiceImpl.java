@@ -114,7 +114,11 @@ public class ContactServiceImpl implements ContactService {
                 .map(c -> new ContactOptionResponse(
                         c.getId().toString(),
                         c.getName(),
-                        c.getCompany() != null ? c.getCompany().getName() : null
+                        c.getCompany() != null ? c.getCompany().getId().toString() : null,
+                        c.getCompany() != null ? c.getCompany().getName() : null,
+                        c.getStage() != null ? c.getStage() : "INTERVIEWED",
+                        c.getOwner() != null ? c.getOwner().getId().toString() : null,
+                        (c.getOwner() != null && c.getOwner().getManagerId() != null) ? c.getOwner().getManagerId().toString() : null
                 ))
                 .toList();
     }
@@ -196,6 +200,7 @@ public class ContactServiceImpl implements ContactService {
         LocalDate nextFollowUpDate = null;
         if (!followUps.isEmpty()) {
             nextFollowUpDate = followUps.stream()
+                    .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
                     .filter(f -> f.getDueDate() != null)
                     .map(FollowUp::getDueDate)
                     .findFirst()

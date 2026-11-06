@@ -18,6 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,6 +30,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Pipeline Deals (Opportunities)", description = "APIs for managing CRM transaction pipeline deals")
 @SecurityRequirement(name = "bearerAuth")
+@PreAuthorize("hasAnyRole('MEMBER', 'ADMIN', 'SUPER_ADMIN')")
 public class OpportunityController {
 
     private final OpportunityService opportunityService;
