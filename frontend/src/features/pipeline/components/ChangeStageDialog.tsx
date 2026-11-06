@@ -6,7 +6,7 @@ import { FieldShell } from '../../../components/common/FormField';
 import { fieldClass } from '../../../components/common/fieldClass';
 import { getApiErrorInfo } from '../../../api/errors';
 import { useChangeStage } from '../hooks/usePipeline';
-import { formatMoney } from '../utils/pipelineMath';
+import { faCommission, formatMoney } from '../utils/pipelineMath';
 import { isISODate, todayISO } from '../../../utils/dates';
 import {
   LOST_REASONS,
@@ -27,12 +27,15 @@ interface ChangeStageDialogProps {
   onDone: (deal: Opportunity) => void;
 }
 
-const FIELDS = ['finalValue', 'closedDate', 'lostReason', 'note'] as const;
+const FIELDS = ['finalValue', 'projectFee', 'commissionPercent', 'closedDate', 'lostReason', 'note'] as const;
 type Field = (typeof FIELDS)[number];
 type FieldErrors = Partial<Record<Field, string>>;
 
 export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stage, onClose, onDone }) => {
   const reopening = !isOpenStage(deal.stage) && isOpenStage(stage);
+  const isFa = deal.pipeline === 'FA';
+  const [projectFee, setProjectFee] = useState(deal.projectFee != null ? String(deal.projectFee) : '');
+  const [commissionPercent, setCommissionPercent] = useState(deal.commissionPercent != null ? String(deal.commissionPercent) : '');
   const [finalValue, setFinalValue] = useState(String(deal.estimatedValue));
   const [closedDate, setClosedDate] = useState(todayISO());
   const [lostReason, setLostReason] = useState<LostReason | ''>('');
@@ -42,11 +45,18 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
   const changeStage = useChangeStage();
 
   const finalNumber = Number(finalValue);
+  const feeNumber = Number(projectFee);
+  const percentNumber = Number(commissionPercent);
+  const commission = projectFee && commissionPercent ? faCommission(feeNumber, percentNumber) : null;
 
   const validate = (): FieldErrors => {
     const errors: FieldErrors = {};
     if (stage === 'WON') {
-      if (!finalValue || !Number.isFinite(finalNumber) || finalNumber <= 0) errors.finalValue = 'Enter the final value above zero.';
+      if (isFa) {
+        if (!projectFee || !Number.isFinite(feeNumber) || feeNumber <= 0) errors.projectFee = 'Enter the final project fee above zero.';
+        if (!commissionPercent || !Number.isFinite(percentNumber) || percentNumber <= 0 || percentNumber > 100)
+          errors.commissionPercent = 'Enter the final share from 0 to 100.';
+      } else if (!finalValue || !Number.isFinite(finalNumber) || finalNumber <= 0) errors.finalValue = 'Enter the final value above zero.';
       if (!isISODate(closedDate)) errors.closedDate = 'Choose the date it was signed.';
       else if (closedDate > todayISO()) errors.closedDate = "The signed date can't be in the future.";
     }
@@ -66,7 +76,8 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
         id: deal.id,
         input: {
           stage,
-          finalValue: stage === 'WON' ? finalNumber : null,
+          finalValue: stage === 'WON' && !isFa ? finalNumber : null,
+          ...(stage === 'WON' && isFa ? { projectFee: feeNumber, commissionPercent: percentNumber } : {}),
           closedDate: stage === 'WON' ? closedDate : null,
           lostReason: stage === 'LOST' ? (lostReason as LostReason) : null,
           note: note.trim() || null,
@@ -108,30 +119,77 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
         {stage === 'WON' && (
           <>
             <p className="text-sm text-[var(--text-secondary)]">
-              Won means the client signed and is buying {deal.businessLineName}. Record what was agreed.
+              {isFa
+                ? 'Won means the agreement is signed. Record the final fee and SAGASIA’s share.'
+                : `Won means the client signed and is buying ${deal.businessLineName}. Record what was agreed.`}
             </p>
-            <FieldShell
-              label="Final value (USD)"
-              required
-              hint={`Estimate was ${formatMoney(deal.estimatedValue)}.`}
-              error={fieldErrors.finalValue}
-            >
-              {({ inputId, describedBy, invalid }) => (
-                <input
-                  id={inputId}
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="any"
-                  value={finalValue}
-                  onChange={(e) => setFinalValue(e.target.value)}
-                  aria-invalid={invalid}
-                  aria-describedby={describedBy}
-                  aria-required
-                  className={fieldClass(invalid)}
-                />
-              )}
-            </FieldShell>
+            {isFa ? (
+              <>
+                <FieldShell label="Final project fee (USD)" required error={fieldErrors.projectFee}>
+                  {({ inputId, describedBy, invalid }) => (
+                    <input
+                      id={inputId}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step="any"
+                      value={projectFee}
+                      onChange={(e) => setProjectFee(e.target.value)}
+                      aria-invalid={invalid}
+                      aria-describedby={describedBy}
+                      aria-required
+                      className={fieldClass(invalid)}
+                    />
+                  )}
+                </FieldShell>
+                <FieldShell
+                  label="SAGASIA share (%)"
+                  required
+                  hint={commission != null ? `Commission: ${formatMoney(commission)}.` : undefined}
+                  error={fieldErrors.commissionPercent}
+                >
+                  {({ inputId, describedBy, invalid }) => (
+                    <input
+                      id={inputId}
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={100}
+                      step="any"
+                      value={commissionPercent}
+                      onChange={(e) => setCommissionPercent(e.target.value)}
+                      aria-invalid={invalid}
+                      aria-describedby={describedBy}
+                      aria-required
+                      className={fieldClass(invalid)}
+                    />
+                  )}
+                </FieldShell>
+              </>
+            ) : (
+              <FieldShell
+                label="Final value (USD)"
+                required
+                hint={`Estimate was ${formatMoney(deal.estimatedValue)}.`}
+                error={fieldErrors.finalValue}
+              >
+                {({ inputId, describedBy, invalid }) => (
+                  <input
+                    id={inputId}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="any"
+                    value={finalValue}
+                    onChange={(e) => setFinalValue(e.target.value)}
+                    aria-invalid={invalid}
+                    aria-describedby={describedBy}
+                    aria-required
+                    className={fieldClass(invalid)}
+                  />
+                )}
+              </FieldShell>
+            )}
             <FieldShell label="Signed on" required error={fieldErrors.closedDate}>
               {({ inputId, describedBy, invalid }) => (
                 <input
@@ -175,7 +233,7 @@ export const ChangeStageDialog: React.FC<ChangeStageDialogProps> = ({ deal, stag
 
         {reopening && (
           <p className="text-sm text-[var(--text-secondary)]">
-            The deal goes back to {STAGE_LABELS[stage]}. Its {deal.stage === 'WON' ? 'final value and signed date' : 'lost reason and date'}{' '}
+            The deal goes back to {STAGE_LABELS[stage]}. Its {deal.stage === 'WON' ? (isFa ? 'signed date' : 'final value and signed date') : 'lost reason and date'}{' '}
             will be cleared.
           </p>
         )}

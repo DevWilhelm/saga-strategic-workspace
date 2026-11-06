@@ -1,13 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, Pencil, User as UserIcon } from 'lucide-react';
-import { formatMoney } from '../utils/pipelineMath';
+import { faCommission, formatMoney } from '../utils/pipelineMath';
 import { formatISODate, todayISO } from '../../../utils/dates';
 import {
   LOST_REASON_LABELS,
-  OPPORTUNITY_STAGES,
   STAGE_LABELS,
   isOpenStage,
+  stagesOf,
   type Opportunity,
   type OpportunityStage,
 } from '../../../types/opportunity';
@@ -24,10 +24,22 @@ interface OpportunityCardProps {
 
 export const DRAG_TYPE = 'application/x-crm-opportunity';
 
+// "Fee $100K × 20%", or which part is still missing.
+const faPricing = (deal: Opportunity) => {
+  const fee = deal.projectFee != null ? `Fee ${formatMoney(deal.projectFee, true)}` : null;
+  const share = deal.commissionPercent != null ? `${deal.commissionPercent}%` : null;
+  if (fee && share) return `${fee} × ${share}`;
+  if (fee) return `${fee} · share not set`;
+  if (share) return `Share ${share} · fee not set`;
+  return null;
+};
+
 export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManage, canReopen, onMove, onEdit }) => {
   const open = isOpenStage(deal.stage);
   const canMove = canManage && (open || canReopen);
-  const closePassed = open && deal.expectedCloseDate < todayISO();
+  const closePassed = open && !!deal.expectedCloseDate && deal.expectedCloseDate < todayISO();
+  const isFa = deal.pipeline === 'FA';
+  const priced = faCommission(deal.projectFee, deal.commissionPercent) != null;
 
   return (
     <article
@@ -64,14 +76,25 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
           {deal.contactName}
         </Link>
       </p>
-      <p className="mt-1.5">
-        <span className="inline-block rounded bg-[var(--table-header-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text)]">
-          {deal.businessLineName}
-        </span>
-      </p>
+      {(!isFa || deal.projectValue != null) && (
+        <p className="mt-1.5">
+          <span className="inline-block rounded bg-[var(--table-header-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text)]">
+            {isFa ? `Project ${formatMoney(deal.projectValue as number, true)}` : deal.businessLineName}
+          </span>
+        </p>
+      )}
 
       <div className="mt-2.5 flex items-baseline justify-between gap-2">
-        <p className="text-base font-bold text-[var(--text)] tabular-nums">{formatMoney(deal.value)}</p>
+        <div className="min-w-0">
+          {isFa && !priced ? (
+            <p className="text-sm font-semibold text-[var(--text-secondary)]">{open ? 'Not priced yet' : 'No commission'}</p>
+          ) : (
+            <p className="text-base font-bold text-[var(--text)] tabular-nums">{formatMoney(deal.value)}</p>
+          )}
+          {isFa && faPricing(deal) && (
+            <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">{faPricing(deal)}</p>
+          )}
+        </div>
         {open && (
           <span className="text-xs font-semibold text-[var(--text-secondary)] tabular-nums" title="Chance of winning">
             {deal.effectiveProbability}%
@@ -85,7 +108,9 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
           <dt className="sr-only">{open ? 'Expected close' : 'Closed'}</dt>
           <dd className={closePassed ? 'font-semibold text-[var(--status-overdue-text)]' : ''}>
             {open
-              ? `${closePassed ? 'Close date passed: ' : 'Close by '}${formatISODate(deal.expectedCloseDate)}`
+              ? deal.expectedCloseDate
+                ? `${closePassed ? 'Close date passed: ' : 'Close by '}${formatISODate(deal.expectedCloseDate)}`
+                : 'No close date yet'
               : `${deal.stage === 'WON' ? 'Signed' : 'Lost'} ${formatISODate(deal.closedDate)}`}
           </dd>
         </div>
@@ -125,7 +150,7 @@ export const OpportunityCard: React.FC<OpportunityCardProps> = ({ deal, canManag
                 className="min-w-0 flex-1 cursor-pointer rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs text-[var(--text)] focus:border-[var(--btn-primary)] focus:ring-2 focus:ring-[var(--tag-bg)] focus:outline-none"
               >
                 <option value="">Move to…</option>
-                {OPPORTUNITY_STAGES.filter((s) => s !== deal.stage && (open || isOpenStage(s))).map((s) => (
+                {stagesOf(deal.pipeline).filter((s) => s !== deal.stage && (open || isOpenStage(s))).map((s) => (
                   <option key={s} value={s}>
                     {STAGE_LABELS[s]}
                   </option>

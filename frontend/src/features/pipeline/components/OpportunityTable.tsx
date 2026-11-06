@@ -4,13 +4,13 @@ import { AlertTriangle, Pencil } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { StageBadge } from './StageBadge';
 import { useOpportunities } from '../hooks/usePipeline';
-import { formatMoney } from '../utils/pipelineMath';
+import { faCommission, formatMoney } from '../utils/pipelineMath';
 import { formatISODate } from '../../../utils/dates';
 import { toPageMeta, type SortState } from '../../../types/common';
 import {
-  OPPORTUNITY_STAGES,
   STAGE_LABELS,
   isOpenStage,
+  stagesOf,
   type Opportunity,
   type OpportunityFilters,
   type OpportunityStage,
@@ -26,6 +26,7 @@ interface OpportunityTableProps {
 
 // Every deal, paged and sortable, including Won/Lost deals of any age.
 export const OpportunityTable: React.FC<OpportunityTableProps> = ({ filters, canManage, onEdit }) => {
+  const pipeline = filters.pipeline ?? 'GENERAL';
   const [stage, setStage] = useState<OpportunityStage | ''>('');
   const [sort, setSort] = useState<SortState>({ field: 'expectedCloseDate', direction: 'asc' });
   const [page, setPage] = useState(0);
@@ -81,24 +82,53 @@ export const OpportunityTable: React.FC<OpportunityTableProps> = ({ filters, can
         </div>
       ),
     },
-    {
-      key: 'service',
-      header: 'Service',
-      render: (d) => <span className="text-[var(--text)]">{d.businessLineName}</span>,
-    },
+    ...(pipeline === 'FA'
+      ? []
+      : [
+          {
+            key: 'service',
+            header: 'Service',
+            render: (d: Opportunity) => <span className="text-[var(--text)]">{d.businessLineName}</span>,
+          },
+        ]),
     {
       key: 'industry',
       header: 'Industry',
       render: (d) => <span className="text-[var(--text)]">{d.serviceName ?? '—'}</span>,
     },
+    ...(pipeline === 'FA'
+      ? ([
+          {
+            key: 'projectValue',
+            header: 'Project value',
+            align: 'right',
+            render: (d) => <span className="whitespace-nowrap text-[var(--text)] tabular-nums">{d.projectValue != null ? formatMoney(d.projectValue) : '—'}</span>,
+          },
+          {
+            key: 'fee',
+            header: 'Fee',
+            align: 'right',
+            render: (d) => <span className="whitespace-nowrap text-[var(--text)] tabular-nums">{d.projectFee != null ? formatMoney(d.projectFee) : '—'}</span>,
+          },
+          {
+            key: 'share',
+            header: 'Share',
+            align: 'right',
+            render: (d) => <span className="text-[var(--text)] tabular-nums">{d.commissionPercent != null ? `${d.commissionPercent}%` : '—'}</span>,
+          },
+        ] as Column<Opportunity>[])
+      : []),
     {
       key: 'value',
-      header: 'Value',
+      header: pipeline === 'FA' ? 'Commission' : 'Value',
       sortField: 'value',
       align: 'right',
-      render: (d) => (
-        <span className="whitespace-nowrap font-semibold text-[var(--text)] tabular-nums">{formatMoney(d.value)}</span>
-      ),
+      render: (d) =>
+        d.pipeline === 'FA' && faCommission(d.projectFee, d.commissionPercent) == null ? (
+          <span className="whitespace-nowrap text-xs text-[var(--text-secondary)]">{isOpenStage(d.stage) ? 'Not priced yet' : 'None'}</span>
+        ) : (
+          <span className="whitespace-nowrap font-semibold text-[var(--text)] tabular-nums">{formatMoney(d.value)}</span>
+        ),
     },
     {
       key: 'chance',
@@ -112,7 +142,7 @@ export const OpportunityTable: React.FC<OpportunityTableProps> = ({ filters, can
       sortField: 'expectedCloseDate',
       render: (d) => (
         <span className="whitespace-nowrap text-xs text-[var(--text-secondary)]">
-          {isOpenStage(d.stage) ? formatISODate(d.expectedCloseDate) : formatISODate(d.closedDate)}
+          {isOpenStage(d.stage) ? (d.expectedCloseDate ? formatISODate(d.expectedCloseDate) : '—') : formatISODate(d.closedDate)}
         </span>
       ),
     },
@@ -158,7 +188,7 @@ export const OpportunityTable: React.FC<OpportunityTableProps> = ({ filters, can
           className="rounded-lg border border-[var(--border)] bg-[var(--surface)] py-1.5 pr-8 pl-3 text-sm text-[var(--text)] shadow-xs focus:border-[var(--btn-primary)] focus:ring-2 focus:ring-[var(--tag-bg)] focus:outline-none cursor-pointer"
         >
           <option value="">All stages</option>
-          {OPPORTUNITY_STAGES.map((s) => (
+          {stagesOf(pipeline).map((s) => (
             <option key={s} value={s}>
               {STAGE_LABELS[s]}
             </option>

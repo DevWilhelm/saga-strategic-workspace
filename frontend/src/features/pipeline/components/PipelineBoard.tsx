@@ -5,15 +5,17 @@ import { formatMoney } from '../utils/pipelineMath';
 import {
   CLOSED_WINDOW_DAYS,
   STAGE_LABELS,
-  STAGE_PROBABILITY,
   isOpenStage,
+  stageProbability,
   type Opportunity,
   type OpportunityStage,
   type PipelineColumn,
+  type PipelineKind,
 } from '../../../types/opportunity';
 
 interface PipelineBoardProps {
   columns: PipelineColumn[];
+  pipeline?: PipelineKind;
   canManage: (deal: Opportunity) => boolean;
   canReopen: boolean;
   onMove: (deal: Opportunity, stage: OpportunityStage) => void;
@@ -22,13 +24,15 @@ interface PipelineBoardProps {
 
 // One column per stage. Cards move by drag and drop, or with each card's
 // "Move to" menu (keyboard and touch).
-export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, canManage, canReopen, onMove, onEdit }) => {
+export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, pipeline = 'GENERAL', canManage, canReopen, onMove, onEdit }) => {
+  const isFa = pipeline === 'FA';
   const [dropTarget, setDropTarget] = useState<OpportunityStage | null>(null);
   const findDeal = (id: string) => columns.flatMap((c) => c.items).find((d) => d.id === id);
 
   return (
     <div className="-mx-1 overflow-x-auto pb-2">
-      <div className="flex min-w-max gap-3 px-1 xl:grid xl:min-w-0 xl:grid-cols-5">
+      {/* The FA board has six columns, so it stays scrollable until there is room for them. */}
+      <div className={`flex min-w-max gap-3 px-1 ${isFa ? '2xl:grid 2xl:min-w-0 2xl:grid-cols-6' : 'xl:grid xl:min-w-0 xl:grid-cols-5'}`}>
         {columns.map((column) => {
           const open = isOpenStage(column.stage);
           return (
@@ -47,7 +51,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, canManage
                 const deal = findDeal(e.dataTransfer.getData(DRAG_TYPE));
                 if (deal && deal.stage !== column.stage) onMove(deal, column.stage);
               }}
-              className={`flex w-72 shrink-0 flex-col rounded-xl border border-t-4 bg-[var(--background)] xl:w-auto ${
+              className={`flex w-72 shrink-0 flex-col rounded-xl border border-t-4 bg-[var(--background)] ${isFa ? '2xl:w-auto' : 'xl:w-auto'} ${
                 STAGE_STYLES[column.stage].accent
               } ${dropTarget === column.stage ? 'border-[var(--btn-primary)] ring-2 ring-[var(--tag-bg)]' : 'border-[var(--border)]'}`}
             >
@@ -56,7 +60,7 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, canManage
                   <h2 className="text-sm font-bold text-[var(--text)]">
                     {STAGE_LABELS[column.stage]}
                     <span className="ml-1.5 text-xs font-semibold text-[var(--text-secondary)]">
-                      {open ? `${STAGE_PROBABILITY[column.stage]}%` : ''}
+                      {open ? `${stageProbability(pipeline, column.stage)}%` : ''}
                     </span>
                   </h2>
                   <span className="min-w-6 rounded-full bg-[var(--surface)] px-2 py-0.5 text-center text-xs font-bold text-[var(--text)] tabular-nums">
@@ -64,8 +68,14 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, canManage
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
-                  {formatMoney(column.value, true)}
-                  {open && column.count > 0 && ` · weighted ${formatMoney(column.weightedValue, true)}`}
+                  {isFa && open && column.count > 0 && column.value === 0 ? (
+                    'Not priced yet'
+                  ) : (
+                    <>
+                      {formatMoney(column.value, true)}
+                      {open && column.count > 0 && ` · weighted ${formatMoney(column.weightedValue, true)}`}
+                    </>
+                  )}
                   {!open && ` · last ${CLOSED_WINDOW_DAYS} days`}
                 </p>
               </header>

@@ -6,6 +6,7 @@ export interface BusinessLine {
   description?: string | null;
   status: BusinessLineStatus;
   hasDealSide: boolean;
+  usesFaPipeline?: boolean; // its deals live in the FA Pipeline
   createdBy: string;
   createdDate: string; // YYYY-MM-DD or ISO
   updatedBy: string;
@@ -20,6 +21,7 @@ export interface BusinessLineOption {
   id: string;
   name: string;
   hasDealSide: boolean;
+  usesFaPipeline?: boolean; // its deals live in the FA Pipeline
 }
 
 export interface CreateBusinessLineDTO {

@@ -78,7 +78,15 @@ export const App: React.FC = () => {
                   path="/pipeline"
                   element={
                     <PermissionRoute action="pipeline.view">
-                      <PipelinePage />
+                      <PipelinePage key="general" />
+                    </PermissionRoute>
+                  }
+                />
+                <Route
+                  path="/fa-pipeline"
+                  element={
+                    <PermissionRoute action="pipeline.view">
+                      <PipelinePage key="fa" pipeline="FA" />
                     </PermissionRoute>
                   }
                 />

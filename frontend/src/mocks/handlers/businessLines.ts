@@ -110,6 +110,7 @@ export const businessLineHandlers = [
         id: bl.id,
         name: bl.name,
         hasDealSide: bl.hasDealSide,
+        usesFaPipeline: bl.usesFaPipeline,
       }));
 
     return HttpResponse.json(activeLines);

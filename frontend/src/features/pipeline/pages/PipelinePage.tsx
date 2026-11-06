@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Columns3, List, Plus, Search, TrendingUp } from 'lucide-react';
+import { CheckCircle2, Columns3, Landmark, List, Plus, Search, TrendingUp } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { ErrorState } from '../../../components/common/WidgetState';
 import { PipelineSummaryStrip } from '../components/PipelineSummaryStrip';
@@ -7,9 +7,11 @@ import { PipelineBoard } from '../components/PipelineBoard';
 import { OpportunityTable } from '../components/OpportunityTable';
 import { OpportunityFormModal } from '../components/OpportunityFormModal';
 import { ChangeStageDialog } from '../components/ChangeStageDialog';
+import { FaInterviewPrompt } from '../components/FaInterviewPrompt';
 import { useChangeStage, usePipelineBoard, usePipelineSummary } from '../hooks/usePipeline';
 import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 import { useServiceOptions } from '../../services/hooks/useServices';
+import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
 import { useAuth } from '../../../context/AuthContext';
 import { canManageOpportunity, usePermissions } from '../../../lib/permissions';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
@@ -21,6 +23,7 @@ import {
   type Opportunity,
   type OpportunityFilters,
   type OpportunityStage,
+  type PipelineKind,
 } from '../../../types/opportunity';
 
 type View = 'board' | 'list';
@@ -30,7 +33,10 @@ const selectClass =
 
 type FormState = { mode: 'closed' } | { mode: 'create' } | { mode: 'edit'; deal: Opportunity };
 
-export const PipelinePage: React.FC = () => {
+// The Pipeline and the FA Pipeline: same page, deals and permissions. Financial / M&A
+// deals are in the FA one, with their own stages and commission (types/opportunity.ts).
+export const PipelinePage: React.FC<{ pipeline?: PipelineKind }> = ({ pipeline = 'GENERAL' }) => {
+  const isFa = pipeline === 'FA';
   const { user, role } = useAuth();
   const { can } = usePermissions();
   const isAdmin = role === 'SUPER_ADMIN' || role === 'ADMIN';
@@ -44,23 +50,26 @@ export const PipelinePage: React.FC = () => {
   const [serviceId, setServiceId] = useState('');
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [stageTarget, setStageTarget] = useState<{ deal: Opportunity; stage: OpportunityStage } | null>(null);
+  const [interviewDeal, setInterviewDeal] = useState<Opportunity | null>(null);
   const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
   const debouncedSearch = useDebouncedValue(search);
   const filters = useMemo<OpportunityFilters>(
     () => ({
+      pipeline: isFa ? 'FA' : undefined,
       q: debouncedSearch || undefined,
       ownerId: scope === 'me' ? 'me' : undefined,
       businessLineId: businessLineId || undefined,
       serviceId: serviceId || undefined,
     }),
-    [debouncedSearch, scope, businessLineId, serviceId]
+    [isFa, debouncedSearch, scope, businessLineId, serviceId]
   );
 
   const board = usePipelineBoard(filters);
   const summary = usePipelineSummary(filters);
   const businessLines = useBusinessLineOptions();
   const services = useServiceOptions();
+  const contactOptions = useContactOptions();
   const changeStage = useChangeStage();
 
   useEffect(() => {
@@ -71,6 +80,13 @@ export const PipelinePage: React.FC = () => {
 
   const canManage = (deal: Opportunity) =>
     canManageOpportunity({ ownerId: deal.ownerId, ownerManagerId: deal.ownerManagerId }, user);
+
+  // An FA deal reached Meeting: offer to mark a contact who isn't interviewed yet.
+  const offerInterview = (deal: Opportunity) => {
+    if (deal.pipeline !== 'FA' || deal.stage !== 'MEETING') return;
+    const contact = (contactOptions.data ?? []).find((c) => c.id === deal.contactId);
+    if (contact && contact.stage !== 'INTERVIEWED') setInterviewDeal(deal);
+  };
 
   // Open → open moves save straight away; Won, Lost and reopening ask first.
   const requestMove = (deal: Opportunity, stage: OpportunityStage) => {
@@ -83,7 +99,10 @@ export const PipelinePage: React.FC = () => {
     changeStage.mutate(
       { id: deal.id, input: { stage } },
       {
-        onSuccess: (saved) => setNotice({ tone: 'success', text: `${saved.name} moved to ${STAGE_LABELS[stage]}.` }),
+        onSuccess: (saved) => {
+          setNotice({ tone: 'success', text: `${saved.name} moved to ${STAGE_LABELS[stage]}.` });
+          offerInterview(saved);
+        },
         onError: (error) => setNotice({ tone: 'error', text: getApiErrorInfo(error).message }),
       }
     );
@@ -95,11 +114,13 @@ export const PipelinePage: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-xl sm:text-2xl font-bold tracking-tight text-[var(--text)]">
-            <TrendingUp className="h-5 w-5 text-[var(--btn-primary)]" />
-            Pipeline
+            {isFa ? <Landmark className="h-5 w-5 text-[var(--btn-primary)]" /> : <TrendingUp className="h-5 w-5 text-[var(--btn-primary)]" />}
+            {isFa ? 'FA Pipeline' : 'Pipeline'}
           </h1>
           <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-secondary)]">
-            Deals from interviewed contacts, from Qualified to Won. Values in USD.
+            {isFa
+              ? 'Financial / M&A deals, from Outreach to Won. Totals are SAGASIA’s commission, in USD.'
+              : 'Deals from interviewed contacts, from Qualified to Won. Values in USD.'}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -125,7 +146,7 @@ export const PipelinePage: React.FC = () => {
         </div>
       )}
 
-      <PipelineSummaryStrip summary={summary.data} isLoading={summary.isLoading} />
+      <PipelineSummaryStrip summary={summary.data} isLoading={summary.isLoading} pipeline={pipeline} />
 
       <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs">
         {/* Toolbar */}
@@ -144,7 +165,7 @@ export const PipelinePage: React.FC = () => {
               className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] py-2 pr-3 pl-9 text-sm text-[var(--text)] shadow-xs placeholder:text-[var(--text-secondary)] placeholder:opacity-70 focus:border-[var(--btn-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--tag-bg)]"
             />
           </div>
-          <div className="grid w-full grid-cols-1 gap-3 sm:w-auto sm:grid-cols-3">
+          <div className={`grid w-full grid-cols-1 gap-3 sm:w-auto ${isFa ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             <div className="sm:w-36">
               <label htmlFor="pipeline-scope" className="sr-only">
                 Whose deals
@@ -154,19 +175,23 @@ export const PipelinePage: React.FC = () => {
                 <option value="everyone">Everyone</option>
               </select>
             </div>
+            {!isFa && (
             <div className="sm:w-48">
               <label htmlFor="pipeline-business-line" className="sr-only">
                 Service
               </label>
               <select id="pipeline-business-line" value={businessLineId} onChange={(e) => setBusinessLineId(e.target.value)} className={selectClass}>
                 <option value="">All services</option>
-                {(businessLines.data ?? []).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
+                {(businessLines.data ?? [])
+                  .filter((b) => !b.usesFaPipeline)
+                  .map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
               </select>
             </div>
+            )}
             <div className="sm:w-48">
               <label htmlFor="pipeline-service" className="sr-only">
                 Industry
@@ -221,6 +246,7 @@ export const PipelinePage: React.FC = () => {
           ) : (
             <PipelineBoard
               columns={board.data.columns}
+              pipeline={pipeline}
               canManage={canManage}
               canReopen={isAdmin}
               onMove={requestMove}
@@ -236,12 +262,13 @@ export const PipelinePage: React.FC = () => {
         <OpportunityFormModal
           key={form.mode === 'edit' ? form.deal.id : 'new'}
           deal={form.mode === 'edit' ? form.deal : null}
+          pipeline={pipeline}
           onClose={() => setForm({ mode: 'closed' })}
           onSaved={(saved, mode) => {
             setForm({ mode: 'closed' });
             setNotice({
               tone: 'success',
-              text: mode === 'created' ? `${saved.name} added to Qualified.` : `${saved.name} saved.`,
+              text: mode === 'created' ? `${saved.name} added to ${STAGE_LABELS[saved.stage]}.` : `${saved.name} saved.`,
             });
           }}
         />
@@ -255,15 +282,28 @@ export const PipelinePage: React.FC = () => {
           onClose={() => setStageTarget(null)}
           onDone={(saved) => {
             setStageTarget(null);
+            offerInterview(saved);
             setNotice({
               tone: 'success',
               text:
                 saved.stage === 'WON'
-                  ? `${saved.name} won: ${formatMoney(saved.value)}.`
+                  ? `${saved.name} won: ${formatMoney(saved.value)}${saved.pipeline === 'FA' ? ' commission' : ''}.`
                   : saved.stage === 'LOST'
                     ? `${saved.name} marked lost.`
                     : `${saved.name} reopened in ${STAGE_LABELS[saved.stage]}.`,
             });
+          }}
+        />
+      )}
+
+      {interviewDeal && (
+        <FaInterviewPrompt
+          contactId={interviewDeal.contactId}
+          onClose={() => setInterviewDeal(null)}
+          onMarked={(contactName) => {
+            setInterviewDeal(null);
+            contactOptions.refetch();
+            setNotice({ tone: 'success', text: `${contactName} marked as interviewed.` });
           }}
         />
       )}

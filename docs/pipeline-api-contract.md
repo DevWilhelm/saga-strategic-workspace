@@ -14,6 +14,8 @@ The screens and the API use different names, matching sagasiaconsulting.com:
 | **Service** | business line (`businessLineId`, `business_line`) | Strategy & Growth, Financial / M&A |
 | **Industry** | service (`serviceId`, `service`) | Healthcare & Life Sciences, Energy & Renewables |
 
+There are two pipelines. This document describes the current Pipeline first; [FA Pipeline](#fa-pipeline) lists what differs for Financial / M&A deals.
+
 ## Decisions behind it
 
 | Topic | Decision |
@@ -157,3 +159,71 @@ Any of `name`, `businessLineId`, `estimatedValue`, `expectedCloseDate`, `probabi
 ### `GET /api/opportunities/{id}/history`
 `[{ "fromStage": null, "toStage": "QUALIFIED", "changedByName": "Ploy S.", "changedDate": "2026-10-02T09:12:00", "note": null }]`, newest first.
 
+## FA Pipeline
+
+Financial / M&A deals live in their own pipeline at `/fa-pipeline`. SAGASIA acts as a broker there, so income is a share of the project fee. It uses the same `opportunity` table, endpoints, permissions and stage history; each deal is in exactly one pipeline.
+
+### Added columns
+
+| Table | Column | Type | Notes |
+|---|---|---|---|
+| `opportunity` | pipeline | varchar(10) | `GENERAL` (default) or `FA`. Set on create; never changes |
+| `opportunity` | project_value | numeric(18,2) null | USD, > 0. For information; never counted as income |
+| `opportunity` | project_fee | numeric(18,2) null | USD, > 0 |
+| `opportunity` | commission_percent | numeric(5,2) null | SAGASIA's share of the fee, above 0 and up to 100 |
+| `business_line` | uses_fa_pipeline | boolean | True for Financial / M&A only. Also returned as `usesFaPipeline` by `GET /api/business-lines/options` |
+
+`expected_close_date` becomes nullable: required for `GENERAL`, optional for `FA`.
+
+### Stages
+
+| Stage | `OUTREACH` | `CALL_SETUP` | `MEETING` | `NEGOTIATION` | `WON` | `LOST` |
+|---|---|---|---|---|---|---|
+| Default chance | 5% | 10% | 25% | 60% | 100% | 0% |
+
+These percentages are placeholders until the team replaces them from experience. `NEGOTIATION` is 60% here and 75% in the current Pipeline, so the default depends on the deal's pipeline. A deal can only move to stages of its own pipeline (400 on `stage`).
+
+### Calculation
+
+```
+commission      = project_fee × commission_percent / 100   (null until both are set)
+estimated_value = commission, or 0 until the deal is priced  (computed; not accepted from clients)
+final_value     = commission when Won
+value, weightedValue, win rate, stale deals: same formulas as the current Pipeline
+```
+
+Storing the commission in `estimated_value` means the existing totals work unchanged.
+
+Example: fee $100,000 × 20% = $20,000 commission; at Negotiation (60%) the weighted value is $12,000. Project value is never added to any total except `openProjectValue`.
+
+### API differences
+
+- `GET /api/opportunities`, `/board`, `/summary`: new query param `pipeline` (`GENERAL` default, or `FA`). Results only include that pipeline, and `/board` returns its stages. `businessLineId` filters on the deal's Service; `serviceId` on the account's Industry.
+- `GET /summary`: adds `unpricedCount` (open FA deals missing a fee or share) and `openProjectValue`. Both are added for `GENERAL` too, as 0.
+- Opportunity object: adds `pipeline`, `projectValue`, `projectFee`, `commissionPercent`. `expectedCloseDate` may be null.
+
+`POST /api/opportunities`
+```json
+{ "pipeline": "FA", "contactId": "cnt-014", "stage": "OUTREACH", "name": null,
+  "projectValue": null, "projectFee": null, "commissionPercent": null,
+  "expectedCloseDate": null, "probability": null, "ownerId": null, "note": null, "allowDuplicate": false }
+```
+- Only `contactId` is required. `businessLineId` is set by the server to the `uses_fa_pipeline` service.
+- `stage`: an open FA stage to start in; anything else means `OUTREACH`.
+- The contact must be active and open but need **not** be `INTERVIEWED`. The account's stage is not changed.
+- `name` defaults to "Account – Service".
+- 409 `{ field: "contactId" }` when the account already has an open FA deal (`allowDuplicate: true` to create anyway).
+- A `GENERAL` deal can't use the `uses_fa_pipeline` service (400 on `businessLineId`).
+
+`PATCH /api/opportunities/{id}`: any of `name`, `projectValue`, `projectFee`, `commissionPercent`, `expectedCloseDate`, `probability`, `ownerId`, `note`. Recomputes `estimated_value`. Won and Lost deals: only `note`.
+
+`POST /api/opportunities/{id}/stage`
+```json
+{ "stage": "WON", "projectFee": 120000, "commissionPercent": 15, "closedDate": "2026-11-06", "note": null }
+```
+- `WON` needs `projectFee`, `commissionPercent` and `closedDate` ≤ today, and sets `finalValue`. `finalValue` in the request is ignored for FA.
+- Reopen (Admin/Super Admin): clears `finalValue`, `closedDate` and `lostReason`, and keeps the fee and share.
+
+### Reaching Meeting
+
+When a deal reaches `MEETING` and its contact isn't `INTERVIEWED`, the page offers to mark the contact using the existing contact update. The API doesn't change the contact by itself.

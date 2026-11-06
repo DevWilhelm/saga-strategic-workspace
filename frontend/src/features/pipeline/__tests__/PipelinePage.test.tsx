@@ -102,7 +102,7 @@ describe('PipelinePage', () => {
     signInAs('usr-1');
     renderPage();
 
-    expect(await findFirstCard('Northwind Pharma – Financial / M&A')).toBeInTheDocument();
+    expect(await findFirstCard('Northwind Pharma – Customized Services')).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Siam Care – Strategy & Growth' })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Whose deals'), 'everyone');

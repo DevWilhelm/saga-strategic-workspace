@@ -206,6 +206,7 @@ export const MOCK_BUSINESS_LINES: BusinessLineEntity[] = [
     description: 'Strategic transactions and capital raising, from start to close.',
     status: 'ACTIVE',
     hasDealSide: true,
+    usesFaPipeline: true,
     createdBy: 'usr-super',
     createdDate: '2026-05-01',
     updatedBy: 'usr-super',

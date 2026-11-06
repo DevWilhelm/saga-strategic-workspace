@@ -121,7 +121,7 @@ export const AccountTable: React.FC<AccountTableProps> = ({
                   Account {renderSortIcon('name')}
                 </div>
               </th>
-              <th scope="col" className="py-3.5 px-3 text-left">Line</th>
+              <th scope="col" className="py-3.5 px-3 text-left">Service</th>
               <th scope="col" className="py-3.5 px-2 text-center">Stage</th>
               <th
                 scope="col"

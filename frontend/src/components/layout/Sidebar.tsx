@@ -14,6 +14,7 @@ import {
   Handshake,
   Network,
   FolderOpen,
+  Landmark,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE } from '../../constants/app';
 import { usePermissions } from '../../auth/permissions';
@@ -36,6 +37,7 @@ const baseNavItems: NavItem[] = [
   { name: 'Accounts', to: '/accounts', icon: Building2 },
   { name: 'Contacts', to: '/contacts', icon: Users },
   { name: 'Pipeline', to: '/pipeline', icon: TrendingUp, requiredAction: 'pipeline.view' },
+  { name: 'FA Pipeline', to: '/fa-pipeline', icon: Landmark, requiredAction: 'pipeline.view' },
   { name: 'Follow-ups', to: '/follow-ups', icon: Clock },
   { name: 'Files & Assets', to: '/files', icon: FolderOpen },
   { name: 'Users', to: '/users', icon: UserCog, requiredAction: 'user.manage' },
