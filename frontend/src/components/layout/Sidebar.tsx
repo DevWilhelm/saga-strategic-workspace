@@ -14,7 +14,6 @@ import {
   Handshake,
   Network,
   FolderOpen,
-  Landmark,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE } from '../../constants/app';
 import { usePermissions } from '../../auth/permissions';

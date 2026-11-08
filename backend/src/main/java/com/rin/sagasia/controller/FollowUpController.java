@@ -4,6 +4,7 @@ import com.rin.sagasia.dto.CreateFollowUpRequest;
 import com.rin.sagasia.dto.FollowUpCountsResponse;
 import com.rin.sagasia.dto.FollowUpResponse;
 import com.rin.sagasia.dto.LogContactRequest;
+import com.rin.sagasia.dto.MarkFollowUpDoneRequest;
 import com.rin.sagasia.dto.UpdateFollowUpRequest;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.FollowUpService;
@@ -69,17 +70,36 @@ public class FollowUpController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String ownerId,
+            @RequestParam(required = false) UUID contactId,
             @Parameter(description = "Pagination parameters")
             @PageableDefault(size = 20) Pageable pageable,
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(followUpService.getAllFollowUps(q, state, ownerId, pageable, principal));
+        return ResponseEntity.ok(followUpService.getAllFollowUps(q, state, ownerId, contactId, pageable, principal));
+    }
+
+    @PatchMapping("/{id}/done")
+    @Operation(summary = "Mark follow-up done", description = "Marks a follow-up as done with result note and optional next follow-up.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Follow-up marked as done successfully"),
+            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden"),
+            @ApiResponse(responseCode = "404", description = "Follow-up not found")
+    })
+    public ResponseEntity<FollowUpResponse> markFollowUpDone(
+            @Parameter(description = "Follow-up UUID", required = true)
+            @PathVariable UUID id,
+            @Valid @RequestBody MarkFollowUpDoneRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(followUpService.markFollowUpDone(id, request, principal));
     }
 
     @PostMapping("/{id}/log-contact")
     @Operation(summary = "Log contact and schedule next due date for a follow-up")
     public ResponseEntity<FollowUpResponse> logContact(
             @PathVariable UUID id,
-            @Valid @RequestBody LogContactRequest request) {
+            @Valid @RequestBody LogContactRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(followUpService.logContact(id, request));
     }
 
@@ -135,12 +155,14 @@ public class FollowUpController {
     public ResponseEntity<FollowUpResponse> updateFollowUp(
             @Parameter(description = "Follow-up UUID", required = true)
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateFollowUpRequest request) {
-        return ResponseEntity.ok(followUpService.updateFollowUp(id, request));
+            @Valid @RequestBody UpdateFollowUpRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(followUpService.updateFollowUp(id, request, principal));
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete follow-up", description = "Permanently deletes a follow-up record by UUID.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Delete follow-up", description = "Permanently deletes a follow-up record. Admin role required.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Follow-up deleted successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),

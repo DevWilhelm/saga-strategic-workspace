@@ -3,8 +3,11 @@ package com.rin.sagasia.controller;
 import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
 import com.rin.sagasia.dto.CreateContactRequest;
+import com.rin.sagasia.dto.CreateFollowUpRequest;
+import com.rin.sagasia.dto.FollowUpResponse;
 import com.rin.sagasia.dto.UpdateContactRequest;
 import com.rin.sagasia.service.ContactService;
+import com.rin.sagasia.service.FollowUpService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,6 +22,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -33,9 +37,9 @@ import java.util.UUID;
 public class ContactController {
 
     private final ContactService contactService;
+    private final FollowUpService followUpService;
 
     @GetMapping("/options")
-    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get contact options", description = "Returns active open contacts for dropdowns.")
     public ResponseEntity<List<ContactOptionResponse>> getContactOptions() {
         return ResponseEntity.ok(contactService.getContactOptions());
@@ -123,7 +127,8 @@ public class ContactController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete contact", description = "Permanently deletes a contact by UUID.")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Delete contact", description = "Permanently deletes a contact by UUID. Admin role required.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Contact deleted successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
@@ -135,6 +140,38 @@ public class ContactController {
             @PathVariable UUID id) {
         contactService.deleteContact(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{contactId}/follow-ups")
+    @Operation(summary = "List follow-ups for contact", description = "Returns all follow-up records associated with a contact.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Follow-ups retrieved successfully"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
+    })
+    public ResponseEntity<List<FollowUpResponse>> getContactFollowUps(
+            @Parameter(description = "Contact UUID", required = true)
+            @PathVariable UUID contactId) {
+        return ResponseEntity.ok(followUpService.getFollowUpsByContact(contactId));
+    }
+
+    @PostMapping("/{contactId}/follow-ups")
+    @Operation(summary = "Create follow-up for contact", description = "Creates a new follow-up activity record for the specified contact.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Follow-up created successfully"),
+            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden"),
+            @ApiResponse(responseCode = "404", description = "Contact not found")
+    })
+    public ResponseEntity<FollowUpResponse> createContactFollowUp(
+            @Parameter(description = "Contact UUID", required = true)
+            @PathVariable UUID contactId,
+            @Valid @RequestBody CreateFollowUpRequest request) {
+        CreateFollowUpRequest effectiveRequest = (request.contactId() != null)
+                ? request
+                : request.withContactId(contactId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(followUpService.createFollowUp(effectiveRequest));
     }
 }
 

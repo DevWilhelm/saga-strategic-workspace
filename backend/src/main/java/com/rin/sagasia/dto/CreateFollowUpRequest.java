@@ -9,7 +9,6 @@ import java.util.UUID;
 @Schema(description = "Request payload for creating a follow-up")
 public record CreateFollowUpRequest(
         @Schema(description = "Contact UUID", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
-        @NotNull(message = "Contact ID is required")
         UUID contactId,
 
         @Schema(description = "Last contacted date", example = "2026-10-20")
@@ -29,5 +28,17 @@ public record CreateFollowUpRequest(
 
         @Schema(description = "Next action to take", example = "Schedule zoom call")
         String action
-) {}
+) {
+    public CreateFollowUpRequest withContactId(UUID contactId) {
+        return new CreateFollowUpRequest(
+                contactId,
+                this.lastContactedDate,
+                this.period,
+                this.dueDate,
+                this.descriptionRemark,
+                this.ownerId,
+                this.action
+        );
+    }
+}
 

@@ -60,18 +60,18 @@ export const filesApi = {
     if (params?.page !== undefined) searchParams.set('page', String(params.page));
     if (params?.size !== undefined) searchParams.set('size', String(params.size));
 
-    const response = await apiClient.get<any>('/files', { params: searchParams });
-    const data = response.data;
+    const response = await apiClient.get<PaginatedFilesResponse>('/files', { params: searchParams });
+    const data = response.data as unknown as Record<string, unknown>;
     if (data && typeof data === 'object' && Array.isArray(data.content)) {
       return {
-        content: data.content,
-        page: data.page !== undefined ? data.page : (data.number !== undefined ? data.number : 0),
-        size: data.size !== undefined ? data.size : 20,
-        totalElements: data.totalElements !== undefined ? data.totalElements : data.content.length,
-        totalPages: data.totalPages !== undefined ? data.totalPages : 1,
+        content: data.content as FileAsset[],
+        page: typeof data.page === 'number' ? data.page : (typeof data.number === 'number' ? data.number : 0),
+        size: typeof data.size === 'number' ? data.size : 20,
+        totalElements: typeof data.totalElements === 'number' ? data.totalElements : (data.content as FileAsset[]).length,
+        totalPages: typeof data.totalPages === 'number' ? data.totalPages : 1,
       };
     }
-    return data;
+    return response.data;
   },
 
   // 4. Get current user's files

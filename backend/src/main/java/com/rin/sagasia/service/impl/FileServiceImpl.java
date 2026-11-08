@@ -1,6 +1,5 @@
 package com.rin.sagasia.service.impl;
 
-import com.rin.sagasia.config.AppProperties;
 import com.rin.sagasia.dto.FileResponse;
 import com.rin.sagasia.entity.FileEntity;
 import com.rin.sagasia.entity.User;
@@ -10,11 +9,10 @@ import com.rin.sagasia.repository.FileRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.FileService;
-import jakarta.annotation.PostConstruct;
+import com.rin.sagasia.service.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -22,15 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
-import java.io.IOException;
-import java.net.MalformedURLException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -38,25 +31,15 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class FileServiceImpl implements FileService {
 
+    private static final Set<String> BLOCKED_EXTENSIONS = Set.of(
+            ".exe", ".sh", ".bat", ".cmd", ".com", ".php", ".phtml", ".jsp", ".jspx",
+            ".asp", ".aspx", ".cgi", ".pl", ".py", ".rb", ".jar", ".war", ".ear",
+            ".msi", ".dll", ".so", ".dylib", ".vbs", ".ps1"
+    );
+
     private final FileRepository fileRepository;
     private final UserRepository userRepository;
-    private final AppProperties appProperties;
-
-    private Path uploadPath;
-
-    @PostConstruct
-    public void init() {
-        String dir = appProperties.getUpload() != null && appProperties.getUpload().getDir() != null
-                ? appProperties.getUpload().getDir()
-                : "uploads";
-        this.uploadPath = Paths.get(dir).toAbsolutePath().normalize();
-        try {
-            Files.createDirectories(this.uploadPath);
-            log.info("File storage directory initialized at: {}", this.uploadPath);
-        } catch (IOException e) {
-            throw new RuntimeException("Could not initialize file storage directory: " + this.uploadPath, e);
-        }
-    }
+    private final StorageService storageService;
 
     @Override
     @Transactional
@@ -85,17 +68,14 @@ public class FileServiceImpl implements FileService {
         int dotIndex = originalFilename.lastIndexOf('.');
         if (dotIndex > 0) {
             extension = originalFilename.substring(dotIndex);
+            if (BLOCKED_EXTENSIONS.contains(extension.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Uploading executable or script files is prohibited: " + extension);
+            }
         }
 
         String uniqueStorageId = UUID.randomUUID().toString();
         String storedFileName = uniqueStorageId + extension;
-        Path targetLocation = this.uploadPath.resolve(storedFileName);
-
-        try {
-            Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to store file on disk: " + originalFilename, e);
-        }
+        String storagePath = storageService.storeFile(file, storedFileName);
 
         String contentType = file.getContentType() != null && !file.getContentType().isBlank()
                 ? file.getContentType()
@@ -107,7 +87,7 @@ public class FileServiceImpl implements FileService {
                 .user(currentUser)
                 .fileSize(file.getSize())
                 .contentType(contentType)
-                .storagePath(storedFileName)
+                .storagePath(storagePath)
                 .build();
 
         FileEntity saved = fileRepository.save(entity);
@@ -195,17 +175,7 @@ public class FileServiceImpl implements FileService {
     @Transactional(readOnly = true)
     public Resource loadFileAsResource(UUID id) {
         FileEntity entity = getFileEntity(id);
-        try {
-            Path filePath = this.uploadPath.resolve(entity.getStoragePath()).normalize();
-            Resource resource = new UrlResource(filePath.toUri());
-            if (resource.exists() && resource.isReadable()) {
-                return resource;
-            } else {
-                throw new ResourceNotFoundException("File resource could not be found or read on disk for id: " + id);
-            }
-        } catch (MalformedURLException e) {
-            throw new ResourceNotFoundException("Invalid file path for id: " + id);
-        }
+        return storageService.loadAsResource(entity.getStoragePath());
     }
 
     @Override
@@ -224,6 +194,14 @@ public class FileServiceImpl implements FileService {
             throw new IllegalArgumentException("Invalid file name format");
         }
 
+        int renameDot = cleaned.lastIndexOf('.');
+        if (renameDot > 0) {
+            String renameExt = cleaned.substring(renameDot).toLowerCase(Locale.ROOT);
+            if (BLOCKED_EXTENSIONS.contains(renameExt)) {
+                throw new IllegalArgumentException("Renaming file to an executable or script extension is prohibited: " + renameExt);
+            }
+        }
+
         entity.setFileName(cleaned);
         FileEntity saved = fileRepository.save(entity);
         return toFileResponse(saved);
@@ -236,14 +214,8 @@ public class FileServiceImpl implements FileService {
 
         checkFileModifyPermission(entity, principal, "delete");
 
-        // Delete from filesystem
         if (entity.getStoragePath() != null) {
-            try {
-                Path filePath = this.uploadPath.resolve(entity.getStoragePath()).normalize();
-                Files.deleteIfExists(filePath);
-            } catch (IOException e) {
-                log.warn("Could not delete physical file on disk: {}", entity.getStoragePath(), e);
-            }
+            storageService.deleteFile(entity.getStoragePath());
         }
 
         fileRepository.delete(entity);
