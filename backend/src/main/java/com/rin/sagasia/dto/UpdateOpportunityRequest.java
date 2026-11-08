@@ -16,6 +16,8 @@ public record UpdateOpportunityRequest(
         @Size(max = 200, message = "Keep the name to 200 characters or fewer.")
         String name,
 
+        UUID businessLineId,
+
         UUID serviceId,
 
         Currency currency,
@@ -33,5 +35,34 @@ public record UpdateOpportunityRequest(
 
         @Size(max = 2000, message = "Keep the note to 2000 characters or fewer.")
         String note
-) {}
+) {
+    public UpdateOpportunityRequest(
+            String name,
+            UUID serviceId,
+            Currency currency,
+            BigDecimal estimatedValue,
+            LocalDate expectedCloseDate,
+            Integer probability,
+            UUID ownerId,
+            String note
+    ) {
+        this(name, null, serviceId, currency, estimatedValue, expectedCloseDate, probability, ownerId, note);
+    }
+
+    public UpdateOpportunityRequest(
+            String name,
+            UUID businessLineId,
+            BigDecimal estimatedValue,
+            LocalDate expectedCloseDate,
+            Integer probability,
+            UUID ownerId,
+            String note
+    ) {
+        this(name, businessLineId, null, null, estimatedValue, expectedCloseDate, probability, ownerId, note);
+    }
+
+    public UUID resolvedBusinessLineId() {
+        return businessLineId != null ? businessLineId : serviceId;
+    }
+}
 

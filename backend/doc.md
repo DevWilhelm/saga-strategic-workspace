@@ -21,6 +21,7 @@ Unit and integration tests run entirely in an isolated in-memory H2 database, re
 | **Documentation** | SpringDoc OpenAPI | 3.1.0 (Swagger UI & OpenAPI v3) |
 | **Boilerplate Reduction** | Project Lombok | Managed via compiler annotation processor |
 | **Environment Management** | `me.paulschwarz:spring-dotenv` | 4.0.0 (Loads `.env` into Spring Environment) |
+| **Cloud File Storage** | Azure Storage Blob SDK (`com.azure:azure-storage-blob`) | 12.28.1 (Enterprise cloud blob storage with local fallback) |
 
 ---
 
@@ -237,6 +238,37 @@ erDiagram
    - `description_remark`: Notes regarding discussion and action
    - `owner_id`: FK to `User`
    - `action`: Concrete deliverable or task to execute
+   - `is_done`: Boolean completion state (`false` by default)
+   - `done_date`: Date when marked as completed
+   - `result_note`: Recorded outcome or meeting summary text
+
+8. **`Opportunity` (`opportunities` table)**:
+   - `id`: UUID (PK)
+   - `account_id`: FK to `Account` (company/firm)
+   - `contact_id`: FK to `Contact` (lead contact, must have been interviewed)
+   - `business_line_id`: FK to `BusinessLine` (the service offering being sold)
+   - `service_id`: FK to `Service` (optional legacy compatibility link)
+   - `stage`: Stage enum (`QUALIFIED`, `CONTACT_MADE`, `PROPOSAL_SENT`, `NEGOTIATION`, `WON`, `LOST`)
+   - `confidence`: Confidence enum (`LOW` 20%, `MEDIUM` 50%, `HIGH` 80%)
+   - `estimated_value`: BigDecimal (estimated deal value in USD)
+   - `final_value`: BigDecimal (actual closed deal value in USD, required when `WON`)
+   - `target_date`: Scheduled deal target close date
+   - `closed_date`: Actual deal close date (required when `WON`)
+   - `lost_reason`: Text rationale for lost deals (required when `LOST`)
+   - `owner_id`: FK to `User`
+   - `notes`: Internal opportunity notes
+   - `created_by` / `created_date`: Audit creator user and date
+   - `updated_by` / `updated_date`: Audit modifier user and date
+
+9. **`OpportunityStageHistory` (`opportunity_stage_history` table)**:
+   - `id`: UUID (PK)
+   - `opportunity_id`: FK to `Opportunity`
+   - `from_stage`: Previous stage (`null` for initial creation)
+   - `to_stage`: New stage transitioned to
+   - `changed_by_id`: FK to `User` who performed the transition
+   - `changed_at`: Timestamp of stage transition
+   - `note`: Transition commentary or lost reason
+
 
 ---
 
@@ -407,6 +439,8 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 | `GET` | `/api/contacts/by-company/{companyId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all contacts belonging to an account / company. | `200 OK` |
 | `GET` | `/api/contacts/by-owner/{ownerId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all contacts assigned to an owner user. | `200 OK` |
 | `GET` | `/api/contacts/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Retrieves a single contact by UUID. | `200 OK` |
+| `GET` | `/api/contacts/{contactId}/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all follow-up records for a specific contact. | `200 OK` |
+| `POST` | `/api/contacts/{contactId}/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Schedules a new follow-up for a specific contact. | `201 Created` |
 | `PUT` | `/api/contacts/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates contact details, role, tier, and relationship status. | `200 OK` |
 | `DELETE` | `/api/contacts/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a contact by UUID. | `204 No Content` |
 
@@ -414,26 +448,27 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Logs a new follow-up activity with due date and action item. | `201 Created` |
-| `GET` | `/api/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all follow-up records. | `200 OK` |
-| `GET` | `/api/follow-ups/counts` | Authenticated | Returns summary counts by state (`overdue`, `today`, `week`, `upcoming`, `all`). | `200 OK` |
+| `POST` | `/api/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Logs a new follow-up activity with due date, contact ID, and action item. | `201 Created` |
+| `GET` | `/api/follow-ups` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Returns a paginated list of all follow-up records with search (`q`), state filter (`all`, `overdue`, `today`, `week`, `upcoming`, `done`), contact filter (`contactId`), owner filter (`ownerId`), and sorting. | `200 OK` |
+| `GET` | `/api/follow-ups/counts` | Authenticated | Returns summary counts by state (`overdue`, `today`, `week`, `upcoming`, `done`, `all`). | `200 OK` |
 | `GET` | `/api/follow-ups/by-contact/{contactId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all follow-up records for a specific contact. | `200 OK` |
 | `GET` | `/api/follow-ups/by-owner/{ownerId}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Lists all follow-up records assigned to an owner user. | `200 OK` |
 | `GET` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Retrieves a single follow-up by UUID. | `200 OK` |
 | `PUT` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates follow-up schedule, period, action, or remarks. | `200 OK` |
-| `DELETE` | `/api/follow-ups/{id}` | `ADMIN`, `SUPER_ADMIN` | Permanently deletes a follow-up record by UUID. | `204 No Content` |
+| `PATCH` | `/api/follow-ups/{id}/done` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Marks a follow-up as done with outcome note and optional next follow-up. | `200 OK` |
+| `DELETE` | `/api/follow-ups/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Permanently deletes a follow-up record by UUID. | `204 No Content` |
 
 ### Pipeline (Opportunity) Management (`/api/opportunities/**`)
 
 | Method | Endpoint | Access | Summary | Status |
 |---|---|---|---|---|
-| `POST` | `/api/opportunities` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new pipeline opportunity (starts in `QUALIFIED`, creates stage history). | `201 Created` |
-| `GET` | `/api/opportunities` | Authenticated | Returns a paginated list of opportunities with filters (`q`, `stage`, `ownerId`, `businessLineId`, `serviceId`, `accountId`, `contactId`, `closedWithinDays`, `sort`). | `200 OK` |
-| `GET` | `/api/opportunities/board` | Authenticated | Returns visual Kanban board with 5 stage columns, aggregated THB valuations, and items. | `200 OK` |
-| `GET` | `/api/opportunities/summary` | Authenticated | Returns summary metrics: open deals, pipeline THB, weighted THB, win rate, and stale deals count. | `200 OK` |
+| `POST` | `/api/opportunities` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Creates a new pipeline opportunity (starts in `QUALIFIED`, checks duplicate open deals on account & business line, creates stage history). | `201 Created` |
+| `GET` | `/api/opportunities` | Authenticated | Returns a paginated list of opportunities with filters (`q`, `stage`, `ownerId`, `businessLineId`, `serviceId`, `accountId`, `contactId`, `closedWithinDays`, `sort`). All values in USD. | `200 OK` |
+| `GET` | `/api/opportunities/board` | Authenticated | Returns visual Kanban board with 5 stage columns, aggregated USD valuations (`value`, `weightedValue`), and cards. | `200 OK` |
+| `GET` | `/api/opportunities/summary` | Authenticated | Returns summary metrics: open deals, pipeline value (USD), weighted value (USD), won value (USD), average deal (USD), win rate (%), average cycle days, and stale deals count. | `200 OK` |
 | `GET` | `/api/opportunities/{id}` | Authenticated | Retrieves single opportunity details by UUID. | `200 OK` |
 | `PATCH` | `/api/opportunities/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Updates opportunity fields (excluding stage). Won/Lost deals allow only note update. | `200 OK` |
-| `POST` | `/api/opportunities/{id}/stage` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Transitions opportunity stage with stage-specific rules (`WON` locks exchange rate and requires `finalValue` & `closedDate`, `LOST` requires `lostReason`). Reopening requires Admin. | `200 OK` |
+| `POST` | `/api/opportunities/{id}/stage` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Transitions opportunity stage with stage-specific rules (`WON` requires `finalValue` & `closedDate`, `LOST` requires `lostReason`). Reopening requires Admin. | `200 OK` |
 | `GET` | `/api/opportunities/{id}/history` | Authenticated | Retrieves reverse-chronological list of stage transitions. | `200 OK` |
 | `DELETE` | `/api/opportunities/{id}` | `MEMBER`, `ADMIN`, `SUPER_ADMIN` | Permanently deletes an opportunity and its history. | `204 No Content` |
 
@@ -494,7 +529,68 @@ When the server is running on `http://localhost:8080`:
 
 ---
 
-## 8. Testing Strategy
+## 8. File Storage & Microsoft Azure Blob Storage Integration
+
+The CRM backend provides an enterprise, pluggable storage architecture for uploaded documents, proposals, attachments, and images via the `StorageService` abstraction. It supports both local disk storage for development and **Microsoft Azure Blob Storage** for production cloud deployments.
+
+### Storage Architecture
+
+- **`StorageService` Interface**:
+  - `String storeFile(MultipartFile file, String storedFileName)`: Uploads and returns the storage reference.
+  - `Resource loadAsResource(String storagePath)`: Loads the file as a streaming Spring Resource.
+  - `void deleteFile(String storagePath)`: Deletes the asset from the storage medium.
+  - `String getDirectUrl(String storagePath)`: Returns direct blob URL (if applicable).
+  - `String getProviderType()`: Returns the active provider type (`"local"` or `"azure"`).
+- **`LocalStorageServiceImpl`**:
+  - Activated when `app.storage.provider=local` (default).
+  - Persists assets into `app.upload.dir` (default: `uploads`).
+- **`AzureBlobStorageServiceImpl`**:
+  - Activated when `app.storage.provider=azure`.
+  - Connects to Azure Blob Storage using `BlobServiceClient` and `BlobContainerClient`.
+  - Automatically provisions the target container (e.g. `crm-files`) on startup if it does not exist.
+  - Uploads blobs with proper MIME `BlobHttpHeaders` and streams content on demand without buffering entire files in heap memory.
+
+### Configuring Microsoft Azure Blob Storage
+
+Set the following environment variables in `backend/.env` or system environment:
+
+#### Option A: Azure Storage Connection String (Recommended)
+```env
+APP_STORAGE_PROVIDER=azure
+AZURE_STORAGE_CONNECTION_STRING=DefaultEndpointsProtocol=https;AccountName=<your_account_name>;AccountKey=<your_account_key>;EndpointSuffix=core.windows.net
+AZURE_STORAGE_CONTAINER_NAME=crm-files
+```
+
+#### Option B: Azure Storage Account Name & Key
+```env
+APP_STORAGE_PROVIDER=azure
+AZURE_STORAGE_ACCOUNT_NAME=<your_account_name>
+AZURE_STORAGE_ACCOUNT_KEY=<your_account_key>
+AZURE_STORAGE_CONTAINER_NAME=crm-files
+```
+
+#### Option C: Custom Blob Endpoint (Azurite / Managed Identity)
+```env
+APP_STORAGE_PROVIDER=azure
+AZURE_STORAGE_BLOB_ENDPOINT=http://127.0.0.1:10000/<your_account_name>
+AZURE_STORAGE_CONTAINER_NAME=crm-files
+```
+
+### File Endpoints
+
+- `POST /api/files/upload`: Upload single file (multipart form data). Automatically bound to authenticated user.
+- `POST /api/files/upload-multiple`: Batch file upload.
+- `GET /api/files`: Paginated file listing with search (`q`) and uploader filter (`userId`).
+- `GET /api/files/my`: List files uploaded by the current authenticated user.
+- `GET /api/files/{id}`: Retrieve file metadata.
+- `GET /api/files/{id}/view`: Preview/stream file inline with MIME headers (PDFs, images).
+- `GET /api/files/{id}/download`: Download file as attachment.
+- `PATCH /api/files/{id}`: Rename file (restricted to uploader or admin).
+- `DELETE /api/files/{id}`: Delete file from Azure/local storage and database.
+
+---
+
+## 9. Testing Strategy
 
 The test suite runs with `@ActiveProfiles("test")` configured in [`src/test/resources/application-test.properties`](file:///home/r-i-d/Documents/repo/crm/backend/src/test/resources/application-test.properties).
 
@@ -557,7 +653,7 @@ Execute all tests anytime using:
 
 ---
 
-## 9. How to Start the Backend
+## 10. How to Start the Backend
 
 ### Prerequisites
 - Java 21 JDK

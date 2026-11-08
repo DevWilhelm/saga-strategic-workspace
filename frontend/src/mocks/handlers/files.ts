@@ -126,7 +126,7 @@ export const fileHandlers = [
   http.post('*/api/files/upload', async ({ request }) => {
     await delay(200);
     const formId = request.headers.get('x-msw-form-id');
-    let formData: FormData | null = null;
+    let formData: FormData | null;
     if (formId && mswFormDataStore.has(formId)) {
       formData = mswFormDataStore.get(formId)!;
       mswFormDataStore.delete(formId);

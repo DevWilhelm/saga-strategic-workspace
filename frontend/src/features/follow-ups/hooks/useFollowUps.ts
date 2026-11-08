@@ -60,20 +60,20 @@ export const useSaveFollowUp = () => {
   });
 };
 
-// DELETE /follow-ups/:id, the same endpoint the contact page uses.
-export const useDeleteFollowUpRecord = () => {
-  const invalidate = useInvalidateFollowUpData();
-  return useMutation<void, Error, string>({
-    mutationFn: (id) => contactsApi.deleteFollowUp(id),
-    onSuccess: invalidate,
-  });
-};
-
 // PATCH /follow-ups/:id/done with a result note and, optionally, the next follow-up.
 export const useMarkFollowUpDone = () => {
   const invalidate = useInvalidateFollowUpData();
   return useMutation<FollowUp, Error, { id: string; input: MarkFollowUpDoneDTO }>({
     mutationFn: ({ id, input }) => contactsApi.markFollowUpDone(id, input),
+    onSuccess: invalidate,
+  });
+};
+
+// DELETE /follow-ups/:id, the same endpoint the contact page uses.
+export const useDeleteFollowUp = () => {
+  const invalidate = useInvalidateFollowUpData();
+  return useMutation<void, Error, string>({
+    mutationFn: (id) => contactsApi.deleteFollowUp(id),
     onSuccess: invalidate,
   });
 };

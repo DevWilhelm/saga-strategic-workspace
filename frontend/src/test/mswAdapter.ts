@@ -17,7 +17,7 @@ export const createMswAdapter = (handlers: RequestHandler[]): AxiosAdapter => as
   const isFormData = Boolean(
     config.data &&
       ((typeof FormData !== 'undefined' && config.data instanceof FormData) ||
-        (typeof config.data === 'object' && typeof (config.data as any).append === 'function'))
+        (typeof config.data === 'object' && config.data !== null && 'append' in config.data && typeof (config.data as { append: unknown }).append === 'function'))
   );
 
   if (isFormData) {

@@ -9,8 +9,8 @@ import java.util.List;
 public record PipelineColumnResponse(
         OpportunityStage stage,
         long count,
-        long valueThb,
-        long weightedValueThb,
+        long value,
+        long weightedValue,
         List<OpportunityResponse> items
 ) {}
 

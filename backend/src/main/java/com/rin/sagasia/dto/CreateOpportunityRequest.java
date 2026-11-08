@@ -17,13 +17,16 @@ public record CreateOpportunityRequest(
         @NotNull(message = "Choose an interviewed contact.")
         UUID contactId,
 
-        @NotNull(message = "Choose a service.")
+        @Schema(description = "Business Line (Service sold) UUID", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
+        UUID businessLineId,
+
+        @Schema(description = "Service UUID (alternative/fallback for businessLineId)", example = "b1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
         UUID serviceId,
 
         @Size(max = 200, message = "Keep the name to 200 characters or fewer.")
         String name,
 
-        @NotNull(message = "Choose THB or USD.")
+        @Schema(description = "Currency (defaults to USD)")
         Currency currency,
 
         @NotNull(message = "Enter an estimated value above zero.")
@@ -43,5 +46,38 @@ public record CreateOpportunityRequest(
         String note,
 
         Boolean allowDuplicate
-) {}
+) {
+    public CreateOpportunityRequest(
+            UUID contactId,
+            UUID serviceId,
+            String name,
+            Currency currency,
+            BigDecimal estimatedValue,
+            LocalDate expectedCloseDate,
+            Integer probability,
+            UUID ownerId,
+            String note,
+            Boolean allowDuplicate
+    ) {
+        this(contactId, null, serviceId, name, currency, estimatedValue, expectedCloseDate, probability, ownerId, note, allowDuplicate);
+    }
+
+    public CreateOpportunityRequest(
+            UUID contactId,
+            UUID businessLineId,
+            String name,
+            BigDecimal estimatedValue,
+            LocalDate expectedCloseDate,
+            Integer probability,
+            UUID ownerId,
+            String note,
+            Boolean allowDuplicate
+    ) {
+        this(contactId, businessLineId, null, name, null, estimatedValue, expectedCloseDate, probability, ownerId, note, allowDuplicate);
+    }
+
+    public UUID resolvedBusinessLineId() {
+        return businessLineId != null ? businessLineId : serviceId;
+    }
+}
 

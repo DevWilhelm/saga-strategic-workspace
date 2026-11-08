@@ -3,12 +3,12 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, CircleCheckBig, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { Button } from '../../../components/common/Button';
-import { FollowUpDateBadge } from '../../accounts/components/FollowUpDateBadge';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
+import { FollowUpDateBadge } from '../../accounts/components/FollowUpDateBadge';
 import { getApiErrorInfo } from '../../../api/errors';
 import { MarkFollowUpDoneDialog } from '../../contacts/components/MarkFollowUpDoneDialog';
 import { FollowUpFormModal } from '../components/FollowUpFormModal';
-import { useDeleteFollowUpRecord, useFollowUpCounts, useFollowUps, useMarkFollowUpDone } from '../hooks/useFollowUps';
+import { useDeleteFollowUp, useFollowUpCounts, useFollowUps, useMarkFollowUpDone } from '../hooks/useFollowUps';
 import { useAuth } from '../../../context/AuthContext';
 import { canManageFollowUp, usePermissions } from '../../../lib/permissions';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
@@ -52,9 +52,9 @@ export const FollowUpListPage: React.FC = () => {
   const [page, setPage] = useState(0);
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [doneTarget, setDoneTarget] = useState<FollowUpRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<FollowUpRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<FollowUpRecord | null>(null);
 
   const ownerId = scope === 'me' ? 'me' : undefined;
   const debouncedSearch = useDebouncedValue(search);
@@ -68,7 +68,7 @@ export const FollowUpListPage: React.FC = () => {
   });
   const counts = useFollowUpCounts(ownerId);
   const markDone = useMarkFollowUpDone();
-  const deleteFollowUp = useDeleteFollowUpRecord();
+  const deleteFollowUp = useDeleteFollowUp();
 
   useEffect(() => {
     if (!notice) return;
@@ -78,7 +78,7 @@ export const FollowUpListPage: React.FC = () => {
 
   // Same rule as the contact page: followup.manage, checked against the contact's owner.
   const canManage = (f: FollowUpRecord) =>
-    !f.isDone && canManageFollowUp({ ownerId: f.contactOwnerId, ownerManagerId: f.contactOwnerManagerId }, user);
+    canManageFollowUp({ ownerId: f.contactOwnerId, ownerManagerId: f.contactOwnerManagerId }, user);
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
@@ -87,7 +87,7 @@ export const FollowUpListPage: React.FC = () => {
     deleteFollowUp.mutate(target.id, {
       onSuccess: () => {
         setDeleteTarget(null);
-        setNotice(`Follow-up "${target.action}" was deleted.`);
+        setNotice(`Follow-up "${target.action}" deleted.`);
       },
       onError: (error) => {
         setDeleteTarget(null);
@@ -172,12 +172,25 @@ export const FollowUpListPage: React.FC = () => {
       align: 'right',
       render: (f) =>
         f.isDone ? (
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-success-text)]">
-            <CircleCheckBig className="h-3.5 w-3.5" />
-            Done
-          </span>
+          <div className="flex justify-end items-center gap-1.5 whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-success-text)]">
+              <CircleCheckBig className="h-3.5 w-3.5" />
+              Done
+            </span>
+            {canManage(f) && (
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(f)}
+                aria-label={`Delete ${f.action}`}
+                className="inline-flex items-center p-1 rounded-md text-[var(--text-secondary)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+                title="Delete follow-up"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         ) : canManage(f) ? (
-          <div className="flex justify-end gap-1.5 whitespace-nowrap">
+          <div className="flex justify-end items-center gap-1.5 whitespace-nowrap">
             <button
               type="button"
               onClick={() => setDoneTarget(f)}
@@ -200,10 +213,10 @@ export const FollowUpListPage: React.FC = () => {
               type="button"
               onClick={() => setDeleteTarget(f)}
               aria-label={`Delete ${f.action}`}
-              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--status-overdue-text)] transition hover:bg-[var(--status-overdue-bg)] cursor-pointer"
+              className="inline-flex items-center p-1 rounded-md text-[var(--text-secondary)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer"
+              title="Delete follow-up"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete
             </button>
           </div>
         ) : (
@@ -344,9 +357,9 @@ export const FollowUpListPage: React.FC = () => {
 
       <ConfirmDialog
         isOpen={!!deleteTarget}
-        title="Delete follow-up?"
-        message={`"${deleteTarget?.action}" will be permanently deleted. This can't be undone.`}
-        confirmLabel="Delete Follow-up"
+        title="Delete Follow-up"
+        message={`Are you sure you want to delete "${deleteTarget?.action}" for ${deleteTarget?.contactName}? This cannot be undone.`}
+        confirmLabel="Delete"
         isDestructive
         isLoading={deleteFollowUp.isPending}
         onConfirm={confirmDelete}
@@ -381,6 +394,7 @@ export const FollowUpListPage: React.FC = () => {
           isLoading={markDone.isPending}
         />
       )}
+
     </div>
   );
 };

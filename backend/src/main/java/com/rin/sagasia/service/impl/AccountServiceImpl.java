@@ -3,6 +3,7 @@ package com.rin.sagasia.service.impl;
 import com.rin.sagasia.dto.*;
 import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.AccountNote;
+import com.rin.sagasia.entity.BusinessLine;
 import com.rin.sagasia.entity.Category;
 import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FollowUp;
@@ -13,8 +14,11 @@ import com.rin.sagasia.enums.AccountStatus;
 import com.rin.sagasia.enums.CommonStatus;
 import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.UserStatus;
+import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.*;
+import com.rin.sagasia.repository.BusinessLineRepository;
+import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
 import lombok.RequiredArgsConstructor;
@@ -27,9 +31,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import com.rin.sagasia.entity.BusinessLine;
-import com.rin.sagasia.exception.FieldValidationException;
-import com.rin.sagasia.repository.BusinessLineRepository;
 import java.util.UUID;
 
 @org.springframework.stereotype.Service
@@ -44,7 +45,7 @@ public class AccountServiceImpl implements AccountService {
     private final ContactRepository contactRepository;
     private final FollowUpRepository followUpRepository;
     private final AccountNoteRepository accountNoteRepository;
-    private final com.rin.sagasia.repository.OpportunityRepository opportunityRepository;
+    private final OpportunityRepository opportunityRepository;
     private final BusinessLineRepository businessLineRepository;
 
     @Override
@@ -68,8 +69,8 @@ public class AccountServiceImpl implements AccountService {
 
         if (request.businessLine() != null && !request.businessLine().isBlank()) {
             BusinessLine bl = businessLineRepository.findByNameIgnoreCase(request.businessLine().trim()).orElse(null);
+            account.setBusinessLineEntity(bl);
             if (bl != null) {
-                account.setBusinessLineEntity(bl);
                 if (Boolean.TRUE.equals(bl.getHasDealSide())) {
                     if (request.dealSide() == null) {
                         throw new FieldValidationException("dealSide", "Deal side is required for this business line");
@@ -80,6 +81,8 @@ public class AccountServiceImpl implements AccountService {
                     }
                 }
             }
+        } else {
+            account.setBusinessLineEntity(null);
         }
 
         if (request.categoryId() != null) {
@@ -222,9 +225,9 @@ public class AccountServiceImpl implements AccountService {
         return contacts.stream().map(c -> {
             List<FollowUp> followUps = followUpRepository.findByContactId(c.getId());
             LocalDate nextFollowUpDate = followUps.stream()
+                    .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
                     .map(FollowUp::getDueDate)
                     .filter(Objects::nonNull)
-                    .filter(d -> !d.isBefore(LocalDate.now()))
                     .min(LocalDate::compareTo)
                     .orElse(null);
 
@@ -333,8 +336,8 @@ public class AccountServiceImpl implements AccountService {
 
         if (request.businessLine() != null && !request.businessLine().isBlank()) {
             BusinessLine bl = businessLineRepository.findByNameIgnoreCase(request.businessLine().trim()).orElse(null);
+            account.setBusinessLineEntity(bl);
             if (bl != null) {
-                account.setBusinessLineEntity(bl);
                 if (Boolean.TRUE.equals(bl.getHasDealSide())) {
                     if (request.dealSide() == null) {
                         throw new FieldValidationException("dealSide", "Deal side is required for this business line");
@@ -345,6 +348,8 @@ public class AccountServiceImpl implements AccountService {
                     }
                 }
             }
+        } else {
+            account.setBusinessLineEntity(null);
         }
 
         if (request.categoryId() != null) {
@@ -400,17 +405,19 @@ public class AccountServiceImpl implements AccountService {
     private AccountResponse toAccountResponse(Account account) {
         int contactCount = (int) contactRepository.countByCompanyId(account.getId());
         int noteCount = (int) accountNoteRepository.countByAccountId(account.getId());
-        int dealCount = 0;
+        int dealCount = (int) opportunityRepository.countByAccountId(account.getId());
 
         List<FollowUp> followUps = followUpRepository.findByContactCompanyIdOrderByDueDateAsc(account.getId());
         LocalDate nextFollowUpDate = null;
         NextActionInfo nextAction = null;
 
-        if (!followUps.isEmpty()) {
-            FollowUp earliest = followUps.stream()
-                    .filter(f -> f.getDueDate() != null)
-                    .findFirst()
-                    .orElse(followUps.get(0));
+        List<FollowUp> openFollowUps = followUps.stream()
+                .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
+                .filter(f -> f.getDueDate() != null)
+                .toList();
+
+        if (!openFollowUps.isEmpty()) {
+            FollowUp earliest = openFollowUps.get(0);
             nextFollowUpDate = earliest.getDueDate();
             String contactName = earliest.getContact() != null ? earliest.getContact().getName() : null;
             nextAction = new NextActionInfo(earliest.getAction(), earliest.getDueDate(), contactName);

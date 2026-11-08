@@ -249,9 +249,9 @@ describe('delete rules', () => {
       renderPage(<FollowUpListPage />);
 
       await user.click(await screen.findByRole('button', { name: `Delete ${mine!.action}` }, { timeout: 3000 }));
-      await confirm('Delete follow-up?', 'Delete Follow-up');
+      await confirm('Delete Follow-up', 'Delete');
 
-      expect(await screen.findByText(`Follow-up "${mine!.action}" was deleted.`)).toBeInTheDocument();
+      expect(await screen.findByText(`Follow-up "${mine!.action}" deleted.`)).toBeInTheDocument();
     });
   });
 

@@ -15,6 +15,7 @@ public class AppProperties {
     private final Api api = new Api();
     private final Security security = new Security();
     private final Upload upload = new Upload();
+    private final Storage storage = new Storage();
 
     @Getter
     @Setter
@@ -60,6 +61,12 @@ public class AppProperties {
     @Setter
     public static class Upload {
         private String dir = "uploads";
+    }
+
+    @Getter
+    @Setter
+    public static class Storage {
+        private String provider = "local";
     }
 }
 

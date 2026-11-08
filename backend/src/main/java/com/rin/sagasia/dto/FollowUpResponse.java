@@ -44,8 +44,23 @@ public record FollowUpResponse(
         @Schema(description = "Action to take")
         String action,
 
-        @Schema(description = "Follow-up relative state (overdue, today, week, upcoming)", example = "today")
+        @Schema(description = "Follow-up relative state (overdue, today, week, upcoming, done)", example = "today")
         String state,
+
+        @Schema(description = "Whether the follow-up has been completed")
+        Boolean isDone,
+
+        @Schema(description = "Completion date if marked done")
+        LocalDate doneDate,
+
+        @Schema(description = "Outcome / result note if completed")
+        String resultNote,
+
+        @Schema(description = "Contact owner UUID for permission evaluation")
+        UUID contactOwnerId,
+
+        @Schema(description = "Contact owner manager UUID for team permission evaluation")
+        UUID contactOwnerManagerId,
 
         @Schema(description = "Creation timestamp")
         Instant createdAt,
@@ -53,6 +68,26 @@ public record FollowUpResponse(
         @Schema(description = "Last update timestamp")
         Instant updatedAt
 ) {
+    public FollowUpResponse(
+            UUID id,
+            UUID contactId,
+            String contactName,
+            UUID companyId,
+            String companyName,
+            LocalDate lastContactedDate,
+            Integer period,
+            LocalDate dueDate,
+            String descriptionRemark,
+            UUID ownerId,
+            String ownerName,
+            String action,
+            String state,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, contactId, contactName, companyId, companyName, lastContactedDate, period, dueDate, descriptionRemark, ownerId, ownerName, action, state, false, null, null, ownerId, null, createdAt, updatedAt);
+    }
+
     public FollowUpResponse(
             UUID id,
             UUID contactId,
@@ -67,6 +102,6 @@ public record FollowUpResponse(
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, contactId, contactName, null, null, lastContactedDate, period, dueDate, descriptionRemark, ownerId, ownerName, action, "upcoming", createdAt, updatedAt);
+        this(id, contactId, contactName, null, null, lastContactedDate, period, dueDate, descriptionRemark, ownerId, ownerName, action, "upcoming", false, null, null, ownerId, null, createdAt, updatedAt);
     }
 }

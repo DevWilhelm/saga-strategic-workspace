@@ -1,6 +1,5 @@
 package com.rin.sagasia.dto;
 
-import com.rin.sagasia.enums.Currency;
 import com.rin.sagasia.enums.DealSide;
 import com.rin.sagasia.enums.LostReason;
 import com.rin.sagasia.enums.OpportunityStage;
@@ -18,23 +17,21 @@ public record OpportunityResponse(
         String accountName,
         UUID contactId,
         String contactName,
+        UUID businessLineId,
+        String businessLineName,
         UUID serviceId,
         String serviceName,
         UUID ownerId,
         String ownerName,
         UUID ownerManagerId,
-        UUID businessLineId,
-        String businessLineName,
         DealSide dealSide,
         OpportunityStage stage,
         Integer probability,
         Integer effectiveProbability,
-        Currency currency,
         BigDecimal estimatedValue,
         BigDecimal finalValue,
-        BigDecimal exchangeRate,
-        BigDecimal valueThb,
-        BigDecimal weightedValueThb,
+        BigDecimal value,
+        BigDecimal weightedValue,
         LocalDate expectedCloseDate,
         LocalDate proposalDate,
         LocalDate closedDate,

@@ -16,7 +16,7 @@ import { fieldClass } from '../../../components/common/fieldClass';
 import { useAccounts, useAccountContacts } from '../../accounts/hooks/useAccounts';
 import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
 
-export function getFilePreviewMeta(fileName: string, contentType?: string) {
+function getFilePreviewMeta(fileName: string, contentType?: string) {
   const ext = fileName.split('.').pop()?.toLowerCase() || '';
   const type = (contentType || '').toLowerCase();
 
@@ -104,14 +104,22 @@ export const FileUploadPreviewModal: React.FC<FileUploadPreviewModalProps> = ({
   // When no account is selected, fallback to all open contacts
   const { data: allContactOptions, isLoading: isLoadingAllContacts } = useContactOptions();
 
-  // Reset selected contact if account changes and contact does not belong to that account
-  useEffect(() => {
-    if (selectedAccountId) {
-      if (accountContacts && !accountContacts.some((c) => c.id === selectedContactId)) {
-        setSelectedContactId('');
-      }
+  // Reset selected contact when account changes
+  const [prevAccountId, setPrevAccountId] = useState(selectedAccountId);
+  if (selectedAccountId !== prevAccountId) {
+    setPrevAccountId(selectedAccountId);
+    setSelectedContactId('');
+  }
+
+  // Reset form when modal closes
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (!open) {
+      setSelectedAccountId('');
+      setSelectedContactId('');
     }
-  }, [selectedAccountId, accountContacts, selectedContactId]);
+  }
 
   // Object URL for single image preview
   const singleImagePreviewUrl = useMemo(() => {
@@ -132,14 +140,6 @@ export const FileUploadPreviewModal: React.FC<FileUploadPreviewModalProps> = ({
       }
     };
   }, [singleImagePreviewUrl]);
-
-  // Reset form when modal closes
-  useEffect(() => {
-    if (!open) {
-      setSelectedAccountId('');
-      setSelectedContactId('');
-    }
-  }, [open]);
 
   if (!open || files.length === 0) return null;
 

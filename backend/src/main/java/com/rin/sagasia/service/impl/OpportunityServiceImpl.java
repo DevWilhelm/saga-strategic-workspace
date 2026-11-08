@@ -4,9 +4,9 @@ import com.rin.sagasia.dto.*;
 import com.rin.sagasia.entity.*;
 import com.rin.sagasia.entity.Service;
 import com.rin.sagasia.enums.*;
-import com.rin.sagasia.enums.Currency;
 import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.BusinessRuleException;
+import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.*;
 import com.rin.sagasia.security.UserPrincipal;
@@ -28,7 +28,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -50,6 +49,7 @@ public class OpportunityServiceImpl implements OpportunityService {
     private final AppSettingRepository appSettingRepository;
     private final AccountRepository accountRepository;
     private final ContactRepository contactRepository;
+    private final BusinessLineRepository businessLineRepository;
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
     private final FollowUpRepository followUpRepository;
@@ -120,9 +120,8 @@ public class OpportunityServiceImpl implements OpportunityService {
             Pageable pageable,
             UserPrincipal principal
     ) {
-        BigDecimal rate = getUsdToThbRate();
         List<Opportunity> allDeals = opportunityRepository.findAll();
-        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal, rate);
+        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal);
 
         if (stage != null) {
             filtered = filtered.stream()
@@ -160,9 +159,8 @@ public class OpportunityServiceImpl implements OpportunityService {
             UserPrincipal principal
     ) {
         int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
-        BigDecimal rate = getUsdToThbRate();
         List<Opportunity> allDeals = opportunityRepository.findAll();
-        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal, rate);
+        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
 
         List<PipelineColumnResponse> columns = new ArrayList<>();
         for (OpportunityStage stage : OpportunityStage.values()) {
@@ -178,11 +176,11 @@ public class OpportunityServiceImpl implements OpportunityService {
                     .collect(Collectors.toList());
 
             long count = stageItems.size();
-            long valueThb = Math.round(stageItems.stream().mapToDouble(o -> o.valueThb().doubleValue()).sum());
-            long weightedValueThb = Math.round(stageItems.stream().mapToDouble(o -> o.weightedValueThb().doubleValue()).sum());
+            long value = Math.round(stageItems.stream().mapToDouble(o -> o.value().doubleValue()).sum());
+            long weightedValue = Math.round(stageItems.stream().mapToDouble(o -> o.weightedValue().doubleValue()).sum());
             List<OpportunityResponse> displayItems = stageItems.stream().limit(50).collect(Collectors.toList());
 
-            columns.add(new PipelineColumnResponse(stage, count, valueThb, weightedValueThb, displayItems));
+            columns.add(new PipelineColumnResponse(stage, count, value, weightedValue, displayItems));
         }
 
         return new PipelineBoardResponse(columns);
@@ -201,32 +199,16 @@ public class OpportunityServiceImpl implements OpportunityService {
             UserPrincipal principal
     ) {
         int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
-        BigDecimal rate = getUsdToThbRate();
         List<Opportunity> allDeals = opportunityRepository.findAll();
-        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal, rate);
+        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
 
         List<OpportunityResponse> openDeals = filtered.stream()
                 .filter(o -> o.stage().isOpen())
                 .toList();
 
         long openCount = openDeals.size();
-        long pipelineValueThb = Math.round(openDeals.stream().mapToDouble(o -> o.valueThb().doubleValue()).sum());
-        long weightedValueThb = Math.round(openDeals.stream().mapToDouble(o -> o.weightedValueThb().doubleValue()).sum());
-
-        BigDecimal thbOpen = openDeals.stream()
-                .filter(o -> o.currency() == Currency.THB)
-                .map(OpportunityResponse::estimatedValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal usdOpen = openDeals.stream()
-                .filter(o -> o.currency() == Currency.USD)
-                .map(OpportunityResponse::estimatedValue)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        Map<String, BigDecimal> openValueByCurrency = Map.of(
-                "THB", thbOpen,
-                "USD", usdOpen
-        );
+        long pipelineValue = Math.round(openDeals.stream().mapToDouble(o -> o.value().doubleValue()).sum());
+        long weightedValue = Math.round(openDeals.stream().mapToDouble(o -> o.weightedValue().doubleValue()).sum());
 
         List<OpportunityResponse> wonDeals = filtered.stream()
                 .filter(o -> o.stage() == OpportunityStage.WON)
@@ -243,9 +225,9 @@ public class OpportunityServiceImpl implements OpportunityService {
                 ? Math.round(((double) wonCount / closedCount * 100.0) * 10.0) / 10.0
                 : null;
 
-        long wonValueThb = Math.round(wonDeals.stream().mapToDouble(o -> o.valueThb().doubleValue()).sum());
-        Double averageDealThb = (wonCount > 0)
-                ? (double) Math.round((double) wonValueThb / wonCount)
+        long wonValue = Math.round(wonDeals.stream().mapToDouble(o -> o.value().doubleValue()).sum());
+        Double averageDeal = (wonCount > 0)
+                ? (double) Math.round((double) wonValue / wonCount)
                 : null;
 
         Double averageCycleDays = null;
@@ -263,17 +245,15 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         return new PipelineSummaryResponse(
                 openCount,
-                pipelineValueThb,
-                weightedValueThb,
-                openValueByCurrency,
+                pipelineValue,
+                weightedValue,
                 wonCount,
                 lostCount,
                 winRate,
-                wonValueThb,
-                averageDealThb,
+                wonValue,
+                averageDeal,
                 averageCycleDays,
                 staleCount,
-                rate.doubleValue(),
                 window
         );
     }
@@ -283,7 +263,7 @@ public class OpportunityServiceImpl implements OpportunityService {
     public OpportunityResponse getOpportunityById(UUID id) {
         Opportunity opp = opportunityRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Opportunity not found with id: " + id));
-        return toOpportunityResponse(opp, getUsdToThbRate());
+        return toOpportunityResponse(opp);
     }
 
     @Override
@@ -304,8 +284,27 @@ public class OpportunityServiceImpl implements OpportunityService {
             throw new BusinessRuleException("This contact's account is inactive. Activate the account before adding a deal.");
         }
 
-        Service service = serviceRepository.findById(request.serviceId())
-                .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + request.serviceId()));
+        UUID targetBlId = request.resolvedBusinessLineId();
+        if (targetBlId == null) {
+            throw new IllegalArgumentException("Choose the service they would buy.");
+        }
+
+        BusinessLine businessLine = businessLineRepository.findById(targetBlId).orElse(null);
+        Service service = serviceRepository.findById(targetBlId).orElse(null);
+
+        if (businessLine == null && service == null) {
+            throw new ResourceNotFoundException("Service/Business line not found with id: " + targetBlId);
+        }
+
+        if (businessLine == null && account.getBusinessLineEntity() != null) {
+            businessLine = account.getBusinessLineEntity();
+        }
+        if (businessLine == null && account.getBusinessLine() != null) {
+            businessLine = businessLineRepository.findByNameIgnoreCase(account.getBusinessLine()).orElse(null);
+        }
+        if (service == null && account.getService() != null) {
+            service = account.getService();
+        }
 
         User currentUser = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
@@ -324,28 +323,32 @@ public class OpportunityServiceImpl implements OpportunityService {
             owner = requestedOwner;
         }
 
-        if (!Boolean.TRUE.equals(request.allowDuplicate())
-                && opportunityRepository.existsByAccountIdAndServiceIdAndStageIn(account.getId(), service.getId(), OPEN_STAGES)) {
-            throw new BusinessConflictException("serviceId", account.getName() + " already has an open deal for this service.");
+        if (!Boolean.TRUE.equals(request.allowDuplicate())) {
+            if (businessLine != null && opportunityRepository.existsByAccountIdAndBusinessLineIdAndStageIn(account.getId(), businessLine.getId(), OPEN_STAGES)) {
+                throw new BusinessConflictException("businessLineId", account.getName() + " already has an open deal for this service.");
+            }
+            if (service != null && opportunityRepository.existsByAccountIdAndServiceIdAndStageIn(account.getId(), service.getId(), OPEN_STAGES)) {
+                throw new BusinessConflictException("serviceId", account.getName() + " already has an open deal for this service.");
+            }
         }
 
         LocalDate today = LocalDate.now();
+        String serviceSoldName = businessLine != null ? businessLine.getName() : (service != null ? service.getName() : "Service");
         String name = (request.name() != null && !request.name().trim().isBlank())
                 ? request.name().trim()
-                : (account.getName() + " – " + service.getName());
+                : (account.getName() + " – " + serviceSoldName);
 
         Opportunity opp = Opportunity.builder()
                 .name(name)
                 .account(account)
                 .contact(contact)
+                .businessLine(businessLine)
                 .service(service)
                 .owner(owner)
                 .stage(OpportunityStage.QUALIFIED)
                 .probability(request.probability())
-                .currency(request.currency())
                 .estimatedValue(request.estimatedValue())
                 .finalValue(null)
-                .exchangeRate(null)
                 .expectedCloseDate(request.expectedCloseDate())
                 .proposalDate(null)
                 .closedDate(null)
@@ -375,7 +378,7 @@ public class OpportunityServiceImpl implements OpportunityService {
             accountRepository.save(account);
         }
 
-        return toOpportunityResponse(saved, getUsdToThbRate());
+        return toOpportunityResponse(saved);
     }
 
     @Override
@@ -393,7 +396,7 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         boolean isClosedDeal = !opp.getStage().isOpen();
         if (isClosedDeal) {
-            boolean onlyNote = (request.name() == null && request.serviceId() == null && request.currency() == null
+            boolean onlyNote = (request.name() == null && request.businessLineId() == null && request.serviceId() == null
                     && request.estimatedValue() == null && request.expectedCloseDate() == null
                     && request.probability() == null && request.ownerId() == null);
             if (!onlyNote) {
@@ -402,12 +405,13 @@ public class OpportunityServiceImpl implements OpportunityService {
         }
 
         if (request.name() != null) opp.setName(request.name().trim());
-        if (request.serviceId() != null) {
-            Service service = serviceRepository.findById(request.serviceId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + request.serviceId()));
-            opp.setService(service);
+        UUID updateBlId = request.resolvedBusinessLineId();
+        if (updateBlId != null) {
+            BusinessLine bl = businessLineRepository.findById(updateBlId).orElse(null);
+            if (bl != null) opp.setBusinessLine(bl);
+            Service srv = serviceRepository.findById(updateBlId).orElse(null);
+            if (srv != null) opp.setService(srv);
         }
-        if (request.currency() != null) opp.setCurrency(request.currency());
         if (request.estimatedValue() != null) opp.setEstimatedValue(request.estimatedValue());
         if (request.expectedCloseDate() != null) opp.setExpectedCloseDate(request.expectedCloseDate());
         if (request.probability() != null) opp.setProbability(request.probability());
@@ -429,7 +433,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         opp.setUpdatedDate(LocalDate.now());
 
         Opportunity saved = opportunityRepository.save(opp);
-        return toOpportunityResponse(saved, getUsdToThbRate());
+        return toOpportunityResponse(saved);
     }
 
     @Override
@@ -458,18 +462,18 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         if (request.stage() == OpportunityStage.WON) {
             if (request.finalValue() == null || request.finalValue().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new IllegalArgumentException("Enter the final value above zero.");
+                throw new FieldValidationException("finalValue", "Enter the final value above zero.");
             }
             if (request.closedDate() == null) {
-                throw new IllegalArgumentException("Choose the date it was signed.");
+                throw new FieldValidationException("closedDate", "Choose the date it was signed.");
             }
             if (request.closedDate().isAfter(today)) {
-                throw new IllegalArgumentException("The signed date can't be in the future.");
+                throw new FieldValidationException("closedDate", "The signed date can't be in the future.");
             }
         }
 
         if (request.stage() == OpportunityStage.LOST && request.lostReason() == null) {
-            throw new IllegalArgumentException("Choose why the deal was lost.");
+            throw new FieldValidationException("lostReason", "Choose why the deal was lost.");
         }
 
         OpportunityStage from = opp.getStage();
@@ -477,7 +481,6 @@ public class OpportunityServiceImpl implements OpportunityService {
             opp.setFinalValue(null);
             opp.setClosedDate(null);
             opp.setLostReason(null);
-            opp.setExchangeRate(null);
         }
 
         opp.setStage(request.stage());
@@ -488,7 +491,6 @@ public class OpportunityServiceImpl implements OpportunityService {
         if (request.stage() == OpportunityStage.WON) {
             opp.setFinalValue(request.finalValue());
             opp.setClosedDate(request.closedDate());
-            opp.setExchangeRate(opp.getCurrency() == Currency.USD ? getUsdToThbRate() : null);
         }
 
         if (request.stage() == OpportunityStage.LOST) {
@@ -512,7 +514,7 @@ public class OpportunityServiceImpl implements OpportunityService {
                 .build();
         opportunityStageHistoryRepository.save(history);
 
-        return toOpportunityResponse(saved, getUsdToThbRate());
+        return toOpportunityResponse(saved);
     }
 
     @Override
@@ -561,8 +563,7 @@ public class OpportunityServiceImpl implements OpportunityService {
             UUID accountId,
             UUID contactId,
             Integer closedWithinDays,
-            UserPrincipal principal,
-            BigDecimal rate
+            UserPrincipal principal
     ) {
         LocalDate today = LocalDate.now();
         UUID effectiveOwnerId = null;
@@ -570,53 +571,59 @@ public class OpportunityServiceImpl implements OpportunityService {
             effectiveOwnerId = principal.getId();
         } else if (ownerId != null && !ownerId.isBlank() && !"ALL".equalsIgnoreCase(ownerId)) {
             try {
-                effectiveOwnerId = UUID.fromString(ownerId);
-            } catch (Exception ignored) {}
+                effectiveOwnerId = UUID.fromString(ownerId.trim());
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid owner UUID format: " + ownerId);
+            }
         }
 
         final UUID targetOwner = effectiveOwnerId;
         final String search = (q != null && !q.trim().isBlank()) ? q.toLowerCase().trim() : null;
 
         return deals.stream()
-                .map(d -> toOpportunityResponse(d, rate))
-                .filter(o -> targetOwner == null || o.ownerId().equals(targetOwner))
+                .map(this::toOpportunityResponse)
+                .filter(o -> targetOwner == null || (o.ownerId() != null && o.ownerId().equals(targetOwner)))
                 .filter(o -> businessLineId == null || (o.businessLineId() != null && o.businessLineId().equals(businessLineId)))
-                .filter(o -> serviceId == null || o.serviceId().equals(serviceId))
-                .filter(o -> accountId == null || o.accountId().equals(accountId))
-                .filter(o -> contactId == null || o.contactId().equals(contactId))
+                .filter(o -> serviceId == null || (o.serviceId() != null && o.serviceId().equals(serviceId)))
+                .filter(o -> accountId == null || (o.accountId() != null && o.accountId().equals(accountId)))
+                .filter(o -> contactId == null || (o.contactId() != null && o.contactId().equals(contactId)))
                 .filter(o -> {
                     if (search == null) return true;
-                    return o.name().toLowerCase().contains(search)
-                            || o.accountName().toLowerCase().contains(search)
-                            || o.contactName().toLowerCase().contains(search);
+                    return (o.name() != null && o.name().toLowerCase().contains(search))
+                            || (o.accountName() != null && o.accountName().toLowerCase().contains(search))
+                            || (o.contactName() != null && o.contactName().toLowerCase().contains(search));
                 })
                 .filter(o -> {
                     if (closedWithinDays == null) return true;
                     if (o.stage().isOpen()) return true;
                     if (o.closedDate() == null) return false;
-                    return !o.closedDate().isBefore(today.minusDays(closedWithinDays));
+                    return !o.closedDate().isBefore(today.minusDays(closedWithinDays))
+                            && !o.closedDate().isAfter(today);
                 })
                 .collect(Collectors.toList());
     }
 
-    private OpportunityResponse toOpportunityResponse(Opportunity opp, BigDecimal currentRate) {
+    private OpportunityResponse toOpportunityResponse(Opportunity opp) {
         LocalDate today = LocalDate.now();
-        int effProb = opp.getProbability() != null ? opp.getProbability() : opp.getStage().getDefaultProbability();
-
-        BigDecimal valueThb;
+        int effProb;
         if (opp.getStage() == OpportunityStage.WON) {
-            BigDecimal val = opp.getFinalValue() != null ? opp.getFinalValue() : BigDecimal.ZERO;
-            BigDecimal conversionRate = opp.getCurrency() == Currency.USD
-                    ? (opp.getExchangeRate() != null ? opp.getExchangeRate() : currentRate)
-                    : BigDecimal.ONE;
-            valueThb = val.multiply(conversionRate).setScale(2, RoundingMode.HALF_UP);
+            effProb = 100;
+        } else if (opp.getStage() == OpportunityStage.LOST) {
+            effProb = 0;
+        } else if (opp.getProbability() != null) {
+            effProb = opp.getProbability();
         } else {
-            BigDecimal val = opp.getEstimatedValue() != null ? opp.getEstimatedValue() : BigDecimal.ZERO;
-            BigDecimal conversionRate = opp.getCurrency() == Currency.USD ? currentRate : BigDecimal.ONE;
-            valueThb = val.multiply(conversionRate).setScale(2, RoundingMode.HALF_UP);
+            effProb = opp.getStage().getDefaultProbability();
         }
 
-        BigDecimal weightedValueThb = valueThb.multiply(BigDecimal.valueOf(effProb))
+        BigDecimal val;
+        if (opp.getStage() == OpportunityStage.WON && opp.getFinalValue() != null) {
+            val = opp.getFinalValue();
+        } else {
+            val = opp.getEstimatedValue() != null ? opp.getEstimatedValue() : BigDecimal.ZERO;
+        }
+
+        BigDecimal weightedVal = val.multiply(BigDecimal.valueOf(effProb))
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
 
         long daysInStage = opp.getStageChangedDate() != null
@@ -629,18 +636,29 @@ public class OpportunityServiceImpl implements OpportunityService {
         if (opp.getContact() != null) {
             List<FollowUp> followUps = followUpRepository.findByContactIdOrderByDueDateAsc(opp.getContact().getId());
             nextFollowUpDate = followUps.stream()
+                    .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
                     .map(FollowUp::getDueDate)
                     .filter(Objects::nonNull)
-                    .filter(d -> !d.isBefore(today))
                     .findFirst()
                     .orElse(null);
         }
 
         Account account = opp.getAccount();
-        UUID businessLineId = (account != null && account.getCategory() != null) ? account.getCategory().getId() : null;
-        String businessLineName = (account != null && account.getCategory() != null)
-                ? account.getCategory().getName()
-                : (account != null ? account.getBusinessLine() : null);
+        UUID businessLineId = opp.getBusinessLine() != null
+                ? opp.getBusinessLine().getId()
+                : (account != null && account.getBusinessLineEntity() != null ? account.getBusinessLineEntity().getId() : null);
+        String businessLineName = opp.getBusinessLine() != null
+                ? opp.getBusinessLine().getName()
+                : (account != null && account.getBusinessLineEntity() != null ? account.getBusinessLineEntity().getName() : (account != null ? account.getBusinessLine() : null));
+
+        UUID serviceId = account != null && account.getService() != null
+                ? account.getService().getId()
+                : (opp.getService() != null ? opp.getService().getId() : null);
+        String serviceName = account != null && account.getService() != null
+                ? account.getService().getName()
+                : (opp.getService() != null ? opp.getService().getName() : null);
+
+        DealSide dealSide = account != null ? account.getDealSide() : null;
 
         return new OpportunityResponse(
                 opp.getId(),
@@ -649,23 +667,21 @@ public class OpportunityServiceImpl implements OpportunityService {
                 account != null ? account.getName() : "Unknown Account",
                 opp.getContact() != null ? opp.getContact().getId() : null,
                 opp.getContact() != null ? opp.getContact().getName() : "Unknown Contact",
-                opp.getService() != null ? opp.getService().getId() : null,
-                opp.getService() != null ? opp.getService().getName() : "Unknown Service",
+                businessLineId,
+                businessLineName,
+                serviceId,
+                serviceName,
                 opp.getOwner() != null ? opp.getOwner().getId() : null,
                 opp.getOwner() != null ? opp.getOwner().getName() : "Unknown User",
                 opp.getOwner() != null ? opp.getOwner().getManagerId() : null,
-                businessLineId,
-                businessLineName,
-                account != null ? account.getDealSide() : null,
+                dealSide,
                 opp.getStage(),
                 opp.getProbability(),
                 effProb,
-                opp.getCurrency(),
                 opp.getEstimatedValue(),
                 opp.getFinalValue(),
-                opp.getExchangeRate(),
-                valueThb,
-                weightedValueThb,
+                val,
+                weightedVal,
                 opp.getExpectedCloseDate(),
                 opp.getProposalDate(),
                 opp.getClosedDate(),
@@ -700,7 +716,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         for (Sort.Order order : sort) {
             Comparator<OpportunityResponse> fieldComp = switch (order.getProperty()) {
                 case "estimatedValue" -> Comparator.comparing(OpportunityResponse::estimatedValue, Comparator.nullsLast(Comparator.naturalOrder()));
-                case "valueThb" -> Comparator.comparing(OpportunityResponse::valueThb, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "value", "valueThb" -> Comparator.comparing(OpportunityResponse::value, Comparator.nullsLast(Comparator.naturalOrder()));
                 case "name" -> Comparator.comparing(OpportunityResponse::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER));
                 case "stageChangedDate" -> Comparator.comparing(OpportunityResponse::stageChangedDate, Comparator.nullsLast(Comparator.naturalOrder()));
                 case "updatedDate" -> Comparator.comparing(OpportunityResponse::updatedDate, Comparator.nullsLast(Comparator.naturalOrder()));

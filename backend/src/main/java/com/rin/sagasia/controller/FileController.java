@@ -114,6 +114,7 @@ public class FileController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + entity.getFileName() + "\"; filename*=UTF-8''" + encodedFileName)
+                .header("X-Content-Type-Options", "nosniff")
                 .body(resource);
     }
 
@@ -126,10 +127,17 @@ public class FileController {
         String encodedFileName = URLEncoder.encode(entity.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
         String contentType = entity.getContentType() != null ? entity.getContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + entity.getFileName() + "\"; filename*=UTF-8''" + encodedFileName)
-                .body(resource);
+                .header("X-Content-Type-Options", "nosniff");
+
+        String lowerContent = contentType.toLowerCase(java.util.Locale.ROOT);
+        if (lowerContent.contains("html") || lowerContent.contains("svg") || lowerContent.contains("xml")) {
+            builder.header("Content-Security-Policy", "default-src 'none'; sandbox");
+        }
+
+        return builder.body(resource);
     }
 
     @PatchMapping("/{id}")
