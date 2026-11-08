@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, CircleCheckBig, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, CircleCheckBig, Clock, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { Button } from '../../../components/common/Button';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { FollowUpDateBadge } from '../../accounts/components/FollowUpDateBadge';
-import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { getApiErrorInfo } from '../../../api/errors';
 import { MarkFollowUpDoneDialog } from '../../contacts/components/MarkFollowUpDoneDialog';
 import { FollowUpFormModal } from '../components/FollowUpFormModal';
@@ -56,7 +55,6 @@ export const FollowUpListPage: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<FollowUpRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<FollowUpRecord | null>(null);
 
   const ownerId = scope === 'me' ? 'me' : undefined;
   const debouncedSearch = useDebouncedValue(search);
@@ -357,17 +355,6 @@ export const FollowUpListPage: React.FC = () => {
         </div>
       )}
 
-      <ConfirmDialog
-        isOpen={!!deleteTarget}
-        title="Delete follow-up?"
-        message={`"${deleteTarget?.action}" will be permanently deleted. This can't be undone.`}
-        confirmLabel="Delete Follow-up"
-        isDestructive
-        isLoading={deleteFollowUp.isPending}
-        onConfirm={confirmDelete}
-        onClose={() => setDeleteTarget(null)}
-      />
-
       {form.mode !== 'closed' && (
         <FollowUpFormModal
           key={form.mode === 'edit' ? form.followUp.id : 'new'}
@@ -400,17 +387,12 @@ export const FollowUpListPage: React.FC = () => {
       {deleteTarget && (
         <ConfirmDialog
           isOpen
-          title="Delete Follow-up"
+          title="Delete follow-up?"
           message={`Are you sure you want to delete "${deleteTarget.action}" for ${deleteTarget.contactName}? This cannot be undone.`}
-          confirmLabel="Delete"
+          confirmLabel="Delete Follow-up"
           isDestructive
           isLoading={deleteFollowUp.isPending}
-          onConfirm={async () => {
-            const actionName = deleteTarget.action;
-            await deleteFollowUp.mutateAsync(deleteTarget.id);
-            setNotice(`Follow-up "${actionName}" deleted.`);
-            setDeleteTarget(null);
-          }}
+          onConfirm={confirmDelete}
           onClose={() => setDeleteTarget(null)}
         />
       )}

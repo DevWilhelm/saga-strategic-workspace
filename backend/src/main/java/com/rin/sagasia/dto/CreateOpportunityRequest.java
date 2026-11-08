@@ -1,6 +1,8 @@
 package com.rin.sagasia.dto;
 
 import com.rin.sagasia.enums.Currency;
+import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -14,8 +16,12 @@ import java.util.UUID;
 
 @Schema(description = "Request payload for creating a pipeline opportunity")
 public record CreateOpportunityRequest(
-        @NotNull(message = "Choose an interviewed contact.")
+        @NotNull(message = "Choose a contact.")
         UUID contactId,
+
+        PipelineKind pipeline,
+
+        OpportunityStage stage,
 
         @Schema(description = "Business Line (Service sold) UUID", example = "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
         UUID businessLineId,
@@ -29,12 +35,16 @@ public record CreateOpportunityRequest(
         @Schema(description = "Currency (defaults to USD)")
         Currency currency,
 
-        @NotNull(message = "Enter an estimated value above zero.")
         @DecimalMin(value = "0.01", message = "Enter an estimated value above zero.")
         BigDecimal estimatedValue,
 
-        @NotNull(message = "Choose an expected close date.")
         LocalDate expectedCloseDate,
+
+        BigDecimal projectValue,
+
+        BigDecimal projectFee,
+
+        BigDecimal commissionPercent,
 
         @Min(value = 0, message = "Enter a whole number from 0 to 100, or leave it empty.")
         @Max(value = 100, message = "Enter a whole number from 0 to 100, or leave it empty.")
@@ -49,6 +59,7 @@ public record CreateOpportunityRequest(
 ) {
     public CreateOpportunityRequest(
             UUID contactId,
+            UUID businessLineId,
             UUID serviceId,
             String name,
             Currency currency,
@@ -59,7 +70,22 @@ public record CreateOpportunityRequest(
             String note,
             Boolean allowDuplicate
     ) {
-        this(contactId, null, serviceId, name, currency, estimatedValue, expectedCloseDate, probability, ownerId, note, allowDuplicate);
+        this(contactId, PipelineKind.GENERAL, null, businessLineId, serviceId, name, currency, estimatedValue, expectedCloseDate, null, null, null, probability, ownerId, note, allowDuplicate);
+    }
+
+    public CreateOpportunityRequest(
+            UUID contactId,
+            UUID serviceId,
+            String name,
+            Currency currency,
+            BigDecimal estimatedValue,
+            LocalDate expectedCloseDate,
+            Integer probability,
+            UUID ownerId,
+            String note,
+            Boolean allowDuplicate
+    ) {
+        this(contactId, PipelineKind.GENERAL, null, null, serviceId, name, currency, estimatedValue, expectedCloseDate, null, null, null, probability, ownerId, note, allowDuplicate);
     }
 
     public CreateOpportunityRequest(
@@ -73,11 +99,10 @@ public record CreateOpportunityRequest(
             String note,
             Boolean allowDuplicate
     ) {
-        this(contactId, businessLineId, null, name, null, estimatedValue, expectedCloseDate, probability, ownerId, note, allowDuplicate);
+        this(contactId, PipelineKind.GENERAL, null, businessLineId, null, name, null, estimatedValue, expectedCloseDate, null, null, null, probability, ownerId, note, allowDuplicate);
     }
 
     public UUID resolvedBusinessLineId() {
         return businessLineId != null ? businessLineId : serviceId;
     }
 }
-

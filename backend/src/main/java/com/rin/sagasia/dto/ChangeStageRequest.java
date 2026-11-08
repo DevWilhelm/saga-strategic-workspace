@@ -16,11 +16,24 @@ public record ChangeStageRequest(
 
         BigDecimal finalValue,
 
+        BigDecimal projectFee,
+
+        BigDecimal commissionPercent,
+
         LocalDate closedDate,
 
         LostReason lostReason,
 
         @Size(max = 2000, message = "Keep the note to 2000 characters or fewer.")
         String note
-) {}
-
+) {
+    public ChangeStageRequest(
+            OpportunityStage stage,
+            BigDecimal finalValue,
+            LocalDate closedDate,
+            LostReason lostReason,
+            String note
+    ) {
+        this(stage, finalValue, null, null, closedDate, lostReason, note);
+    }
+}

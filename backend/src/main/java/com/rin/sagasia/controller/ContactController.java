@@ -1,11 +1,15 @@
 package com.rin.sagasia.controller;
 
+import com.rin.sagasia.dto.ContactLookupsResponse;
 import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
 import com.rin.sagasia.dto.CreateContactRequest;
 import com.rin.sagasia.dto.CreateFollowUpRequest;
 import com.rin.sagasia.dto.FollowUpResponse;
 import com.rin.sagasia.dto.UpdateContactRequest;
+import com.rin.sagasia.enums.ContactStatus;
+import com.rin.sagasia.enums.RelationshipStatus;
+import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.service.ContactService;
 import com.rin.sagasia.service.FollowUpService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,6 +49,12 @@ public class ContactController {
         return ResponseEntity.ok(contactService.getContactOptions());
     }
 
+    @GetMapping("/lookups")
+    @Operation(summary = "Get contact lookups", description = "Returns distinct countries and departments for contact filters.")
+    public ResponseEntity<ContactLookupsResponse> getContactLookups() {
+        return ResponseEntity.ok(contactService.getContactLookups());
+    }
+
     @PostMapping
     @Operation(summary = "Create contact", description = "Creates a new contact record.")
     @ApiResponses(value = {
@@ -65,9 +75,22 @@ public class ContactController {
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<Page<ContactResponse>> getAllContacts(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) UUID companyId,
+            @RequestParam(required = false) String stage,
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) String department,
+            @RequestParam(required = false) Tier tier,
+            @RequestParam(required = false) RelationshipStatus relationshipStatus,
+            @RequestParam(required = false) ContactStatus status,
+            @RequestParam(required = false) UUID ownerId,
+            @RequestParam(required = false) String closed,
+            @RequestParam(required = false) String followUp,
             @Parameter(description = "Pagination parameters")
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(contactService.getAllContacts(pageable));
+        return ResponseEntity.ok(contactService.getAllContacts(
+                q, companyId, stage, country, department, tier, relationshipStatus, status, ownerId, closed, followUp, pageable
+        ));
     }
 
     @GetMapping("/by-company/{companyId}")

@@ -5,6 +5,7 @@ import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.ServiceResponse;
 import com.rin.sagasia.dto.StatusUpdateRequest;
 import com.rin.sagasia.dto.UpdateServiceRequest;
+import com.rin.sagasia.enums.CommonStatus;
 import com.rin.sagasia.service.ServiceEntityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -70,9 +71,11 @@ public class ServiceController {
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<Page<ServiceResponse>> getAllServices(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) CommonStatus status,
             @Parameter(description = "Pagination parameters")
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(serviceEntityService.getAllServices(pageable));
+        return ResponseEntity.ok(serviceEntityService.getAllServices(q, status, pageable));
     }
 
     @GetMapping("/{id}")

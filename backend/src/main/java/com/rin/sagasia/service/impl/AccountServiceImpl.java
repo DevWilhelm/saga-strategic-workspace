@@ -6,13 +6,16 @@ import com.rin.sagasia.entity.AccountNote;
 import com.rin.sagasia.entity.BusinessLine;
 import com.rin.sagasia.entity.Category;
 import com.rin.sagasia.entity.Contact;
+import com.rin.sagasia.entity.FileEntity;
 import com.rin.sagasia.entity.FollowUp;
 import com.rin.sagasia.entity.Service;
 import com.rin.sagasia.entity.SubCategory;
 import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.AccountStatus;
 import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.enums.DealSide;
 import com.rin.sagasia.enums.Role;
+import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.enums.UserStatus;
 import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
@@ -23,10 +26,14 @@ import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +54,7 @@ public class AccountServiceImpl implements AccountService {
     private final AccountNoteRepository accountNoteRepository;
     private final OpportunityRepository opportunityRepository;
     private final BusinessLineRepository businessLineRepository;
+    private final FileRepository fileRepository;
 
     @Override
     @Transactional
@@ -128,7 +136,152 @@ public class AccountServiceImpl implements AccountService {
     @Override
     @Transactional(readOnly = true)
     public Page<AccountResponse> getAllAccounts(Pageable pageable) {
-        return accountRepository.findAll(pageable).map(this::toAccountResponse);
+        return getAllAccounts(null, null, null, null, null, null, null, null, null, null, null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AccountResponse> getAllAccounts(
+            String q,
+            String stage,
+            String businessLine,
+            UUID businessLineId,
+            UUID categoryId,
+            UUID subCategoryId,
+            UUID serviceId,
+            Tier tier,
+            DealSide dealSide,
+            UUID ownerId,
+            String country,
+            AccountStatus status,
+            Pageable pageable) {
+        List<Account> all = accountRepository.findAll();
+        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
+
+        UUID parsedBlId = null;
+        if (businessLine != null && !businessLine.isBlank()) {
+            try {
+                parsedBlId = UUID.fromString(businessLine.trim());
+            } catch (Exception ignored) {
+            }
+        }
+        final UUID finalParsedBlId = parsedBlId;
+
+        List<Account> filtered = all.stream()
+                .filter(a -> {
+                    if (stage != null && !stage.isBlank()) {
+                        if (a.getStage() == null || !a.getStage().equalsIgnoreCase(stage.trim())) {
+                            return false;
+                        }
+                    }
+
+                    if (businessLineId != null) {
+                        if (a.getBusinessLineEntity() == null || !businessLineId.equals(a.getBusinessLineEntity().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (businessLine != null && !businessLine.isBlank()) {
+                        if (finalParsedBlId != null) {
+                            if (a.getBusinessLineEntity() == null || !finalParsedBlId.equals(a.getBusinessLineEntity().getId())) {
+                                return false;
+                            }
+                        } else {
+                            String targetBl = businessLine.trim().toLowerCase();
+                            boolean matchStr = a.getBusinessLine() != null && a.getBusinessLine().toLowerCase().contains(targetBl);
+                            boolean matchEntity = a.getBusinessLineEntity() != null && a.getBusinessLineEntity().getName() != null && a.getBusinessLineEntity().getName().toLowerCase().contains(targetBl);
+                            if (!matchStr && !matchEntity) {
+                                return false;
+                            }
+                        }
+                    }
+
+                    if (categoryId != null) {
+                        if (a.getCategory() == null || !categoryId.equals(a.getCategory().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (subCategoryId != null) {
+                        if (a.getSubCategory() == null || !subCategoryId.equals(a.getSubCategory().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (serviceId != null) {
+                        if (a.getService() == null || !serviceId.equals(a.getService().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (tier != null && a.getTier() != tier) {
+                        return false;
+                    }
+
+                    if (dealSide != null && a.getDealSide() != dealSide) {
+                        return false;
+                    }
+
+                    if (ownerId != null) {
+                        if (a.getOwner() == null || !ownerId.equals(a.getOwner().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (country != null && !country.isBlank()) {
+                        if (a.getCountry() == null || !a.getCountry().equalsIgnoreCase(country.trim())) {
+                            return false;
+                        }
+                    }
+
+                    if (status != null && a.getStatus() != status) {
+                        return false;
+                    }
+
+                    if (query != null) {
+                        boolean matchName = a.getName() != null && a.getName().toLowerCase().contains(query);
+                        boolean matchCountry = a.getCountry() != null && a.getCountry().toLowerCase().contains(query);
+                        boolean matchWebsite = a.getWebsiteUrl() != null && a.getWebsiteUrl().toLowerCase().contains(query);
+                        boolean matchFund = a.getFundInfo() != null && a.getFundInfo().toLowerCase().contains(query);
+                        boolean matchNote = a.getNote() != null && a.getNote().toLowerCase().contains(query);
+                        boolean matchSource = a.getSourceRef() != null && a.getSourceRef().toLowerCase().contains(query);
+                        boolean matchMapping = a.getContactMapping() != null && String.valueOf(a.getContactMapping()).contains(query);
+                        if (!matchName && !matchCountry && !matchWebsite && !matchFund && !matchNote && !matchSource && !matchMapping) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                })
+                .toList();
+
+        List<Account> sorted = new ArrayList<>(filtered);
+        if (pageable.getSort().isSorted()) {
+            Sort.Order order = pageable.getSort().iterator().next();
+            Comparator<Account> comp = switch (order.getProperty().toLowerCase()) {
+                case "createddate", "createdat" -> Comparator.comparing(Account::getCreatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updateddate", "updatedat" -> Comparator.comparing(Account::getUpdatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "tier" -> Comparator.comparing(a -> a.getTier() != null ? a.getTier().name() : "", String.CASE_INSENSITIVE_ORDER);
+                case "status" -> Comparator.comparing(a -> a.getStatus() != null ? a.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+                case "stage" -> Comparator.comparing(a -> a.getStage() != null ? a.getStage() : "", String.CASE_INSENSITIVE_ORDER);
+                case "country" -> Comparator.comparing(a -> a.getCountry() != null ? a.getCountry() : "", String.CASE_INSENSITIVE_ORDER);
+                default -> Comparator.comparing(a -> a.getName() != null ? a.getName() : "", String.CASE_INSENSITIVE_ORDER);
+            };
+            if (order.isDescending()) {
+                comp = comp.reversed();
+            }
+            sorted.sort(comp);
+        } else {
+            sorted.sort(Comparator.comparing(Account::getUpdatedDate, Comparator.nullsLast(Comparator.reverseOrder())));
+        }
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), sorted.size());
+        List<AccountResponse> pageContent = (start <= end && start < sorted.size())
+                ? sorted.subList(start, end).stream().map(this::toAccountResponse).toList()
+                : List.of();
+
+        return new PageImpl<>(pageContent, pageable, sorted.size());
     }
 
     @Override
@@ -399,6 +552,11 @@ public class AccountServiceImpl implements AccountService {
     public void deleteAccount(UUID id) {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found with id: " + id));
+        List<FileEntity> linkedFiles = fileRepository.findByAccountId(id);
+        for (FileEntity f : linkedFiles) {
+            f.setAccount(null);
+            fileRepository.save(f);
+        }
         accountRepository.delete(account);
     }
 

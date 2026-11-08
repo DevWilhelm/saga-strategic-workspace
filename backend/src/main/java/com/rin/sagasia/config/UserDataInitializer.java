@@ -68,6 +68,15 @@ public class UserDataInitializer implements CommandLineRunner {
                             .updatedByUser(admin)
                             .build(),
                     BusinessLine.builder()
+                            .name("Financial / M&A")
+                            .description("Strategic transactions and capital raising, from start to close.")
+                            .status(CommonStatus.ACTIVE)
+                            .hasDealSide(true)
+                            .usesFaPipeline(true)
+                            .createdByUser(admin)
+                            .updatedByUser(admin)
+                            .build(),
+                    BusinessLine.builder()
                             .name("Financial Advisory")
                             .description("Corporate finance, debt capital advisory, transaction structuring, and institutional valuation.")
                             .status(CommonStatus.ACTIVE)
@@ -102,6 +111,26 @@ public class UserDataInitializer implements CommandLineRunner {
             );
             businessLineRepository.saveAll(defaultLines);
             log.info("Default master business lines seeded (count: {})", defaultLines.size());
+        } else if (businessLineRepository.findByUsesFaPipelineTrue().isEmpty()) {
+            final User creator = admin;
+            businessLineRepository.findByNameIgnoreCase("Financial / M&A").ifPresentOrElse(
+                    bl -> {
+                        bl.setUsesFaPipeline(true);
+                        bl.setHasDealSide(true);
+                        businessLineRepository.save(bl);
+                    },
+                    () -> {
+                        businessLineRepository.save(BusinessLine.builder()
+                                .name("Financial / M&A")
+                                .description("Strategic transactions and capital raising, from start to close.")
+                                .status(CommonStatus.ACTIVE)
+                                .hasDealSide(true)
+                                .usesFaPipeline(true)
+                                .createdByUser(creator)
+                                .updatedByUser(creator)
+                                .build());
+                    }
+            );
         }
     }
 }

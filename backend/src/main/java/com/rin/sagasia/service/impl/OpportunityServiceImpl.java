@@ -1,14 +1,43 @@
 package com.rin.sagasia.service.impl;
 
-import com.rin.sagasia.dto.*;
-import com.rin.sagasia.entity.*;
+import com.rin.sagasia.dto.ChangeStageRequest;
+import com.rin.sagasia.dto.CreateOpportunityRequest;
+import com.rin.sagasia.dto.ExchangeRateResponse;
+import com.rin.sagasia.dto.OpportunityResponse;
+import com.rin.sagasia.dto.PipelineBoardResponse;
+import com.rin.sagasia.dto.PipelineColumnResponse;
+import com.rin.sagasia.dto.PipelineSummaryResponse;
+import com.rin.sagasia.dto.StageHistoryResponse;
+import com.rin.sagasia.dto.UpdateExchangeRateRequest;
+import com.rin.sagasia.dto.UpdateOpportunityRequest;
+import com.rin.sagasia.entity.Account;
+import com.rin.sagasia.entity.AppSetting;
+import com.rin.sagasia.entity.BusinessLine;
+import com.rin.sagasia.entity.Contact;
+import com.rin.sagasia.entity.FollowUp;
+import com.rin.sagasia.entity.Opportunity;
+import com.rin.sagasia.entity.OpportunityStageHistory;
 import com.rin.sagasia.entity.Service;
-import com.rin.sagasia.enums.*;
+import com.rin.sagasia.entity.User;
+import com.rin.sagasia.enums.AccountStatus;
+import com.rin.sagasia.enums.ContactStatus;
+import com.rin.sagasia.enums.DealSide;
+import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
+import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.BusinessRuleException;
 import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
-import com.rin.sagasia.repository.*;
+import com.rin.sagasia.repository.AccountRepository;
+import com.rin.sagasia.repository.AppSettingRepository;
+import com.rin.sagasia.repository.BusinessLineRepository;
+import com.rin.sagasia.repository.ContactRepository;
+import com.rin.sagasia.repository.FollowUpRepository;
+import com.rin.sagasia.repository.OpportunityRepository;
+import com.rin.sagasia.repository.OpportunityStageHistoryRepository;
+import com.rin.sagasia.repository.ServiceRepository;
+import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.OpportunityService;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +57,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -38,7 +68,10 @@ public class OpportunityServiceImpl implements OpportunityService {
 
     private static final String SETTING_USD_TO_THB = "USD_TO_THB";
     private static final BigDecimal DEFAULT_RATE = new BigDecimal("33.0");
-    private static final List<OpportunityStage> OPEN_STAGES = List.of(
+    private static final List<OpportunityStage> OPEN_STAGES_ALL = List.of(
+            OpportunityStage.OUTREACH,
+            OpportunityStage.CALL_SETUP,
+            OpportunityStage.MEETING,
             OpportunityStage.QUALIFIED,
             OpportunityStage.PROPOSAL,
             OpportunityStage.NEGOTIATION
@@ -109,6 +142,7 @@ public class OpportunityServiceImpl implements OpportunityService {
     @Override
     @Transactional(readOnly = true)
     public Page<OpportunityResponse> getOpportunities(
+            PipelineKind pipeline,
             String q,
             OpportunityStage stage,
             String ownerId,
@@ -121,7 +155,7 @@ public class OpportunityServiceImpl implements OpportunityService {
             UserPrincipal principal
     ) {
         List<Opportunity> allDeals = opportunityRepository.findAll();
-        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal);
+        List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal);
 
         if (stage != null) {
             filtered = filtered.stream()
@@ -149,6 +183,7 @@ public class OpportunityServiceImpl implements OpportunityService {
     @Override
     @Transactional(readOnly = true)
     public PipelineBoardResponse getBoard(
+            PipelineKind pipeline,
             String q,
             String ownerId,
             UUID businessLineId,
@@ -160,10 +195,13 @@ public class OpportunityServiceImpl implements OpportunityService {
     ) {
         int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
         List<Opportunity> allDeals = opportunityRepository.findAll();
-        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
+        List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
+
+        PipelineKind targetPipeline = pipeline != null ? pipeline : PipelineKind.GENERAL;
+        List<OpportunityStage> targetStages = OpportunityStage.stagesOf(targetPipeline);
 
         List<PipelineColumnResponse> columns = new ArrayList<>();
-        for (OpportunityStage stage : OpportunityStage.values()) {
+        for (OpportunityStage stage : targetStages) {
             List<OpportunityResponse> stageItems = filtered.stream()
                     .filter(o -> o.stage() == stage)
                     .sorted((a, b) -> {
@@ -189,6 +227,7 @@ public class OpportunityServiceImpl implements OpportunityService {
     @Override
     @Transactional(readOnly = true)
     public PipelineSummaryResponse getSummary(
+            PipelineKind pipeline,
             String q,
             String ownerId,
             UUID businessLineId,
@@ -200,7 +239,9 @@ public class OpportunityServiceImpl implements OpportunityService {
     ) {
         int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
         List<Opportunity> allDeals = opportunityRepository.findAll();
-        List<OpportunityResponse> filtered = filterDeals(allDeals, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
+        List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
+
+        PipelineKind targetPipeline = pipeline != null ? pipeline : PipelineKind.GENERAL;
 
         List<OpportunityResponse> openDeals = filtered.stream()
                 .filter(o -> o.stage().isOpen())
@@ -243,6 +284,17 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         long staleCount = openDeals.stream().filter(OpportunityResponse::isStale).count();
 
+        long unpricedCount = 0;
+        double openProjectValue = 0.0;
+        if (targetPipeline == PipelineKind.FA) {
+            unpricedCount = openDeals.stream()
+                    .filter(o -> o.projectFee() == null || o.commissionPercent() == null)
+                    .count();
+            openProjectValue = openDeals.stream()
+                    .mapToDouble(o -> o.projectValue() != null ? o.projectValue().doubleValue() : 0.0)
+                    .sum();
+        }
+
         return new PipelineSummaryResponse(
                 openCount,
                 pipelineValue,
@@ -254,7 +306,9 @@ public class OpportunityServiceImpl implements OpportunityService {
                 averageDeal,
                 averageCycleDays,
                 staleCount,
-                window
+                window,
+                unpricedCount,
+                openProjectValue
         );
     }
 
@@ -269,10 +323,13 @@ public class OpportunityServiceImpl implements OpportunityService {
     @Override
     @Transactional
     public OpportunityResponse createOpportunity(CreateOpportunityRequest request, UserPrincipal principal) {
+        PipelineKind pipeline = request.pipeline() != null ? request.pipeline() : PipelineKind.GENERAL;
+        boolean isFa = pipeline == PipelineKind.FA;
+
         Contact contact = contactRepository.findById(request.contactId())
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + request.contactId()));
 
-        if (contact.getStage() != null && !"INTERVIEWED".equalsIgnoreCase(contact.getStage())) {
+        if (!isFa && (contact.getStage() == null || !"INTERVIEWED".equalsIgnoreCase(contact.getStage()))) {
             throw new BusinessRuleException("Only interviewed contacts can move to the pipeline. Mark the contact as interviewed first.");
         }
         if (Boolean.TRUE.equals(contact.getIsClosed()) || contact.getStatus() != ContactStatus.ACTIVE) {
@@ -282,28 +339,6 @@ public class OpportunityServiceImpl implements OpportunityService {
         Account account = contact.getCompany();
         if (account == null || account.getStatus() != AccountStatus.ACTIVE) {
             throw new BusinessRuleException("This contact's account is inactive. Activate the account before adding a deal.");
-        }
-
-        UUID targetBlId = request.resolvedBusinessLineId();
-        if (targetBlId == null) {
-            throw new IllegalArgumentException("Choose the service they would buy.");
-        }
-
-        BusinessLine businessLine = businessLineRepository.findById(targetBlId).orElse(null);
-        Service service = serviceRepository.findById(targetBlId).orElse(null);
-
-        if (businessLine == null && service == null) {
-            throw new ResourceNotFoundException("Service/Business line not found with id: " + targetBlId);
-        }
-
-        if (businessLine == null && account.getBusinessLineEntity() != null) {
-            businessLine = account.getBusinessLineEntity();
-        }
-        if (businessLine == null && account.getBusinessLine() != null) {
-            businessLine = businessLineRepository.findByNameIgnoreCase(account.getBusinessLine()).orElse(null);
-        }
-        if (service == null && account.getService() != null) {
-            service = account.getService();
         }
 
         User currentUser = userRepository.findById(principal.getId())
@@ -323,13 +358,100 @@ public class OpportunityServiceImpl implements OpportunityService {
             owner = requestedOwner;
         }
 
-        if (!Boolean.TRUE.equals(request.allowDuplicate())) {
-            if (businessLine != null && opportunityRepository.existsByAccountIdAndBusinessLineIdAndStageIn(account.getId(), businessLine.getId(), OPEN_STAGES)) {
-                throw new BusinessConflictException("businessLineId", account.getName() + " already has an open deal for this service.");
+        BusinessLine businessLine = null;
+        Service service = null;
+
+        if (isFa) {
+            List<Map<String, String>> valErrors = new ArrayList<>();
+            if (request.projectValue() != null && request.projectValue().compareTo(BigDecimal.ZERO) <= 0) {
+                valErrors.add(Map.of("field", "projectValue", "message", "Enter a project value above zero, or leave it empty."));
             }
-            if (service != null && opportunityRepository.existsByAccountIdAndServiceIdAndStageIn(account.getId(), service.getId(), OPEN_STAGES)) {
-                throw new BusinessConflictException("serviceId", account.getName() + " already has an open deal for this service.");
+            if (request.projectFee() != null && request.projectFee().compareTo(BigDecimal.ZERO) <= 0) {
+                valErrors.add(Map.of("field", "projectFee", "message", "Enter a project fee above zero, or leave it empty."));
             }
+            if (request.commissionPercent() != null && (request.commissionPercent().compareTo(BigDecimal.ZERO) <= 0 || request.commissionPercent().compareTo(new BigDecimal("100")) > 0)) {
+                valErrors.add(Map.of("field", "commissionPercent", "message", "Enter a share from 0 to 100, or leave it empty."));
+            }
+            if (!valErrors.isEmpty()) {
+                throw new FieldValidationException(valErrors);
+            }
+
+            businessLine = businessLineRepository.findByUsesFaPipelineTrue()
+                    .or(() -> businessLineRepository.findByNameIgnoreCase("Financial / M&A"))
+                    .or(() -> businessLineRepository.findByNameIgnoreCase("Financial Advisory"))
+                    .orElseGet(() -> businessLineRepository.findAll().stream().findFirst().orElse(null));
+
+            if (!Boolean.TRUE.equals(request.allowDuplicate())) {
+                boolean hasOpenFa = opportunityRepository.existsByAccountIdAndPipelineAndStageIn(
+                        account.getId(),
+                        PipelineKind.FA,
+                        OPEN_STAGES_ALL
+                );
+                if (hasOpenFa) {
+                    throw new BusinessConflictException("contactId", account.getName() + " already has an open FA deal.");
+                }
+            }
+        } else {
+            UUID targetBlId = request.resolvedBusinessLineId();
+            if (targetBlId == null) {
+                throw new FieldValidationException("businessLineId", "Choose a service.");
+            }
+
+            businessLine = businessLineRepository.findById(targetBlId).orElse(null);
+            service = serviceRepository.findById(targetBlId).orElse(null);
+
+            if (businessLine == null && service == null) {
+                throw new ResourceNotFoundException("Service/Business line not found with id: " + targetBlId);
+            }
+
+            if (businessLine != null && Boolean.TRUE.equals(businessLine.getUsesFaPipeline())) {
+                throw new FieldValidationException("businessLineId", "Choose a service.");
+            }
+
+            if (businessLine == null && account.getBusinessLineEntity() != null) {
+                businessLine = account.getBusinessLineEntity();
+            }
+            if (businessLine == null && account.getBusinessLine() != null) {
+                businessLine = businessLineRepository.findByNameIgnoreCase(account.getBusinessLine()).orElse(null);
+            }
+            if (service == null && account.getService() != null) {
+                service = account.getService();
+            }
+
+            if (request.estimatedValue() == null || request.estimatedValue().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new FieldValidationException("estimatedValue", "Enter an estimated value above zero.");
+            }
+            if (request.expectedCloseDate() == null) {
+                throw new FieldValidationException("expectedCloseDate", "Choose an expected close date.");
+            }
+
+            if (!Boolean.TRUE.equals(request.allowDuplicate())) {
+                if (businessLine != null && opportunityRepository.existsByAccountIdAndBusinessLineIdAndStageIn(account.getId(), businessLine.getId(), OPEN_STAGES_ALL)) {
+                    throw new BusinessConflictException("businessLineId", account.getName() + " already has an open deal for this service.");
+                }
+                if (service != null && opportunityRepository.existsByAccountIdAndServiceIdAndStageIn(account.getId(), service.getId(), OPEN_STAGES_ALL)) {
+                    throw new BusinessConflictException("serviceId", account.getName() + " already has an open deal for this service.");
+                }
+            }
+        }
+
+        OpportunityStage startStage;
+        if (isFa) {
+            if (request.stage() != null && request.stage().isOpen() && OpportunityStage.stagesOf(PipelineKind.FA).contains(request.stage())) {
+                startStage = request.stage();
+            } else {
+                startStage = OpportunityStage.OUTREACH;
+            }
+        } else {
+            startStage = OpportunityStage.QUALIFIED;
+        }
+
+        BigDecimal estValue;
+        if (isFa) {
+            BigDecimal comm = faCommission(request.projectFee(), request.commissionPercent());
+            estValue = comm != null ? comm : BigDecimal.ZERO;
+        } else {
+            estValue = request.estimatedValue();
         }
 
         LocalDate today = LocalDate.now();
@@ -339,16 +461,20 @@ public class OpportunityServiceImpl implements OpportunityService {
                 : (account.getName() + " – " + serviceSoldName);
 
         Opportunity opp = Opportunity.builder()
+                .pipeline(pipeline)
                 .name(name)
                 .account(account)
                 .contact(contact)
                 .businessLine(businessLine)
                 .service(service)
                 .owner(owner)
-                .stage(OpportunityStage.QUALIFIED)
+                .stage(startStage)
                 .probability(request.probability())
-                .estimatedValue(request.estimatedValue())
+                .estimatedValue(estValue)
                 .finalValue(null)
+                .projectValue(isFa ? request.projectValue() : null)
+                .projectFee(isFa ? request.projectFee() : null)
+                .commissionPercent(isFa ? request.commissionPercent() : null)
                 .expectedCloseDate(request.expectedCloseDate())
                 .proposalDate(null)
                 .closedDate(null)
@@ -366,14 +492,14 @@ public class OpportunityServiceImpl implements OpportunityService {
         OpportunityStageHistory history = OpportunityStageHistory.builder()
                 .opportunity(saved)
                 .fromStage(null)
-                .toStage(OpportunityStage.QUALIFIED)
+                .toStage(startStage)
                 .changedBy(currentUser)
                 .changedDate(Instant.now())
                 .note(null)
                 .build();
         opportunityStageHistoryRepository.save(history);
 
-        if (!"INTERVIEWED".equalsIgnoreCase(account.getStage())) {
+        if (!isFa && !"INTERVIEWED".equalsIgnoreCase(account.getStage())) {
             account.setStage("INTERVIEWED");
             accountRepository.save(account);
         }
@@ -398,21 +524,51 @@ public class OpportunityServiceImpl implements OpportunityService {
         if (isClosedDeal) {
             boolean onlyNote = (request.name() == null && request.businessLineId() == null && request.serviceId() == null
                     && request.estimatedValue() == null && request.expectedCloseDate() == null
-                    && request.probability() == null && request.ownerId() == null);
+                    && request.probability() == null && request.ownerId() == null
+                    && request.projectValue() == null && request.projectFee() == null && request.commissionPercent() == null);
             if (!onlyNote) {
                 throw new BusinessRuleException("Won and lost deals are locked. Only the note can change.");
             }
         }
 
+        boolean isFa = opp.getPipeline() == PipelineKind.FA;
+
         if (request.name() != null) opp.setName(request.name().trim());
-        UUID updateBlId = request.resolvedBusinessLineId();
-        if (updateBlId != null) {
-            BusinessLine bl = businessLineRepository.findById(updateBlId).orElse(null);
-            if (bl != null) opp.setBusinessLine(bl);
-            Service srv = serviceRepository.findById(updateBlId).orElse(null);
-            if (srv != null) opp.setService(srv);
+
+        if (isFa) {
+            List<Map<String, String>> valErrors = new ArrayList<>();
+            if (request.projectValue() != null && request.projectValue().compareTo(BigDecimal.ZERO) <= 0) {
+                valErrors.add(Map.of("field", "projectValue", "message", "Enter a project value above zero, or leave it empty."));
+            }
+            if (request.projectFee() != null && request.projectFee().compareTo(BigDecimal.ZERO) <= 0) {
+                valErrors.add(Map.of("field", "projectFee", "message", "Enter a project fee above zero, or leave it empty."));
+            }
+            if (request.commissionPercent() != null && (request.commissionPercent().compareTo(BigDecimal.ZERO) <= 0 || request.commissionPercent().compareTo(new BigDecimal("100")) > 0)) {
+                valErrors.add(Map.of("field", "commissionPercent", "message", "Enter a share from 0 to 100, or leave it empty."));
+            }
+            if (!valErrors.isEmpty()) {
+                throw new FieldValidationException(valErrors);
+            }
+
+            if (request.projectValue() != null) opp.setProjectValue(request.projectValue());
+            if (request.projectFee() != null) opp.setProjectFee(request.projectFee());
+            if (request.commissionPercent() != null) opp.setCommissionPercent(request.commissionPercent());
+
+            if (opp.getStage().isOpen()) {
+                BigDecimal comm = faCommission(opp.getProjectFee(), opp.getCommissionPercent());
+                opp.setEstimatedValue(comm != null ? comm : BigDecimal.ZERO);
+            }
+        } else {
+            UUID updateBlId = request.resolvedBusinessLineId();
+            if (updateBlId != null) {
+                BusinessLine bl = businessLineRepository.findById(updateBlId).orElse(null);
+                if (bl != null) opp.setBusinessLine(bl);
+                Service srv = serviceRepository.findById(updateBlId).orElse(null);
+                if (srv != null) opp.setService(srv);
+            }
+            if (request.estimatedValue() != null) opp.setEstimatedValue(request.estimatedValue());
         }
-        if (request.estimatedValue() != null) opp.setEstimatedValue(request.estimatedValue());
+
         if (request.expectedCloseDate() != null) opp.setExpectedCloseDate(request.expectedCloseDate());
         if (request.probability() != null) opp.setProbability(request.probability());
 
@@ -449,6 +605,11 @@ public class OpportunityServiceImpl implements OpportunityService {
             throw new AccessDeniedException("You can only move deals you manage.");
         }
 
+        PipelineKind pipeline = opp.getPipeline() != null ? opp.getPipeline() : PipelineKind.GENERAL;
+        if (!OpportunityStage.stagesOf(pipeline).contains(request.stage())) {
+            throw new FieldValidationException("stage", "Choose a stage.");
+        }
+
         if (request.stage() == opp.getStage()) {
             throw new BusinessRuleException("The deal is already in " + opp.getStage().name().toLowerCase() + ".");
         }
@@ -459,16 +620,29 @@ public class OpportunityServiceImpl implements OpportunityService {
         }
 
         LocalDate today = LocalDate.now();
+        boolean isFa = pipeline == PipelineKind.FA;
 
         if (request.stage() == OpportunityStage.WON) {
-            if (request.finalValue() == null || request.finalValue().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new FieldValidationException("finalValue", "Enter the final value above zero.");
+            List<Map<String, String>> wonErrors = new ArrayList<>();
+            if (isFa) {
+                if (request.projectFee() == null || request.projectFee().compareTo(BigDecimal.ZERO) <= 0) {
+                    wonErrors.add(Map.of("field", "projectFee", "message", "Enter the final project fee above zero."));
+                }
+                if (request.commissionPercent() == null || request.commissionPercent().compareTo(BigDecimal.ZERO) <= 0 || request.commissionPercent().compareTo(new BigDecimal("100")) > 0) {
+                    wonErrors.add(Map.of("field", "commissionPercent", "message", "Enter the final share from 0 to 100."));
+                }
+            } else {
+                if (request.finalValue() == null || request.finalValue().compareTo(BigDecimal.ZERO) <= 0) {
+                    wonErrors.add(Map.of("field", "finalValue", "message", "Enter the final value above zero."));
+                }
             }
             if (request.closedDate() == null) {
-                throw new FieldValidationException("closedDate", "Choose the date it was signed.");
+                wonErrors.add(Map.of("field", "closedDate", "message", "Choose the date it was signed."));
+            } else if (request.closedDate().isAfter(today)) {
+                wonErrors.add(Map.of("field", "closedDate", "message", "The signed date can't be in the future."));
             }
-            if (request.closedDate().isAfter(today)) {
-                throw new FieldValidationException("closedDate", "The signed date can't be in the future.");
+            if (!wonErrors.isEmpty()) {
+                throw new FieldValidationException(wonErrors);
             }
         }
 
@@ -481,6 +655,10 @@ public class OpportunityServiceImpl implements OpportunityService {
             opp.setFinalValue(null);
             opp.setClosedDate(null);
             opp.setLostReason(null);
+            if (isFa) {
+                BigDecimal comm = faCommission(opp.getProjectFee(), opp.getCommissionPercent());
+                opp.setEstimatedValue(comm != null ? comm : BigDecimal.ZERO);
+            }
         }
 
         opp.setStage(request.stage());
@@ -489,7 +667,15 @@ public class OpportunityServiceImpl implements OpportunityService {
         }
 
         if (request.stage() == OpportunityStage.WON) {
-            opp.setFinalValue(request.finalValue());
+            if (isFa) {
+                opp.setProjectFee(request.projectFee());
+                opp.setCommissionPercent(request.commissionPercent());
+                BigDecimal comm = faCommission(request.projectFee(), request.commissionPercent());
+                opp.setEstimatedValue(comm != null ? comm : BigDecimal.ZERO);
+                opp.setFinalValue(opp.getEstimatedValue());
+            } else {
+                opp.setFinalValue(request.finalValue());
+            }
             opp.setClosedDate(request.closedDate());
         }
 
@@ -550,12 +736,25 @@ public class OpportunityServiceImpl implements OpportunityService {
             throw new AccessDeniedException("You can only delete deals you manage.");
         }
 
+        if (!opp.getStage().isOpen() && !isAdmin(currentUser)) {
+            throw new AccessDeniedException("Only Admins can delete a won or lost deal.");
+        }
+
         opportunityStageHistoryRepository.deleteByOpportunityId(id);
         opportunityRepository.delete(opp);
     }
 
+    private BigDecimal faCommission(BigDecimal projectFee, BigDecimal commissionPercent) {
+        if (projectFee == null || commissionPercent == null) {
+            return null;
+        }
+        return projectFee.multiply(commissionPercent)
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
+
     private List<OpportunityResponse> filterDeals(
             List<Opportunity> deals,
+            PipelineKind pipeline,
             String q,
             String ownerId,
             UUID businessLineId,
@@ -566,6 +765,8 @@ public class OpportunityServiceImpl implements OpportunityService {
             UserPrincipal principal
     ) {
         LocalDate today = LocalDate.now();
+        PipelineKind targetPipeline = pipeline != null ? pipeline : PipelineKind.GENERAL;
+
         UUID effectiveOwnerId = null;
         if ("me".equalsIgnoreCase(ownerId) && principal != null) {
             effectiveOwnerId = principal.getId();
@@ -581,6 +782,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         final String search = (q != null && !q.trim().isBlank()) ? q.toLowerCase().trim() : null;
 
         return deals.stream()
+                .filter(o -> (o.getPipeline() != null ? o.getPipeline() : PipelineKind.GENERAL) == targetPipeline)
                 .map(this::toOpportunityResponse)
                 .filter(o -> targetOwner == null || (o.ownerId() != null && o.ownerId().equals(targetOwner)))
                 .filter(o -> businessLineId == null || (o.businessLineId() != null && o.businessLineId().equals(businessLineId)))
@@ -605,6 +807,8 @@ public class OpportunityServiceImpl implements OpportunityService {
 
     private OpportunityResponse toOpportunityResponse(Opportunity opp) {
         LocalDate today = LocalDate.now();
+        PipelineKind pipeline = opp.getPipeline() != null ? opp.getPipeline() : PipelineKind.GENERAL;
+
         int effProb;
         if (opp.getStage() == OpportunityStage.WON) {
             effProb = 100;
@@ -613,7 +817,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         } else if (opp.getProbability() != null) {
             effProb = opp.getProbability();
         } else {
-            effProb = opp.getStage().getDefaultProbability();
+            effProb = opp.getStage().getDefaultProbability(pipeline);
         }
 
         BigDecimal val;
@@ -662,6 +866,7 @@ public class OpportunityServiceImpl implements OpportunityService {
 
         return new OpportunityResponse(
                 opp.getId(),
+                pipeline,
                 opp.getName(),
                 account != null ? account.getId() : null,
                 account != null ? account.getName() : "Unknown Account",
@@ -680,6 +885,9 @@ public class OpportunityServiceImpl implements OpportunityService {
                 effProb,
                 opp.getEstimatedValue(),
                 opp.getFinalValue(),
+                opp.getProjectValue(),
+                opp.getProjectFee(),
+                opp.getCommissionPercent(),
                 val,
                 weightedVal,
                 opp.getExpectedCloseDate(),

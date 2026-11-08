@@ -2,6 +2,7 @@ package com.rin.sagasia.entity;
 
 import com.rin.sagasia.enums.LostReason;
 import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -21,6 +22,11 @@ public class Opportunity extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pipeline", nullable = false, length = 20, columnDefinition = "varchar(20) default 'GENERAL'")
+    @Builder.Default
+    private PipelineKind pipeline = PipelineKind.GENERAL;
 
     @Column(nullable = false, length = 200)
     private String name;
@@ -59,7 +65,16 @@ public class Opportunity extends BaseEntity {
     @Column(name = "final_value", precision = 18, scale = 2)
     private BigDecimal finalValue;
 
-    @Column(name = "expected_close_date", nullable = false)
+    @Column(name = "project_value", precision = 18, scale = 2)
+    private BigDecimal projectValue;
+
+    @Column(name = "project_fee", precision = 18, scale = 2)
+    private BigDecimal projectFee;
+
+    @Column(name = "commission_percent", precision = 5, scale = 2)
+    private BigDecimal commissionPercent;
+
+    @Column(name = "expected_close_date")
     private LocalDate expectedCloseDate;
 
     @Column(name = "proposal_date")
@@ -92,4 +107,3 @@ public class Opportunity extends BaseEntity {
     @Column(name = "updated_date")
     private LocalDate updatedDate;
 }
-

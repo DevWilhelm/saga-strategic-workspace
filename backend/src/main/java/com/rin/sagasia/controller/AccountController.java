@@ -1,6 +1,9 @@
 package com.rin.sagasia.controller;
 
 import com.rin.sagasia.dto.*;
+import com.rin.sagasia.enums.AccountStatus;
+import com.rin.sagasia.enums.DealSide;
+import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -83,16 +86,30 @@ public class AccountController {
     }
 
     @GetMapping
-    @Operation(summary = "List accounts", description = "Returns a paginated list of all accounts.")
+    @Operation(summary = "List accounts", description = "Returns a paginated list of accounts with optional search and filters.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Accounts retrieved successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<Page<AccountResponse>> getAllAccounts(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String stage,
+            @RequestParam(required = false) String businessLine,
+            @RequestParam(required = false) UUID businessLineId,
+            @RequestParam(required = false) UUID categoryId,
+            @RequestParam(required = false) UUID subCategoryId,
+            @RequestParam(required = false) UUID serviceId,
+            @RequestParam(required = false) Tier tier,
+            @RequestParam(required = false) DealSide dealSide,
+            @RequestParam(required = false) UUID ownerId,
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) AccountStatus status,
             @Parameter(description = "Pagination parameters")
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(accountService.getAllAccounts(pageable));
+        return ResponseEntity.ok(accountService.getAllAccounts(
+                q, stage, businessLine, businessLineId, categoryId, subCategoryId, serviceId, tier, dealSide, ownerId, country, status, pageable
+        ));
     }
 
     @GetMapping("/by-owner/{ownerId}")

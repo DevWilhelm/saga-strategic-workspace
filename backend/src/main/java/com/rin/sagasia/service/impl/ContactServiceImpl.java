@@ -1,11 +1,13 @@
 package com.rin.sagasia.service.impl;
 
+import com.rin.sagasia.dto.ContactLookupsResponse;
 import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
 import com.rin.sagasia.dto.CreateContactRequest;
 import com.rin.sagasia.dto.UpdateContactRequest;
 import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.Contact;
+import com.rin.sagasia.entity.FileEntity;
 import com.rin.sagasia.entity.FollowUp;
 import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.ContactStatus;
@@ -14,16 +16,21 @@ import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ContactRepository;
+import com.rin.sagasia.repository.FileRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.service.ContactService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -35,6 +42,7 @@ public class ContactServiceImpl implements ContactService {
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
     private final FollowUpRepository followUpRepository;
+    private final FileRepository fileRepository;
 
     @Override
     @Transactional
@@ -91,7 +99,203 @@ public class ContactServiceImpl implements ContactService {
     @Override
     @Transactional(readOnly = true)
     public Page<ContactResponse> getAllContacts(Pageable pageable) {
-        return contactRepository.findAll(pageable).map(this::toContactResponse);
+        return getAllContacts(null, null, null, null, null, null, null, null, null, null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ContactResponse> getAllContacts(
+            String q,
+            UUID companyId,
+            String stage,
+            String country,
+            String department,
+            Tier tier,
+            RelationshipStatus relationshipStatus,
+            ContactStatus status,
+            UUID ownerId,
+            String closed,
+            String followUp,
+            Pageable pageable) {
+        List<Contact> all = contactRepository.findAll();
+        LocalDate today = LocalDate.now();
+        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
+
+        List<Contact> filtered = all.stream()
+                .filter(c -> {
+                    if (companyId != null) {
+                        if (c.getCompany() == null || !companyId.equals(c.getCompany().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (stage != null && !stage.isBlank()) {
+                        if (c.getStage() == null || !c.getStage().equalsIgnoreCase(stage.trim())) {
+                            return false;
+                        }
+                    }
+
+                    if (country != null && !country.isBlank()) {
+                        if (c.getCompany() == null || c.getCompany().getCountry() == null || !c.getCompany().getCountry().equalsIgnoreCase(country.trim())) {
+                            return false;
+                        }
+                    }
+
+                    if (department != null && !department.isBlank()) {
+                        String dept = department.trim().toLowerCase();
+                        boolean matchRole = c.getTargetRole() != null && c.getTargetRole().toLowerCase().contains(dept);
+                        boolean matchPersona = c.getPersonaCategory() != null && c.getPersonaCategory().toLowerCase().contains(dept);
+                        boolean matchKeyword = c.getRoleKeyword() != null && c.getRoleKeyword().toLowerCase().contains(dept);
+                        if (!matchRole && !matchPersona && !matchKeyword) {
+                            return false;
+                        }
+                    }
+
+                    if (tier != null && c.getTier() != tier) {
+                        return false;
+                    }
+
+                    if (relationshipStatus != null && c.getRelationshipStatus() != relationshipStatus) {
+                        return false;
+                    }
+
+                    if (status != null && c.getStatus() != status) {
+                        return false;
+                    }
+
+                    if (ownerId != null) {
+                        if (c.getOwner() == null || !ownerId.equals(c.getOwner().getId())) {
+                            return false;
+                        }
+                    }
+
+                    if (closed != null && !closed.isBlank() && !"ALL".equalsIgnoreCase(closed.trim())) {
+                        if ("OPEN".equalsIgnoreCase(closed.trim())) {
+                            if (Boolean.TRUE.equals(c.getIsClosed())) {
+                                return false;
+                            }
+                        } else if ("CLOSED".equalsIgnoreCase(closed.trim())) {
+                            if (!Boolean.TRUE.equals(c.getIsClosed())) {
+                                return false;
+                            }
+                        }
+                    }
+
+                    if (followUp != null && !followUp.isBlank() && !"ALL".equalsIgnoreCase(followUp.trim())) {
+                        LocalDate nextDue = getNextFollowUpDate(c.getId());
+                        switch (followUp.trim().toUpperCase()) {
+                            case "OVERDUE" -> {
+                                if (nextDue == null || !nextDue.isBefore(today)) return false;
+                            }
+                            case "DUE_THIS_WEEK" -> {
+                                if (nextDue == null || nextDue.isBefore(today) || nextDue.isAfter(today.plusDays(7))) return false;
+                            }
+                            case "UPCOMING" -> {
+                                if (nextDue == null || nextDue.isBefore(today)) return false;
+                            }
+                            case "NONE" -> {
+                                if (nextDue != null) return false;
+                            }
+                        }
+                    }
+
+                    if (query != null) {
+                        boolean matchName = c.getName() != null && c.getName().toLowerCase().contains(query);
+                        boolean matchEmail = c.getEmail() != null && c.getEmail().toLowerCase().contains(query);
+                        boolean matchPhone = c.getPhone() != null && c.getPhone().toLowerCase().contains(query);
+                        boolean matchPhoneNo = c.getPhoneNo() != null && c.getPhoneNo().toLowerCase().contains(query);
+                        boolean matchRole = c.getTargetRole() != null && c.getTargetRole().toLowerCase().contains(query);
+                        boolean matchPersona = c.getPersonaCategory() != null && c.getPersonaCategory().toLowerCase().contains(query);
+                        boolean matchKeyword = c.getRoleKeyword() != null && c.getRoleKeyword().toLowerCase().contains(query);
+                        boolean matchLinkedin = c.getLinkedinSearchName() != null && c.getLinkedinSearchName().toLowerCase().contains(query);
+                        boolean matchNote = c.getNote() != null && c.getNote().toLowerCase().contains(query);
+                        boolean matchRemark = c.getRemark() != null && c.getRemark().toLowerCase().contains(query);
+                        boolean matchCompany = c.getCompany() != null && c.getCompany().getName() != null && c.getCompany().getName().toLowerCase().contains(query);
+                        if (!matchName && !matchEmail && !matchPhone && !matchPhoneNo && !matchRole && !matchPersona
+                                && !matchKeyword && !matchLinkedin && !matchNote && !matchRemark && !matchCompany) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                })
+                .toList();
+
+        List<Contact> sorted = new ArrayList<>(filtered);
+        if (pageable.getSort().isSorted()) {
+            Sort.Order order = pageable.getSort().iterator().next();
+            Comparator<Contact> comp = switch (order.getProperty().toLowerCase()) {
+                case "createddate", "createdat" -> Comparator.comparing(Contact::getCreatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updateddate", "updatedat" -> Comparator.comparing(Contact::getUpdatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "tier" -> Comparator.comparing(c -> c.getTier() != null ? c.getTier().name() : "", String.CASE_INSENSITIVE_ORDER);
+                case "relationshipstatus" -> Comparator.comparing(c -> c.getRelationshipStatus() != null ? c.getRelationshipStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+                case "status" -> Comparator.comparing(c -> c.getStatus() != null ? c.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+                case "stage" -> Comparator.comparing(c -> c.getStage() != null ? c.getStage() : "", String.CASE_INSENSITIVE_ORDER);
+                case "companyname", "company" -> Comparator.comparing(c -> (c.getCompany() != null && c.getCompany().getName() != null) ? c.getCompany().getName() : "", String.CASE_INSENSITIVE_ORDER);
+                default -> Comparator.comparing(c -> c.getName() != null ? c.getName() : "", String.CASE_INSENSITIVE_ORDER);
+            };
+            if (order.isDescending()) {
+                comp = comp.reversed();
+            }
+            sorted.sort(comp);
+        } else {
+            sorted.sort(Comparator.comparing(Contact::getUpdatedDate, Comparator.nullsLast(Comparator.reverseOrder())));
+        }
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), sorted.size());
+        List<ContactResponse> pageContent = (start <= end && start < sorted.size())
+                ? sorted.subList(start, end).stream().map(this::toContactResponse).toList()
+                : List.of();
+
+        return new PageImpl<>(pageContent, pageable, sorted.size());
+    }
+
+    private LocalDate getNextFollowUpDate(UUID contactId) {
+        List<FollowUp> followUps = followUpRepository.findByContactIdOrderByDueDateAsc(contactId);
+        if (followUps.isEmpty()) return null;
+        return followUps.stream()
+                .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
+                .filter(f -> f.getDueDate() != null)
+                .map(FollowUp::getDueDate)
+                .findFirst()
+                .orElse(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ContactLookupsResponse getContactLookups() {
+        List<String> countries = accountRepository.findAll().stream()
+                .map(Account::getCountry)
+                .filter(c -> c != null && !c.isBlank())
+                .distinct()
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+        if (countries.isEmpty()) {
+            countries = List.of(
+                    "Hong Kong",
+                    "Indonesia",
+                    "Myanmar",
+                    "South Korea",
+                    "Thailand",
+                    "Vietnam"
+            );
+        }
+
+        List<String> departments = List.of(
+                "Executive Office",
+                "Corporate Strategy & M&A",
+                "Operations",
+                "Regulatory Affairs & Compliance",
+                "Corporate Development",
+                "Finance & Accounting",
+                "Procurement & Supply Chain",
+                "Research & Development (R&D)",
+                "Commercial & Sales",
+                "Quality Assurance & Safety"
+        );
+
+        return new ContactLookupsResponse(countries, departments);
     }
 
     @Override
@@ -192,6 +396,11 @@ public class ContactServiceImpl implements ContactService {
     public void deleteContact(UUID id) {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + id));
+        List<FileEntity> linkedFiles = fileRepository.findByContactId(id);
+        for (FileEntity f : linkedFiles) {
+            f.setContact(null);
+            fileRepository.save(f);
+        }
         contactRepository.delete(contact);
     }
 

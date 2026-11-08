@@ -2,6 +2,7 @@ package com.rin.sagasia.repository;
 
 import com.rin.sagasia.entity.Opportunity;
 import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
@@ -18,6 +19,7 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, UUID>,
     List<Opportunity> findByContactId(UUID contactId);
     boolean existsByAccountIdAndBusinessLineIdAndStageIn(UUID accountId, UUID businessLineId, Collection<OpportunityStage> stages);
     boolean existsByAccountIdAndServiceIdAndStageIn(UUID accountId, UUID serviceId, Collection<OpportunityStage> stages);
+    boolean existsByAccountIdAndPipelineAndStageIn(UUID accountId, PipelineKind pipeline, Collection<OpportunityStage> stages);
+    long countByBusinessLineId(UUID businessLineId);
     List<Opportunity> findByOwnerId(UUID ownerId);
 }
-

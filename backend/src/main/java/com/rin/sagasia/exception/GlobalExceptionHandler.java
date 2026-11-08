@@ -90,7 +90,7 @@ public class GlobalExceptionHandler {
         body.put("error", "Bad Request");
         body.put("message", ex.getMessage() != null && !ex.getMessage().isBlank() ? ex.getMessage() : "Validation failed");
         body.put("timestamp", Instant.now().toString());
-        body.put("errors", java.util.List.of(Map.of("field", ex.getField(), "message", ex.getMessage())));
+        body.put("errors", ex.getErrors() != null ? ex.getErrors() : (ex.getField() != null ? java.util.List.of(Map.of("field", ex.getField(), "message", ex.getMessage())) : java.util.List.of()));
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 

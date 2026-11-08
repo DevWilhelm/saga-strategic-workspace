@@ -21,6 +21,12 @@ public record UpdateBusinessLineRequest(
         Boolean hasDealSide,
 
         @Schema(description = "Confirmation flag required to clear deal side from affected accounts when disabling hasDealSide", example = "true")
-        Boolean confirmClearDealSide
-) {}
+        Boolean confirmClearDealSide,
 
+        @Schema(description = "Whether its deals live in the FA Pipeline", example = "false")
+        Boolean usesFaPipeline
+) {
+    public UpdateBusinessLineRequest(String name, String description, CommonStatus status, Boolean hasDealSide, Boolean confirmClearDealSide) {
+        this(name, description, status, hasDealSide, confirmClearDealSide, null);
+    }
+}

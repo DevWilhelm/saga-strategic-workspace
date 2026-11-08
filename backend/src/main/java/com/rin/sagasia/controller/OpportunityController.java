@@ -1,7 +1,14 @@
 package com.rin.sagasia.controller;
 
-import com.rin.sagasia.dto.*;
+import com.rin.sagasia.dto.ChangeStageRequest;
+import com.rin.sagasia.dto.CreateOpportunityRequest;
+import com.rin.sagasia.dto.OpportunityResponse;
+import com.rin.sagasia.dto.PipelineBoardResponse;
+import com.rin.sagasia.dto.PipelineSummaryResponse;
+import com.rin.sagasia.dto.StageHistoryResponse;
+import com.rin.sagasia.dto.UpdateOpportunityRequest;
 import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.OpportunityService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +45,7 @@ public class OpportunityController {
     @GetMapping
     @Operation(summary = "List opportunities", description = "Retrieves a paginated list of pipeline deals with filtering and sorting.")
     public ResponseEntity<Page<OpportunityResponse>> getOpportunities(
+            @RequestParam(required = false) PipelineKind pipeline,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) OpportunityStage stage,
             @RequestParam(required = false) String ownerId,
@@ -63,13 +71,14 @@ public class OpportunityController {
 
         Pageable pageable = PageRequest.of(page, size, sortObj);
         return ResponseEntity.ok(opportunityService.getOpportunities(
-                q, stage, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, pageable, principal
+                pipeline, q, stage, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, pageable, principal
         ));
     }
 
     @GetMapping("/board")
     @Operation(summary = "Get pipeline Kanban board", description = "Returns column breakdown and deals for the visual Pipeline board.")
     public ResponseEntity<PipelineBoardResponse> getBoard(
+            @RequestParam(required = false) PipelineKind pipeline,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String ownerId,
             @RequestParam(required = false) UUID businessLineId,
@@ -80,13 +89,14 @@ public class OpportunityController {
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         return ResponseEntity.ok(opportunityService.getBoard(
-                q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal
+                pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal
         ));
     }
 
     @GetMapping("/summary")
     @Operation(summary = "Get pipeline summary strip", description = "Calculates aggregate pipeline metrics, win rate, and total deal valuations.")
     public ResponseEntity<PipelineSummaryResponse> getSummary(
+            @RequestParam(required = false) PipelineKind pipeline,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String ownerId,
             @RequestParam(required = false) UUID businessLineId,
@@ -97,7 +107,7 @@ public class OpportunityController {
             @AuthenticationPrincipal UserPrincipal principal
     ) {
         return ResponseEntity.ok(opportunityService.getSummary(
-                q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal
+                pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal
         ));
     }
 
@@ -159,4 +169,3 @@ public class OpportunityController {
         return ResponseEntity.noContent().build();
     }
 }
-

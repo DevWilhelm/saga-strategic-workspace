@@ -1,10 +1,14 @@
 package com.rin.sagasia.service.impl;
 
 import com.rin.sagasia.dto.FileResponse;
+import com.rin.sagasia.entity.Account;
+import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FileEntity;
 import com.rin.sagasia.entity.User;
 import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
+import com.rin.sagasia.repository.AccountRepository;
+import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FileRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
@@ -16,11 +20,17 @@ import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -40,10 +50,18 @@ public class FileServiceImpl implements FileService {
     private final FileRepository fileRepository;
     private final UserRepository userRepository;
     private final StorageService storageService;
+    private final AccountRepository accountRepository;
+    private final ContactRepository contactRepository;
 
     @Override
     @Transactional
     public FileResponse uploadFile(MultipartFile file, UserPrincipal principal) {
+        return uploadFile(file, null, null, principal);
+    }
+
+    @Override
+    @Transactional
+    public FileResponse uploadFile(MultipartFile file, UUID accountId, UUID contactId, UserPrincipal principal) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Cannot upload empty file");
         }
@@ -54,6 +72,14 @@ public class FileServiceImpl implements FileService {
 
         User currentUser = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + principal.getId()));
+
+        Account account = (accountId != null)
+                ? accountRepository.findById(accountId).orElse(null)
+                : null;
+
+        Contact contact = (contactId != null)
+                ? contactRepository.findById(contactId).orElse(null)
+                : null;
 
         String originalFilename = file.getOriginalFilename() != null
                 ? StringUtils.cleanPath(file.getOriginalFilename())
@@ -85,6 +111,8 @@ public class FileServiceImpl implements FileService {
                 .fileName(originalFilename)
                 .fileUrl("")
                 .user(currentUser)
+                .account(account)
+                .contact(contact)
                 .fileSize(file.getSize())
                 .contentType(contentType)
                 .storagePath(storagePath)
@@ -100,6 +128,12 @@ public class FileServiceImpl implements FileService {
     @Override
     @Transactional
     public List<FileResponse> uploadMultipleFiles(List<MultipartFile> files, UserPrincipal principal) {
+        return uploadMultipleFiles(files, null, null, principal);
+    }
+
+    @Override
+    @Transactional
+    public List<FileResponse> uploadMultipleFiles(List<MultipartFile> files, UUID accountId, UUID contactId, UserPrincipal principal) {
         if (files == null || files.isEmpty()) {
             throw new IllegalArgumentException("No files provided for upload");
         }
@@ -107,7 +141,7 @@ public class FileServiceImpl implements FileService {
         List<FileResponse> responses = new ArrayList<>();
         for (MultipartFile file : files) {
             if (file != null && !file.isEmpty()) {
-                responses.add(uploadFile(file, principal));
+                responses.add(uploadFile(file, accountId, contactId, principal));
             }
         }
         return responses;
@@ -116,13 +150,68 @@ public class FileServiceImpl implements FileService {
     @Override
     @Transactional(readOnly = true)
     public Page<FileResponse> getAllFiles(String search, UUID userId, Pageable pageable) {
+        return getAllFiles(search, userId, null, null, null, null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<FileResponse> getAllFiles(
+            String search,
+            UUID userId,
+            UUID accountId,
+            Boolean linked,
+            Long minSize,
+            Long maxSize,
+            String modifiedFrom,
+            Pageable pageable) {
         List<FileEntity> all = fileRepository.findAllByOrderByCreatedAtDesc();
+
+        LocalDate modFromDate = null;
+        if (modifiedFrom != null && !modifiedFrom.isBlank()) {
+            try {
+                modFromDate = LocalDate.parse(modifiedFrom.trim().substring(0, 10));
+            } catch (Exception ignored) {
+            }
+        }
+        final LocalDate finalModFromDate = modFromDate;
 
         List<FileEntity> filtered = all.stream()
                 .filter(f -> {
-                    if (userId != null && !userId.equals(f.getUser().getId())) {
+                    if (userId != null && (f.getUser() == null || !userId.equals(f.getUser().getId()))) {
                         return false;
                     }
+
+                    if (accountId != null && (f.getAccount() == null || !accountId.equals(f.getAccount().getId()))) {
+                        return false;
+                    }
+
+                    if (linked != null) {
+                        if (linked && f.getAccount() == null) {
+                            return false;
+                        }
+                        if (!linked && f.getAccount() != null) {
+                            return false;
+                        }
+                    }
+
+                    if (minSize != null && (f.getFileSize() == null || f.getFileSize() < minSize)) {
+                        return false;
+                    }
+
+                    if (maxSize != null && (f.getFileSize() == null || f.getFileSize() >= maxSize)) {
+                        return false;
+                    }
+
+                    if (finalModFromDate != null) {
+                        Instant updatedOrCreated = f.getUpdatedAt() != null ? f.getUpdatedAt() : f.getCreatedAt();
+                        if (updatedOrCreated != null) {
+                            LocalDate fileDate = updatedOrCreated.atZone(ZoneId.of("Asia/Bangkok")).toLocalDate();
+                            if (fileDate.isBefore(finalModFromDate)) {
+                                return false;
+                            }
+                        }
+                    }
+
                     if (search != null && !search.isBlank()) {
                         String query = search.toLowerCase();
                         boolean nameMatch = f.getFileName() != null && f.getFileName().toLowerCase().contains(query);
@@ -130,19 +219,39 @@ public class FileServiceImpl implements FileService {
                                 (f.getUser().getName() != null && f.getUser().getName().toLowerCase().contains(query)) ||
                                 (f.getUser().getEmail() != null && f.getUser().getEmail().toLowerCase().contains(query))
                         );
-                        return nameMatch || userMatch;
+                        boolean accountMatch = f.getAccount() != null && f.getAccount().getName() != null && f.getAccount().getName().toLowerCase().contains(query);
+                        boolean contactMatch = f.getContact() != null && f.getContact().getName() != null && f.getContact().getName().toLowerCase().contains(query);
+                        if (!nameMatch && !userMatch && !accountMatch && !contactMatch) {
+                            return false;
+                        }
                     }
                     return true;
                 })
                 .toList();
 
+        List<FileEntity> sorted = new ArrayList<>(filtered);
+        if (pageable.getSort().isSorted()) {
+            Sort.Order order = pageable.getSort().iterator().next();
+            Comparator<FileEntity> comp = switch (order.getProperty().toLowerCase()) {
+                case "filename" -> Comparator.comparing(f -> f.getFileName() != null ? f.getFileName() : "", String.CASE_INSENSITIVE_ORDER);
+                case "filesize" -> Comparator.comparing(FileEntity::getFileSize, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updatedat" -> Comparator.comparing(FileEntity::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "uploadedby" -> Comparator.comparing(f -> (f.getUser() != null && f.getUser().getName() != null) ? f.getUser().getName() : "", String.CASE_INSENSITIVE_ORDER);
+                default -> Comparator.comparing(FileEntity::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+            };
+            if (order.isDescending()) {
+                comp = comp.reversed();
+            }
+            sorted.sort(comp);
+        }
+
         int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), filtered.size());
-        List<FileResponse> pageContent = (start <= end && start < filtered.size())
-                ? filtered.subList(start, end).stream().map(this::toFileResponse).toList()
+        int end = Math.min(start + pageable.getPageSize(), sorted.size());
+        List<FileResponse> pageContent = (start <= end && start < sorted.size())
+                ? sorted.subList(start, end).stream().map(this::toFileResponse).toList()
                 : List.of();
 
-        return new PageImpl<>(pageContent, pageable, filtered.size());
+        return new PageImpl<>(pageContent, pageable, sorted.size());
     }
 
     @Override
@@ -253,6 +362,14 @@ public class FileServiceImpl implements FileService {
         String uploadedByEmail = uploader != null ? uploader.getEmail() : null;
         String uploadedByAvatar = uploader != null ? uploader.getPhotoUrl() : null;
 
+        Account account = entity.getAccount();
+        UUID accountId = account != null ? account.getId() : null;
+        String accountName = account != null ? account.getName() : null;
+
+        Contact contact = entity.getContact();
+        UUID contactId = contact != null ? contact.getId() : null;
+        String contactName = contact != null ? contact.getName() : null;
+
         String downloadUrl = "/api/files/" + entity.getId() + "/download";
 
         return new FileResponse(
@@ -267,6 +384,10 @@ public class FileServiceImpl implements FileService {
                 uploadedBy,
                 uploadedByEmail,
                 uploadedByAvatar,
+                accountId,
+                accountName,
+                contactId,
+                contactName,
                 entity.getCreatedAt(),
                 entity.getUpdatedAt()
         );
