@@ -82,6 +82,14 @@ export const useUpdateOpportunity = () => {
   });
 };
 
+export const useDeleteOpportunity = () => {
+  const invalidate = useInvalidatePipelineData();
+  return useMutation<void, Error, string>({
+    mutationFn: opportunitiesApi.deleteOpportunity,
+    onSuccess: invalidate,
+  });
+};
+
 export const useChangeStage = () => {
   const invalidate = useInvalidatePipelineData();
   return useMutation<Opportunity, Error, { id: string; input: ChangeStageDTO }>({

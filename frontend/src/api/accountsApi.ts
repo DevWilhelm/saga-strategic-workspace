@@ -68,6 +68,11 @@ export const accountsApi = {
     return response.data;
   },
 
+  // DELETE /api/accounts/:id (account.delete; 409 while it has contacts or deals)
+  deleteAccount: async (id: string): Promise<void> => {
+    await apiClient.delete(`/accounts/${id}`);
+  },
+
   // 4. GET /api/accounts/:id/contacts
   getAccountContacts: async (id: string): Promise<AccountContact[]> => {
     const response = await apiClient.get<AccountContact[]>(`/accounts/${id}/contacts`);

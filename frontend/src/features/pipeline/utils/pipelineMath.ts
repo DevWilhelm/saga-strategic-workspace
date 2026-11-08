@@ -1,9 +1,10 @@
 import {
   CLOSED_WINDOW_DAYS,
-  STAGE_PROBABILITY,
   STALE_AFTER_DAYS,
   isOpenStage,
+  stageProbability,
   type OpportunityStage,
+  type PipelineKind,
   type PipelineSummary,
 } from '../../../types/opportunity';
 
@@ -11,6 +12,7 @@ import {
 // computes the same numbers (docs/pipeline-api-contract.md). All values are USD.
 
 interface Valued {
+  pipeline?: PipelineKind; // omitted: GENERAL
   stage: OpportunityStage;
   probability: number | null;
   estimatedValue: number;
@@ -21,6 +23,9 @@ interface Dated extends Valued {
   stageChangedDate: string;
   createdDate: string;
   closedDate: string | null;
+  projectValue?: number | null;
+  projectFee?: number | null;
+  commissionPercent?: number | null;
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -34,8 +39,12 @@ export const daysBetween = (fromISO: string, toISO: string) =>
   Math.max(0, Math.round((toDay(toISO) - toDay(fromISO)) / MS_PER_DAY));
 
 // Won is always 100% and Lost 0%; open stages use the override if set.
-export const effectiveProbability = (deal: Pick<Valued, 'stage' | 'probability'>) =>
-  isOpenStage(deal.stage) && deal.probability != null ? deal.probability : STAGE_PROBABILITY[deal.stage];
+export const effectiveProbability = (deal: Pick<Valued, 'pipeline' | 'stage' | 'probability'>) =>
+  isOpenStage(deal.stage) && deal.probability != null ? deal.probability : stageProbability(deal.pipeline ?? 'GENERAL', deal.stage);
+
+// FA: SAGASIA's commission is its share of the project fee. Null until both are known.
+export const faCommission = (fee: number | null | undefined, percent: number | null | undefined) =>
+  fee == null || percent == null ? null : (fee * percent) / 100;
 
 // Final value once won, otherwise the estimate.
 export const dealValue = (deal: Valued) =>
@@ -83,6 +92,8 @@ export const summarize = (
       : null,
     staleCount: open.filter((d) => isStale(d, today)).length,
     closedWithinDays: withinDays,
+    unpricedCount: open.filter((d) => d.pipeline === 'FA' && faCommission(d.projectFee, d.commissionPercent) == null).length,
+    openProjectValue: round(open.reduce((sum, d) => sum + (d.projectValue ?? 0), 0)),
   };
 };
 

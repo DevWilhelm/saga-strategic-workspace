@@ -3,10 +3,12 @@ import { mockStore } from '../store';
 import {
   RECORD_STATUSES,
   conflictError,
+  countOf,
   notFoundError,
   paginate,
   parseSort,
   requireLookupManage,
+  stillActiveError,
   validationError,
 } from './lookupHelpers';
 import type { Category } from '../../types/lookup';
@@ -138,5 +140,29 @@ export const categoryHandlers = [
       return validationError([{ field: 'status', message: 'Status must be ACTIVE or INACTIVE' }]);
     }
     return HttpResponse.json(toRecord(replaceCategory(id, { status })));
+  }),
+
+  // DELETE /api/categories/:id (only when inactive and nothing uses it)
+  http.delete('*/api/categories/:id', async ({ params }) => {
+    await delay(300);
+    const denied = requireLookupManage('categories');
+    if (denied) return denied;
+
+    const id = String(params.id);
+    const category = mockStore.categories.find((c) => c.id === id);
+    if (!category) return notFoundError('Category not found');
+    if ((category.status ?? 'ACTIVE') === 'ACTIVE') return stillActiveError(category.name);
+
+    const accounts = mockStore.accounts.filter((a) => a.categoryId === id).length;
+    const subCategories = mockStore.subCategories.filter((s) => s.categoryId === id).length;
+    if (accounts || subCategories) {
+      const uses = [accounts && countOf(accounts, 'account'), subCategories && `${subCategories} sub-categor${subCategories === 1 ? 'y' : 'ies'}`];
+      return conflictError(
+        'id',
+        `${category.name} is used by ${uses.filter(Boolean).join(' and ')}. Deactivate it instead, or remove those first.`
+      );
+    }
+    mockStore.categories = mockStore.categories.filter((c) => c.id !== id);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

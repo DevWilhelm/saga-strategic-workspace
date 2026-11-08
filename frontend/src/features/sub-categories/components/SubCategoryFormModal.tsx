@@ -102,7 +102,7 @@ export const SubCategoryFormModal: React.FC<SubCategoryFormModalProps> = ({
       description={
         isEdit
           ? `Changes apply everywhere ${subCategory.name} is used.`
-          : 'Sub-categories narrow down a category, e.g. Hospitals / Providers › Listed hospital groups.'
+          : 'Sub-categories narrow down a category, e.g. Regional Conglomerate › Listed group.'
       }
       onClose={onClose}
       busy={save.isPending}
@@ -160,7 +160,7 @@ export const SubCategoryFormModal: React.FC<SubCategoryFormModalProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Listed hospital groups"
+              placeholder="e.g. Listed group"
               aria-invalid={invalid}
               aria-describedby={describedBy}
               aria-required

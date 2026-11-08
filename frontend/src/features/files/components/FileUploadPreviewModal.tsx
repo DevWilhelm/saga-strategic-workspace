@@ -64,7 +64,7 @@ function getFilePreviewMeta(fileName: string, contentType?: string) {
   }
   return {
     icon: GenericFile,
-    bgColor: 'bg-slate-500/10 text-slate-500 dark:bg-slate-500/20',
+    bgColor: 'bg-slate-500/10 text-slate-500 dark:text-slate-400 dark:bg-slate-500/20',
     label: 'File Asset',
   };
 }

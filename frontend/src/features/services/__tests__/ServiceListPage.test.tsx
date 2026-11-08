@@ -35,7 +35,7 @@ describe('ServiceListPage', () => {
     renderPage();
 
     expect(await screen.findByText('Automotive & Mobility')).toBeInTheDocument();
-    expect(screen.getByText('Showing 1–6 of 6')).toBeInTheDocument();
+    expect(screen.getByText('Showing 1–10 of 10')).toBeInTheDocument();
     const [, firstRow] = screen.getAllByRole('row');
     expect(firstRow).toHaveTextContent('Automotive & Mobility');
     expect(firstRow).toHaveTextContent('Active');

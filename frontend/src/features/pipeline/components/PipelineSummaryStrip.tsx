@@ -1,11 +1,12 @@
 import React from 'react';
 import { AlertTriangle, Scale, Trophy, Wallet } from 'lucide-react';
 import { formatMoney } from '../utils/pipelineMath';
-import { STALE_AFTER_DAYS, type PipelineSummary } from '../../../types/opportunity';
+import { STALE_AFTER_DAYS, type PipelineKind, type PipelineSummary } from '../../../types/opportunity';
 
 interface PipelineSummaryStripProps {
   summary: PipelineSummary | undefined;
   isLoading: boolean;
+  pipeline?: PipelineKind;
 }
 
 interface TileProps {
@@ -36,7 +37,8 @@ const Tile: React.FC<TileProps> = ({ icon: Icon, label, value, detail, tone = 'd
 );
 
 // Pipeline value, forecast, win rate and stale deals, in USD.
-export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summary, isLoading }) => {
+export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summary, isLoading, pipeline = 'GENERAL' }) => {
+  const isFa = pipeline === 'FA';
   if (isLoading || !summary) {
     return (
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
@@ -51,15 +53,21 @@ export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summ
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Tile
         icon={Wallet}
-        label="Open pipeline"
+        label={isFa ? 'Open commission' : 'Open pipeline'}
         value={formatMoney(summary.pipelineValue, true)}
-        detail={`${summary.openCount} open ${summary.openCount === 1 ? 'deal' : 'deals'}`}
+        detail={`${summary.openCount} open ${summary.openCount === 1 ? 'deal' : 'deals'}${
+          isFa && summary.unpricedCount > 0 ? ` · ${summary.unpricedCount} not priced yet` : ''
+        }`}
       />
       <Tile
         icon={Scale}
         label="Weighted forecast"
         value={formatMoney(summary.weightedValue, true)}
-        detail="Each open deal's value × its chance of winning"
+        detail={
+          isFa
+            ? `Commission × chance of winning · ${formatMoney(summary.openProjectValue, true)} project value`
+            : "Each open deal's value × its chance of winning"
+        }
       />
       <Tile
         icon={Trophy}

@@ -19,7 +19,7 @@ const signInAs = (userId: 'usr-ploy' | 'usr-1') => {
 // Resolves with the error details, or null if the call succeeded.
 const failure = (call: Promise<unknown>) => call.then(() => null, (e) => getApiErrorInfo(e));
 
-const newDeal = { businessLineId: 'bl-financial-ma', estimatedValue: 50_000, expectedCloseDate: '2027-01-31' };
+const newDeal = { businessLineId: 'bl-customized', estimatedValue: 50_000, expectedCloseDate: '2027-01-31' };
 
 describe('pipeline deal rules', () => {
   beforeEach(() => {
@@ -45,7 +45,7 @@ describe('pipeline deal rules', () => {
       stage: 'QUALIFIED',
       ownerId: 'usr-1',
       accountId: 'acc-001',
-      name: 'Siam Care – Financial / M&A',
+      name: 'Siam Care – Customized Services',
       effectiveProbability: 20,
       weightedValue: 10_000,
     });
@@ -59,8 +59,8 @@ describe('pipeline deal rules', () => {
     signInAs('usr-1');
     const created = await opportunitiesApi.createOpportunity({ ...newDeal, contactId: 'cnt-003' });
     expect(created).toMatchObject({
-      businessLineId: 'bl-financial-ma',
-      businessLineName: 'Financial / M&A',
+      businessLineId: 'bl-customized',
+      businessLineName: 'Customized Services',
       serviceId: 'srv-healthcare',
       serviceName: 'Healthcare & Life Sciences',
     });
@@ -70,7 +70,8 @@ describe('pipeline deal rules', () => {
     expect(byService.openCount).toBe(2); // opp-001, opp-007
     const byIndustry = await opportunitiesApi.getSummary({ serviceId: 'srv-healthcare' });
     expect(byIndustry.openCount).toBeGreaterThan(0);
-    expect((await opportunitiesApi.getSummary({ businessLineId: 'bl-customized' })).openCount).toBe(0);
+    // Financial / M&A deals are in the FA Pipeline.
+    expect((await opportunitiesApi.getSummary({ businessLineId: 'bl-financial-ma' })).openCount).toBe(0);
   });
 
   it('warns about a second open deal for the same account and service', async () => {

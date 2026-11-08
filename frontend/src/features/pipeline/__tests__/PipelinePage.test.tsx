@@ -71,29 +71,29 @@ describe('PipelinePage', () => {
   it('moves a deal between open stages from its menu', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await findFirstCard('Harbor Capital – Operational Transformation');
+    const card = await findFirstCard('Victoria Harbour Capital – Operational Transformation');
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'PROPOSAL');
 
-    expect(await screen.findByText('Harbor Capital – Operational Transformation moved to Proposal.')).toBeInTheDocument();
+    expect(await screen.findByText('Victoria Harbour Capital – Operational Transformation moved to Proposal.')).toBeInTheDocument();
     expect(
-      await within(column(/^Proposal: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Operational Transformation' })
+      await within(column(/^Proposal: 3 deals/)).findByRole('article', { name: 'Victoria Harbour Capital – Operational Transformation' })
     ).toBeInTheDocument();
   });
 
   it('asks for the final value before marking a deal won', async () => {
     const user = userEvent.setup();
     renderPage();
-    const card = await findFirstCard('Harbor Capital – Strategy & Growth');
+    const card = await findFirstCard('Victoria Harbour Capital – Strategy & Growth');
 
     await user.selectOptions(within(card).getByLabelText(/Move .* to stage/), 'WON');
     const dialog = await screen.findByRole('dialog', { name: 'Mark deal as won' });
     expect(within(dialog).getByLabelText(/Final value \(USD\)/)).toHaveValue(85000);
     await user.click(within(dialog).getByRole('button', { name: 'Mark won' }));
 
-    expect(await screen.findByText('Harbor Capital – Strategy & Growth won: $85,000.')).toBeInTheDocument();
+    expect(await screen.findByText('Victoria Harbour Capital – Strategy & Growth won: $85,000.')).toBeInTheDocument();
     expect(
-      await within(column(/^Won: 3 deals/)).findByRole('article', { name: 'Harbor Capital – Strategy & Growth' })
+      await within(column(/^Won: 3 deals/)).findByRole('article', { name: 'Victoria Harbour Capital – Strategy & Growth' })
     ).toBeInTheDocument();
   });
 
@@ -102,7 +102,7 @@ describe('PipelinePage', () => {
     signInAs('usr-1');
     renderPage();
 
-    expect(await findFirstCard('Northwind Pharma – Financial / M&A')).toBeInTheDocument();
+    expect(await findFirstCard('Hangang Biopharma – Customized Services')).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Siam Care – Strategy & Growth' })).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText('Whose deals'), 'everyone');

@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Handshake, Pencil, Plus, Power, Search, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Handshake, Pencil, Plus, Power, Search, Trash2, X } from 'lucide-react';
 import { DataTable, type Column } from '../../../components/common/DataTable';
 import { RecordStatusBadge } from '../../../components/common/RecordStatusBadge';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { Button } from '../../../components/common/Button';
 import { ServiceFormModal } from '../components/ServiceFormModal';
-import { useServices, useSetServiceStatus } from '../hooks/useServices';
+import { useServices, useDeleteService, useSetServiceStatus } from '../hooks/useServices';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { getApiErrorInfo } from '../../../api/errors';
 import { toPageMeta, type RecordStatus, type SortState } from '../../../types/common';
@@ -22,6 +22,7 @@ export const ServiceListPage: React.FC = () => {
   const [page, setPage] = useState(0);
   const [form, setForm] = useState<FormState>({ mode: 'closed' });
   const [statusTarget, setStatusTarget] = useState<ServiceRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ServiceRecord | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
@@ -34,6 +35,7 @@ export const ServiceListPage: React.FC = () => {
     sort,
   });
   const setServiceStatus = useSetServiceStatus();
+  const deleteService = useDeleteService();
   const closeStatusDialog = useCallback(() => setStatusTarget(null), []);
 
   useEffect(() => {
@@ -41,6 +43,22 @@ export const ServiceListPage: React.FC = () => {
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    setPageError(null);
+    deleteService.mutate(target.id, {
+      onSuccess: () => {
+        setNotice(`${target.name} was deleted.`);
+        setDeleteTarget(null);
+      },
+      onError: (err) => {
+        setPageError(getApiErrorInfo(err).message);
+        setDeleteTarget(null);
+      },
+    });
+  };
 
   const confirmStatusChange = () => {
     if (!statusTarget) return;
@@ -112,6 +130,17 @@ export const ServiceListPage: React.FC = () => {
           >
             <Power className="h-3.5 w-3.5" />
             {c.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(c)}
+            disabled={c.status === 'ACTIVE'}
+            aria-label={`Delete ${c.name}`}
+            title={c.status === 'ACTIVE' ? 'Deactivate first to delete' : undefined}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--status-overdue-text)] transition hover:bg-[var(--status-overdue-bg)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Delete
           </button>
         </div>
       ),
@@ -239,6 +268,17 @@ export const ServiceListPage: React.FC = () => {
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={!!deleteTarget}
+        title="Delete industry?"
+        message={`${deleteTarget?.name} will be permanently deleted. This only works if nothing is using it. This can't be undone.`}
+        confirmLabel="Delete Industry"
+        isDestructive
+        isLoading={deleteService.isPending}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteTarget(null)}
+      />
 
       <ConfirmDialog
         isOpen={!!statusTarget}

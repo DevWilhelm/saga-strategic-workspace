@@ -12,16 +12,19 @@ import { useUserOptions } from '../../users/hooks/useUsers';
 import { useBusinessLineOptions } from '../../business-lines/hooks/useBusinessLineOptions';
 import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
 import { useCreateOpportunity, useStageHistory, useUpdateOpportunity } from '../hooks/usePipeline';
-import { formatMoney } from '../utils/pipelineMath';
+import { faCommission, formatMoney } from '../utils/pipelineMath';
 import { addDaysISO, formatISODate, isISODate, todayISO } from '../../../utils/dates';
 import {
   LOST_REASON_LABELS,
   OPPORTUNITY_NAME_MAX,
   OPPORTUNITY_NOTE_MAX,
+  FA_STAGES,
   STAGE_LABELS,
-  STAGE_PROBABILITY,
   isOpenStage,
+  stageProbability,
   type Opportunity,
+  type OpportunityStage,
+  type PipelineKind,
 } from '../../../types/opportunity';
 
 export interface FixedContact {
@@ -35,11 +38,13 @@ interface OpportunityFormModalProps {
   deal: Opportunity | null;
   // Create from a contact page: the contact is fixed.
   fixedContact?: FixedContact;
+  // Which pipeline a new deal goes in. An existing deal stays in its own.
+  pipeline?: PipelineKind;
   onClose: () => void;
   onSaved: (deal: Opportunity, mode: 'created' | 'updated') => void;
 }
 
-const FIELDS = ['contactId', 'businessLineId', 'name', 'estimatedValue', 'expectedCloseDate', 'probability', 'ownerId', 'note'] as const;
+const FIELDS = ['contactId', 'businessLineId', 'name', 'projectValue', 'projectFee', 'commissionPercent', 'estimatedValue', 'expectedCloseDate', 'probability', 'ownerId', 'note'] as const;
 type Field = (typeof FIELDS)[number];
 type FieldErrors = Partial<Record<Field, string>>;
 
@@ -47,6 +52,10 @@ interface FormValues {
   contactId: string;
   businessLineId: string;
   name: string;
+  startStage: OpportunityStage;
+  projectValue: string;
+  projectFee: string;
+  commissionPercent: string;
   estimatedValue: string;
   expectedCloseDate: string;
   probability: string;
@@ -54,16 +63,29 @@ interface FormValues {
   note: string;
 }
 
-const validate = (v: FormValues, lockedToNote: boolean): FieldErrors => {
+const optionalNumber = (text: string) => (text.trim() === '' ? null : Number(text));
+
+const validate = (v: FormValues, lockedToNote: boolean, isFa: boolean): FieldErrors => {
   const errors: FieldErrors = {};
   if (v.note.trim().length > OPPORTUNITY_NOTE_MAX) errors.note = `Keep the note to ${OPPORTUNITY_NOTE_MAX} characters or fewer.`;
   if (lockedToNote) return errors;
-  if (!v.contactId) errors.contactId = 'Choose an interviewed contact.';
-  if (!v.businessLineId) errors.businessLineId = 'Choose the service they would buy.';
+  if (!v.contactId) errors.contactId = isFa ? 'Choose a contact.' : 'Choose an interviewed contact.';
+  if (!isFa && !v.businessLineId) errors.businessLineId = 'Choose the service they would buy.';
   if (v.name.trim().length > OPPORTUNITY_NAME_MAX) errors.name = `Keep the name to ${OPPORTUNITY_NAME_MAX} characters or fewer.`;
-  const value = Number(v.estimatedValue);
-  if (!v.estimatedValue || !Number.isFinite(value) || value <= 0) errors.estimatedValue = 'Enter an estimated value above zero.';
-  if (!isISODate(v.expectedCloseDate)) errors.expectedCloseDate = 'Choose when you expect it to close.';
+  if (isFa) {
+    // Everything about the money is optional: an early deal may be just a contact.
+    const projectValue = optionalNumber(v.projectValue);
+    if (projectValue != null && !(projectValue > 0)) errors.projectValue = 'Enter a project value above zero, or leave it empty.';
+    const fee = optionalNumber(v.projectFee);
+    if (fee != null && !(fee > 0)) errors.projectFee = 'Enter a project fee above zero, or leave it empty.';
+    const share = optionalNumber(v.commissionPercent);
+    if (share != null && !(share > 0 && share <= 100)) errors.commissionPercent = 'Enter a share from 0 to 100, or leave it empty.';
+    if (v.expectedCloseDate && !isISODate(v.expectedCloseDate)) errors.expectedCloseDate = 'Choose a valid date, or leave it empty.';
+  } else {
+    const value = Number(v.estimatedValue);
+    if (!v.estimatedValue || !Number.isFinite(value) || value <= 0) errors.estimatedValue = 'Enter an estimated value above zero.';
+    if (!isISODate(v.expectedCloseDate)) errors.expectedCloseDate = 'Choose when you expect it to close.';
+  }
   if (v.probability) {
     const p = Number(v.probability);
     if (!Number.isInteger(p) || p < 0 || p > 100) errors.probability = 'Enter a whole number from 0 to 100, or leave it empty.';
@@ -72,8 +94,9 @@ const validate = (v: FormValues, lockedToNote: boolean): FieldErrors => {
   return errors;
 };
 
-export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal, fixedContact, onClose, onSaved }) => {
+export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal, fixedContact, pipeline = 'GENERAL', onClose, onSaved }) => {
   const isEdit = !!deal;
+  const isFa = (deal?.pipeline ?? pipeline) === 'FA';
   const locked = !!deal && !isOpenStage(deal.stage); // Won/Lost: only the note changes
   const { user, role } = useAuth();
   const canAssign = role === 'SUPER_ADMIN' || role === 'ADMIN';
@@ -81,8 +104,12 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     contactId: deal?.contactId ?? fixedContact?.id ?? '',
     businessLineId: deal?.businessLineId ?? '',
     name: deal?.name ?? '',
+    startStage: 'OUTREACH',
+    projectValue: deal?.projectValue != null ? String(deal.projectValue) : '',
+    projectFee: deal?.projectFee != null ? String(deal.projectFee) : '',
+    commissionPercent: deal?.commissionPercent != null ? String(deal.commissionPercent) : '',
     estimatedValue: deal ? String(deal.estimatedValue) : '',
-    expectedCloseDate: deal?.expectedCloseDate ?? addDaysISO(todayISO(), 60),
+    expectedCloseDate: deal ? (deal.expectedCloseDate ?? '') : isFa ? '' : addDaysISO(todayISO(), 60),
     probability: deal?.probability != null ? String(deal.probability) : '',
     ownerId: deal?.ownerId ?? '',
     note: deal?.note ?? '',
@@ -106,16 +133,21 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
     if (field === 'businessLineId' || field === 'contactId') setDuplicateWarning(null);
   };
 
-  // Interviewed, open contacts this user may add deals for.
+  // Open contacts on active accounts this user may add deals for: interviewed ones,
+  // or any in the FA Pipeline.
   const eligibleContacts = (contacts.data ?? []).filter(
-    (c) => c.stage === 'INTERVIEWED' && canManageOpportunity({ ownerId: c.ownerId, ownerManagerId: c.ownerManagerId }, user)
+    (c) => c.companyStatus !== 'INACTIVE' && (isFa || c.stage === 'INTERVIEWED') && canManageOpportunity({ ownerId: c.ownerId, ownerManagerId: c.ownerManagerId }, user)
   );
   const selectedContact = (contacts.data ?? []).find((c) => c.id === values.contactId);
   // A new deal goes to the contact's owner unless an Admin picks someone else.
   const ownerId = values.ownerId || deal?.ownerId || selectedContact?.ownerId || user?.id || '';
 
   const valueNumber = Number(values.estimatedValue);
-  const stageForChance = deal?.stage ?? 'QUALIFIED';
+  const stageForChance = deal?.stage ?? (isFa ? values.startStage : 'QUALIFIED');
+  const chancePipeline: PipelineKind = isFa ? 'FA' : 'GENERAL';
+  const previewCommission = faCommission(optionalNumber(values.projectFee), optionalNumber(values.commissionPercent));
+  // Financial / M&A deals belong in the FA Pipeline, so it isn't offered here.
+  const serviceOptions = (services.data ?? []).filter((s) => !s.usesFaPipeline);
 
   const applyServerErrors = (error: Error) => {
     const apiError = getApiErrorInfo(error);
@@ -134,18 +166,30 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
 
   const submit = (allowDuplicate = false) => {
     setFormError(null);
-    const errors = validate({ ...values, ownerId }, locked);
+    const errors = validate({ ...values, ownerId }, locked, isFa);
     setFieldErrors(errors);
     if (FIELDS.some((f) => errors[f])) return;
 
     const note = values.note.trim() || null;
+    const faFields = {
+      name: values.name.trim() || null,
+      projectValue: optionalNumber(values.projectValue),
+      projectFee: optionalNumber(values.projectFee),
+      commissionPercent: optionalNumber(values.commissionPercent),
+      expectedCloseDate: values.expectedCloseDate || null,
+      probability: values.probability ? Number(values.probability) : null,
+      ownerId,
+      note,
+    };
     if (deal) {
       update.mutate(
         {
           id: deal.id,
           input: locked
             ? { note }
-            : {
+            : isFa
+              ? faFields
+              : {
                 businessLineId: values.businessLineId,
                 name: values.name.trim() || null,
                 estimatedValue: valueNumber,
@@ -160,7 +204,9 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
       return;
     }
     create.mutate(
-      {
+      isFa
+        ? { contactId: values.contactId, pipeline: 'FA', stage: values.startStage, ...faFields, allowDuplicate }
+        : {
         contactId: values.contactId,
         businessLineId: values.businessLineId,
         name: values.name.trim() || null,
@@ -184,11 +230,13 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
   return (
     <Modal
       open
-      title={isEdit ? (locked ? 'Deal details' : 'Edit deal') : 'Add deal to pipeline'}
+      title={isEdit ? (locked ? 'Deal details' : 'Edit deal') : isFa ? 'Add FA deal' : 'Add deal to pipeline'}
       description={
         isEdit
           ? deal.name
-          : 'A deal is one service you are selling to an account, through an interviewed contact. It starts in Qualified.'
+          : isFa
+            ? 'A contact is enough to start. Add the project, fee and share when you know them.'
+            : 'A deal is one service you are selling to an account, through an interviewed contact. It starts in Qualified.'
       }
       onClose={onClose}
       busy={saving}
@@ -218,6 +266,11 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                 <StageBadge stage={deal.stage} />
                 <span className="font-semibold tabular-nums">{formatMoney(deal.value)}</span>
               </div>
+              {isFa && deal.projectFee != null && deal.commissionPercent != null && (
+                <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                  Fee {formatMoney(deal.projectFee)} × {deal.commissionPercent}%
+                </p>
+              )}
               <p className="text-xs text-[var(--text-secondary)]">
                 {deal.stage === 'WON' ? 'Signed' : 'Lost'} {formatISODate(deal.closedDate)}
                 {deal.lostReason && ` · ${LOST_REASON_LABELS[deal.lostReason]}`} · {deal.businessLineName} · {deal.ownerName}
@@ -231,7 +284,13 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
               <FieldShell
                 label="Contact"
                 required
-                hint={contactLabel ? 'A deal stays with its contact.' : 'Only interviewed contacts you manage are listed.'}
+                hint={
+                  contactLabel
+                    ? 'A deal stays with its contact.'
+                    : isFa
+                      ? 'Open contacts you manage, on active accounts, are listed.'
+                      : 'Only interviewed contacts you manage, on active accounts, are listed.'
+                }
                 error={fieldErrors.contactId}
               >
                 {({ inputId, describedBy, invalid }) =>
@@ -248,7 +307,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                       aria-required
                       className={`${fieldClass(invalid)} cursor-pointer`}
                     >
-                      <option value="">{contacts.isLoading ? 'Loading contacts…' : 'Choose an interviewed contact'}</option>
+                      <option value="">{contacts.isLoading ? 'Loading contacts…' : isFa ? 'Choose a contact' : 'Choose an interviewed contact'}</option>
                       {eligibleContacts.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.companyName ? `${c.name} · ${c.companyName}` : c.name}
@@ -259,6 +318,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                 }
               </FieldShell>
 
+              {!isFa && (
               <FieldShell label="Service" required error={fieldErrors.businessLineId}>
                 {({ inputId, describedBy, invalid }) => (
                   <select
@@ -272,17 +332,18 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                     className={`${fieldClass(invalid)} cursor-pointer`}
                   >
                     <option value="">{services.isLoading ? 'Loading services…' : 'Choose a service'}</option>
-                    {(services.data ?? []).map((s) => (
+                    {serviceOptions.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
                     ))}
-                    {deal && !(services.data ?? []).some((s) => s.id === deal.businessLineId) && (
+                    {deal && !serviceOptions.some((s) => s.id === deal.businessLineId) && (
                       <option value={deal.businessLineId}>{deal.businessLineName}</option>
                     )}
                   </select>
                 )}
               </FieldShell>
+              )}
 
               {duplicateWarning && (
                 <div
@@ -301,7 +362,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
 
               <FieldShell
                 label="Deal name"
-                hint="Optional. Leave empty to use “Account – Service”."
+                hint={isFa ? 'Optional. For example, “Siam Care – Clinic Acquisition”.' : 'Optional. Leave empty to use “Account – Service”.'}
                 error={fieldErrors.name}
                 count={{ value: values.name.trim().length, max: OPPORTUNITY_NAME_MAX }}
               >
@@ -319,26 +380,106 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
               </FieldShell>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <FieldShell label="Estimated value (USD)" required error={fieldErrors.estimatedValue}>
-                  {({ inputId, describedBy, invalid }) => (
-                    <input
-                      id={inputId}
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      step="any"
-                      value={values.estimatedValue}
-                      onChange={set('estimatedValue')}
-                      placeholder="e.g. 45000"
-                      aria-invalid={invalid}
-                      aria-describedby={describedBy}
-                      aria-required
-                      className={fieldClass(invalid)}
-                    />
-                  )}
-                </FieldShell>
+                {isFa ? (
+                  <>
+                    {!isEdit && (
+                      <FieldShell label="Start at">
+                        {({ inputId, describedBy }) => (
+                          <select
+                            id={inputId}
+                            value={values.startStage}
+                            onChange={set('startStage')}
+                            aria-describedby={describedBy}
+                            className={`${fieldClass(false)} cursor-pointer`}
+                          >
+                            {FA_STAGES.filter(isOpenStage).map((s) => (
+                              <option key={s} value={s}>
+                                {STAGE_LABELS[s]}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </FieldShell>
+                    )}
+                    <FieldShell label="Project value (USD)" hint="For information. Not counted as income." error={fieldErrors.projectValue}>
+                      {({ inputId, describedBy, invalid }) => (
+                        <input
+                          id={inputId}
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={values.projectValue}
+                          onChange={set('projectValue')}
+                          placeholder="e.g. 5000000"
+                          aria-invalid={invalid}
+                          aria-describedby={describedBy}
+                          className={fieldClass(invalid)}
+                        />
+                      )}
+                    </FieldShell>
+                    <FieldShell label="Project fee (USD)" error={fieldErrors.projectFee}>
+                      {({ inputId, describedBy, invalid }) => (
+                        <input
+                          id={inputId}
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={values.projectFee}
+                          onChange={set('projectFee')}
+                          placeholder="e.g. 100000"
+                          aria-invalid={invalid}
+                          aria-describedby={describedBy}
+                          className={fieldClass(invalid)}
+                        />
+                      )}
+                    </FieldShell>
+                    <FieldShell
+                      label="SAGASIA share (%)"
+                      hint={previewCommission != null ? `Commission: ${formatMoney(previewCommission)}.` : 'Not priced yet.'}
+                      error={fieldErrors.commissionPercent}
+                    >
+                      {({ inputId, describedBy, invalid }) => (
+                        <input
+                          id={inputId}
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          max={100}
+                          step="any"
+                          value={values.commissionPercent}
+                          onChange={set('commissionPercent')}
+                          placeholder="e.g. 20"
+                          aria-invalid={invalid}
+                          aria-describedby={describedBy}
+                          className={fieldClass(invalid)}
+                        />
+                      )}
+                    </FieldShell>
+                  </>
+                ) : (
+                  <FieldShell label="Estimated value (USD)" required error={fieldErrors.estimatedValue}>
+                    {({ inputId, describedBy, invalid }) => (
+                      <input
+                        id={inputId}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        value={values.estimatedValue}
+                        onChange={set('estimatedValue')}
+                        placeholder="e.g. 45000"
+                        aria-invalid={invalid}
+                        aria-describedby={describedBy}
+                        aria-required
+                        className={fieldClass(invalid)}
+                      />
+                    )}
+                  </FieldShell>
+                )}
 
-                <FieldShell label="Expected close date" required error={fieldErrors.expectedCloseDate}>
+                <FieldShell label="Expected close date" required={!isFa} error={fieldErrors.expectedCloseDate}>
                   {({ inputId, describedBy, invalid }) => (
                     <input
                       id={inputId}
@@ -347,7 +488,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                       onChange={set('expectedCloseDate')}
                       aria-invalid={invalid}
                       aria-describedby={describedBy}
-                      aria-required
+                      aria-required={!isFa}
                       className={fieldClass(invalid)}
                     />
                   )}
@@ -355,7 +496,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
 
                 <FieldShell
                   label="Chance of winning (%)"
-                  hint={`Optional. Empty uses the ${STAGE_LABELS[stageForChance]} default, ${STAGE_PROBABILITY[stageForChance]}%.`}
+                  hint={`Optional. Empty uses the ${STAGE_LABELS[stageForChance]} default, ${stageProbability(chancePipeline, stageForChance)}%.`}
                   error={fieldErrors.probability}
                 >
                   {({ inputId, describedBy, invalid }) => (
@@ -367,7 +508,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
                       max={100}
                       value={values.probability}
                       onChange={set('probability')}
-                      placeholder={String(STAGE_PROBABILITY[stageForChance])}
+                      placeholder={String(stageProbability(chancePipeline, stageForChance))}
                       aria-invalid={invalid}
                       aria-describedby={describedBy}
                       className={fieldClass(invalid)}
@@ -457,7 +598,7 @@ export const OpportunityFormModal: React.FC<OpportunityFormModalProps> = ({ deal
             Cancel
           </Button>
           <Button type="submit" loading={saving}>
-            {isEdit ? 'Save changes' : 'Add to pipeline'}
+            {isEdit ? 'Save changes' : isFa ? 'Add FA deal' : 'Add to pipeline'}
           </Button>
         </div>
       </form>

@@ -34,6 +34,7 @@ export interface ContactOption {
   name: string;
   companyId: string | null;
   companyName: string | null;
+  companyStatus?: 'ACTIVE' | 'INACTIVE'; // no deals on an inactive account
   stage: ContactStage; // only INTERVIEWED contacts can start a pipeline deal
   ownerId: string;
   ownerManagerId: string | null;

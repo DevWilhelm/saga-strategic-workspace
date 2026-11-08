@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { AlertCircle, Plus } from 'lucide-react';
 import {
   useBusinessLines,
   useCreateBusinessLine,
+  useDeleteBusinessLine,
   useUpdateBusinessLine,
   useToggleBusinessLineStatus,
 } from '../hooks/useBusinessLines';
@@ -15,6 +16,7 @@ import { BusinessLineModalDialog } from '../components/BusinessLineModalDialog';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { LoadingSkeleton, EmptyState, ErrorState } from '../../../components/common/WidgetState';
 import { usePermissions } from '../../../lib/permissions';
+import { getApiErrorInfo } from '../../../api/errors';
 
 export const BusinessLineListPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -24,6 +26,9 @@ export const BusinessLineListPage: React.FC = () => {
   // Modal Dialog state (Create / Edit)
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [editingLine, setEditingLine] = useState<BusinessLineListItem | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<BusinessLineListItem | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Status toggle confirm dialog state
   const [statusConfirmTarget, setStatusConfirmTarget] = useState<BusinessLineListItem | null>(null);
@@ -41,6 +46,7 @@ export const BusinessLineListPage: React.FC = () => {
   // Mutations
   const createMutation = useCreateBusinessLine();
   const updateMutation = useUpdateBusinessLine();
+  const deleteMutation = useDeleteBusinessLine();
   const toggleStatusMutation = useToggleBusinessLineStatus();
 
   // Parse filters from URL query parameters
@@ -119,6 +125,19 @@ export const BusinessLineListPage: React.FC = () => {
     }
   };
 
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id);
+      setActionFeedback(`Service "${deleteTarget.name}" was deleted.`);
+    } catch (err) {
+      setDeleteError(getApiErrorInfo(err).message);
+    } finally {
+      setDeleteTarget(null);
+    }
+  };
+
   // Status toggle confirmation
   const handleInitiateToggleStatus = (line: BusinessLineListItem) => {
     setStatusConfirmTarget(line);
@@ -126,6 +145,7 @@ export const BusinessLineListPage: React.FC = () => {
 
   const handleConfirmToggleStatus = async () => {
     if (!statusConfirmTarget) return;
+    setDeleteError(null);
 
     try {
       await toggleStatusMutation.mutateAsync(statusConfirmTarget.id);
@@ -141,6 +161,16 @@ export const BusinessLineListPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      {deleteError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg bg-[var(--status-overdue-bg)] px-4 py-2.5 text-sm font-medium text-[var(--status-overdue-text)]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{deleteError}</span>
+        </div>
+      )}
+
       {/* Toast Feedback Banner */}
       {actionFeedback && (
         <div
@@ -239,6 +269,7 @@ export const BusinessLineListPage: React.FC = () => {
           onSortChange={(newSort) => updateFilters({ sort: newSort, page: 0 })}
           onEdit={handleOpenEdit}
           onToggleStatus={handleInitiateToggleStatus}
+          onDelete={setDeleteTarget}
         />
       )}
 
@@ -252,6 +283,17 @@ export const BusinessLineListPage: React.FC = () => {
           setEditingLine(null);
         }}
         onSubmit={handleSaveForm}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title="Delete service?"
+        message={`${deleteTarget?.name} will be permanently deleted. This only works if nothing is using it. This can't be undone.`}
+        confirmLabel="Delete Service"
+        isDestructive
+        isLoading={deleteMutation.isPending}
+        onConfirm={confirmDelete}
+        onClose={() => setDeleteTarget(null)}
       />
 
       {/* Confirm Status Toggle Dialog (Activate / Deactivate) */}

@@ -46,6 +46,14 @@ export const useSaveCategory = () => {
   });
 };
 
+export const useDeleteCategory = () => {
+  const invalidate = useInvalidateCategoryData();
+  return useMutation<void, Error, string>({
+    mutationFn: categoriesApi.deleteCategory,
+    onSuccess: invalidate,
+  });
+};
+
 export const useSetCategoryStatus = () => {
   const invalidate = useInvalidateCategoryData();
   return useMutation<CategoryRecord, Error, { id: string; status: RecordStatus }>({

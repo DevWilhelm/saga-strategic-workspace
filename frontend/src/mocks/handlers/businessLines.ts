@@ -1,5 +1,7 @@
 import { http, HttpResponse, delay } from 'msw';
 import { mockStore } from '../store';
+import { conflictError, countOf, stillActiveError } from './lookupHelpers';
+import { pipelineStore } from './opportunities';
 import type {
   BusinessLineListItem,
   BusinessLineOption,
@@ -110,6 +112,7 @@ export const businessLineHandlers = [
         id: bl.id,
         name: bl.name,
         hasDealSide: bl.hasDealSide,
+        usesFaPipeline: bl.usesFaPipeline,
       }));
 
     return HttpResponse.json(activeLines);
@@ -355,5 +358,39 @@ export const businessLineHandlers = [
 
     mockStore.businessLines[index] = updatedLine;
     return HttpResponse.json(updatedLine, { status: 200 });
+  }),
+
+  // DELETE /api/business-lines/:id (only when inactive and no account or deal uses it)
+  http.delete('*/api/business-lines/:id', async ({ params }) => {
+    await delay(200);
+    const currentUser = mockStore.getCurrentMockUser();
+    if (!currentUser.permissions.includes('businessLine.delete')) {
+      return HttpResponse.json(
+        { status: 403, error: 'Forbidden', message: 'You do not have permission to delete services.' },
+        { status: 403 }
+      );
+    }
+
+    const { id } = params;
+    const line = mockStore.businessLines.find((b) => b.id === id);
+    if (!line) {
+      return HttpResponse.json(
+        { status: 404, error: 'Not Found', message: `Service with id '${id}' not found` },
+        { status: 404 }
+      );
+    }
+    if (line.usesFaPipeline) {
+      return conflictError('id', `${line.name} can't be deleted because the FA Pipeline depends on it.`);
+    }
+    if (line.status === 'ACTIVE') return stillActiveError(line.name);
+
+    const accounts = mockStore.accounts.filter((a) => a.businessLineId === id).length;
+    const deals = pipelineStore.deals.filter((d) => d.businessLineId === id).length;
+    if (accounts || deals) {
+      const uses = [accounts && countOf(accounts, 'account'), deals && countOf(deals, 'deal')].filter(Boolean).join(' and ');
+      return conflictError('id', `${line.name} is used by ${uses}. Keep it inactive, or move those first.`);
+    }
+    mockStore.businessLines = mockStore.businessLines.filter((b) => b.id !== id);
+    return new HttpResponse(null, { status: 204 });
   }),
 ];

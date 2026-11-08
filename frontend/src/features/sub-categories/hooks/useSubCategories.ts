@@ -37,6 +37,14 @@ export const useSaveSubCategory = () => {
   });
 };
 
+export const useDeleteSubCategory = () => {
+  const invalidate = useInvalidateSubCategoryData();
+  return useMutation<void, Error, string>({
+    mutationFn: subCategoriesApi.deleteSubCategory,
+    onSuccess: invalidate,
+  });
+};
+
 export const useSetSubCategoryStatus = () => {
   const invalidate = useInvalidateSubCategoryData();
   return useMutation<SubCategoryRecord, Error, { id: string; status: RecordStatus }>({

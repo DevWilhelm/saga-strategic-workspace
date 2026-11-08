@@ -60,6 +60,11 @@ const INITIAL_FILES: FileAsset[] = [
 
 let files: FileAsset[] = [...INITIAL_FILES];
 
+// A deleted account leaves its files in place, no longer linked to it.
+export const unlinkFilesFromAccount = (accountId: string) => {
+  files = files.map((f) => (f.accountId === accountId ? { ...f, accountId: null, accountName: null, contactId: null, contactName: null } : f));
+};
+
 export const fileHandlers = [
   // GET /api/files
   http.get('*/api/files', async ({ request }) => {

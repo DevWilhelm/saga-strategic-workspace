@@ -23,7 +23,7 @@ const renderPage = () =>
 // Options are picked by value: selectOptions compares labels as HTML, so a
 // name with "&" would not match.
 const waitForParentOptions = (container: HTMLElement) =>
-  within(container).findByRole('option', { name: 'Hospitals / Providers' });
+  within(container).findByRole('option', { name: 'Regional Conglomerate' });
 
 describe('SubCategoryListPage', () => {
   beforeEach(() => {
@@ -41,8 +41,8 @@ describe('SubCategoryListPage', () => {
     expect(await screen.findByText('Listed group')).toBeInTheDocument();
     expect(screen.getByText('Showing 1–9 of 9')).toBeInTheDocument();
     const [, firstRow] = screen.getAllByRole('row');
-    expect(firstRow).toHaveTextContent('Listed group');
-    expect(firstRow).toHaveTextContent('Hospitals / Providers');
+    expect(firstRow).toHaveTextContent('Mid-market company');
+    expect(firstRow).toHaveTextContent('Growth Company');
   });
 
   it('filters by parent category', async () => {
@@ -52,11 +52,11 @@ describe('SubCategoryListPage', () => {
 
     const parentFilter = screen.getByLabelText('Filter by parent category');
     await waitForParentOptions(parentFilter);
-    await user.selectOptions(parentFilter, 'cat-pe');
+    await user.selectOptions(parentFilter, 'cat-investor');
 
     expect(await screen.findByText('Showing 1–2 of 2')).toBeInTheDocument();
-    expect(screen.getByText('Buyout / control fund')).toBeInTheDocument();
-    expect(screen.getByText('Growth equity')).toBeInTheDocument();
+    expect(screen.getByText('Family office')).toBeInTheDocument();
+    expect(screen.getByText('Private equity fund')).toBeInTheDocument();
     expect(screen.queryByText('Listed group')).not.toBeInTheDocument();
   });
 
@@ -75,18 +75,18 @@ describe('SubCategoryListPage', () => {
 
     const parent = within(dialog).getByLabelText(/Parent category/);
     await waitForParentOptions(parent);
-    await user.selectOptions(parent, 'cat-hosp');
+    await user.selectOptions(parent, 'cat-conglomerate');
     await user.type(within(dialog).getByLabelText(/^Name/), 'Listed group');
     await user.click(submit);
     expect(
-      await within(dialog).findByText("Hospitals / Providers already has a sub-category named 'Listed group'.")
+      await within(dialog).findByText("Regional Conglomerate already has a sub-category named 'Listed group'.")
     ).toBeInTheDocument();
 
-    await user.selectOptions(parent, 'cat-medtech');
+    await user.selectOptions(parent, 'cat-growth');
     await user.click(submit);
-    expect(await screen.findByRole('status')).toHaveTextContent('Listed group was added to MedTech & Devices.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Listed group was added to Growth Company.');
     // Same store as GET /api/accounts/lookups, so the account form's dropdown has it.
-    expect(mockStore.subCategories.some((s) => s.name === 'Listed group' && s.categoryId === 'cat-medtech')).toBe(true);
+    expect(mockStore.subCategories.some((s) => s.name === 'Listed group' && s.categoryId === 'cat-growth')).toBe(true);
   });
 
   it('preselects the filtered category when adding', async () => {
@@ -96,29 +96,29 @@ describe('SubCategoryListPage', () => {
 
     const parentFilter = screen.getByLabelText('Filter by parent category');
     await waitForParentOptions(parentFilter);
-    await user.selectOptions(parentFilter, 'cat-pharma');
+    await user.selectOptions(parentFilter, 'cat-mnc');
     await user.click(screen.getByRole('button', { name: 'Add sub-category' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Add sub-category' });
     await waitFor(() =>
-      expect(within(dialog).getByLabelText(/Parent category/)).toHaveDisplayValue('Pharmaceuticals & Biotech')
+      expect(within(dialog).getByLabelText(/Parent category/)).toHaveDisplayValue('Multinational Corporation')
     );
   });
 
   it('will not activate a sub-category whose category is inactive', async () => {
-    mockStore.categories = mockStore.categories.map((c) => (c.id === 'cat-pe' ? { ...c, status: 'INACTIVE' } : c));
+    mockStore.categories = mockStore.categories.map((c) => (c.id === 'cat-investor' ? { ...c, status: 'INACTIVE' } : c));
     mockStore.subCategories = mockStore.subCategories.map((s) =>
-      s.id === 'sub-pe-growth' ? { ...s, status: 'INACTIVE' } : s
+      s.id === 'sub-pe-fund' ? { ...s, status: 'INACTIVE' } : s
     );
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(await screen.findByRole('button', { name: 'Activate Growth equity' }));
+    await user.click(await screen.findByRole('button', { name: 'Activate Private equity fund' }));
     const dialog = screen.getByRole('dialog', { name: 'Activate sub-category?' });
     await user.click(within(dialog).getByRole('button', { name: 'Activate' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Private Equity & Funds is inactive. Activate the category first, or choose an active one.'
+      'Investor is inactive. Activate the category first, or choose an active one.'
     );
   });
 });

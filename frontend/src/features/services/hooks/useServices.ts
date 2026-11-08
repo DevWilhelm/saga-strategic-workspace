@@ -45,6 +45,14 @@ export const useSaveService = () => {
   });
 };
 
+export const useDeleteService = () => {
+  const invalidate = useInvalidateServiceData();
+  return useMutation<void, Error, string>({
+    mutationFn: servicesApi.deleteService,
+    onSuccess: invalidate,
+  });
+};
+
 export const useSetServiceStatus = () => {
   const invalidate = useInvalidateServiceData();
   return useMutation<ServiceRecord, Error, { id: string; status: RecordStatus }>({

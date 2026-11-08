@@ -1,3 +1,4 @@
+import { getApiErrorInfo } from '../../../api/errors';
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -154,7 +155,8 @@ export const ContactDetailPage: React.FC = () => {
       navigate('/contacts');
     } catch (err) {
       console.error('Failed to delete contact:', err);
-      setActionFeedback('Failed to delete contact.');
+      setShowDeleteDialog(false);
+      setActionFeedback(getApiErrorInfo(err).message);
     }
   };
 

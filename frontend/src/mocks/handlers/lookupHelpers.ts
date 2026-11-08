@@ -25,6 +25,13 @@ export const conflictError = (field: string, message: string) =>
     { status: 409 }
   );
 
+// "3 contacts", "1 deal"
+export const countOf = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+// Categories, sub-categories, services and industries are deactivated before deleting.
+export const stillActiveError = (name: string) =>
+  conflictError('status', `${name} is still active. Deactivate it first, then delete it.`);
+
 export const notFoundError = (message: string) =>
   HttpResponse.json({ status: 404, error: 'Not Found', message }, { status: 404 });
 

@@ -16,6 +16,7 @@ import type {
 
 const filterParams = (filters: OpportunityFilters & { closedWithinDays?: number }) => {
   const params = new URLSearchParams();
+  if (filters.pipeline) params.set('pipeline', filters.pipeline);
   if (filters.q?.trim()) params.set('q', filters.q.trim());
   if (filters.ownerId) params.set('ownerId', filters.ownerId);
   if (filters.businessLineId) params.set('businessLineId', filters.businessLineId);
@@ -27,7 +28,7 @@ const filterParams = (filters: OpportunityFilters & { closedWithinDays?: number 
 };
 
 export const opportunitiesApi = {
-  // GET /api/opportunities?q=&stage=&ownerId=&businessLineId=&serviceId=&accountId=&contactId=&closedWithinDays=&page=&size=&sort=
+  // GET /api/opportunities?pipeline=&q=&stage=&ownerId=&businessLineId=&serviceId=&accountId=&contactId=&closedWithinDays=&page=&size=&sort=
   getOpportunities: async ({ stage, page, size, sort, ...filters }: OpportunityListParams): Promise<PageResponse<Opportunity>> => {
     const params = filterParams(filters);
     params.set('page', String(page));
@@ -69,6 +70,11 @@ export const opportunitiesApi = {
   changeStage: async (id: string, payload: ChangeStageDTO): Promise<Opportunity> => {
     const response = await apiClient.post<Opportunity>(`/opportunities/${id}/stage`, payload);
     return response.data;
+  },
+
+  // DELETE /api/opportunities/:id (Won and Lost deals: Admins only)
+  deleteOpportunity: async (id: string): Promise<void> => {
+    await apiClient.delete(`/opportunities/${id}`);
   },
 
   getHistory: async (id: string): Promise<StageHistoryEntry[]> => {

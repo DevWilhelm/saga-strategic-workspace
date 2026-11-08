@@ -107,8 +107,8 @@ describe('FollowUpListPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'Add follow-up' });
     const contact = within(dialog).getByLabelText(/^Contact/);
     await within(contact).findByRole('option', { name: /Thanawat Ratanaporn/ });
-    // Nathalie Dupont belongs to the Super Admin, outside Ploy's team.
-    expect(within(contact).queryByRole('option', { name: /Nathalie Dupont/ })).not.toBeInTheDocument();
+    // Han So-yeon belongs to the Super Admin, outside Ploy's team.
+    expect(within(contact).queryByRole('option', { name: /Han So-yeon/ })).not.toBeInTheDocument();
 
     await user.selectOptions(contact, 'cnt-003');
     await user.type(within(dialog).getByLabelText(/Next action/), 'Book hospital walkthrough');
@@ -130,10 +130,10 @@ describe('FollowUpListPage', () => {
     renderPage();
     await screen.findByText(ployOpen[0].action);
     await user.selectOptions(screen.getByLabelText('Whose follow-ups'), 'everyone');
-    await user.type(screen.getByLabelText('Search follow-ups'), 'Nathalie');
+    await user.type(screen.getByLabelText('Search follow-ups'), 'So-yeon');
 
     // The filtered list can take over a second on a busy machine.
-    const row = await screen.findByRole('row', { name: /Nathalie Dupont/ }, { timeout: 3000 });
+    const row = await screen.findByRole('row', { name: /Han So-yeon/ }, { timeout: 3000 });
     expect(within(row).getByText('View only')).toBeInTheDocument();
   });
 

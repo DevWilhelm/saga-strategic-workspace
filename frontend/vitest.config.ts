@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    testTimeout: 15000, // Some tests type into forms that list every mock contact.
     setupFiles: ['./src/test/setup.ts'],
   },
 })

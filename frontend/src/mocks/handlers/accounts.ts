@@ -1,4 +1,7 @@
 import { http, HttpResponse, delay } from 'msw';
+import { accountDealsOf } from './opportunities';
+import { unlinkFilesFromAccount } from './files';
+import { conflictError, countOf } from './lookupHelpers';
 import { mockStore } from '../store';
 import type {
   Account,
@@ -601,7 +604,7 @@ export const accountHandlers = [
 
     const contacts = mockStore.contacts.filter((c) => c.companyId === account.id);
     const notes = mockStore.notes.filter((n) => n.accountId === account.id);
-    const deals = mockStore.deals.filter((d) => d.accountId === account.id);
+    const deals = accountDealsOf(account.id);
 
     // Compute nextAction: earliest upcoming or overdue follow-up
     const contactIds = contacts.map((c) => c.id);
@@ -715,7 +718,7 @@ export const accountHandlers = [
       stage: body.stage || 'INTERVIEWED',
       businessLineId: blEntity!.id,
       businessLine: { id: blEntity!.id, name: blEntity!.name, hasDealSide: blEntity!.hasDealSide },
-      country: body.country?.trim() || 'United States',
+      country: body.country?.trim() || 'Thailand',
       websiteUrl: body.websiteUrl?.trim() || null,
       categoryId: body.categoryId,
       subCategoryId: body.subCategoryId || null,
@@ -885,11 +888,37 @@ export const accountHandlers = [
     return HttpResponse.json(newNote, { status: 201 });
   }),
 
+  // DELETE /api/accounts/:id (account.delete; only when it has no contacts or deals)
+  http.delete('*/api/accounts/:id', async ({ params }) => {
+    await delay(250);
+    const id = String(params.id);
+    const account = mockStore.accounts.find((a) => a.id === id);
+    if (!account) {
+      return HttpResponse.json({ status: 404, error: 'Not Found', message: 'Account not found' }, { status: 404 });
+    }
+    if (!mockStore.getCurrentMockUser().permissions.includes('account.delete')) {
+      return HttpResponse.json(
+        { status: 403, error: 'Forbidden', message: 'You do not have permission to delete accounts.' },
+        { status: 403 }
+      );
+    }
+    const contacts = mockStore.contacts.filter((c) => c.companyId === id).length;
+    const deals = accountDealsOf(id).length;
+    if (contacts || deals) {
+      const uses = [contacts && countOf(contacts, 'contact'), deals && countOf(deals, 'deal')].filter(Boolean).join(' and ');
+      return conflictError('id', `${account.name} still has ${uses}. Delete those first, or deactivate this account instead.`);
+    }
+    mockStore.accounts = mockStore.accounts.filter((a) => a.id !== id);
+    mockStore.notes = mockStore.notes.filter((n) => n.accountId !== id);
+    unlinkFilesFromAccount(id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // 6. GET /api/accounts/:id/deals
   http.get('*/api/accounts/:id/deals', async ({ params }) => {
     await delay(120);
     const { id } = params;
-    const deals = mockStore.deals.filter((d) => d.accountId === id);
+    const deals = accountDealsOf(id as string);
     return HttpResponse.json(deals);
   }),
 ];

@@ -31,6 +31,11 @@ export const categoriesApi = {
     return response.data;
   },
 
+  // DELETE /api/categories/:id (lookup.manage; 409 while anything uses it)
+  deleteCategory: async (id: string): Promise<void> => {
+    await apiClient.delete(`/categories/${id}`);
+  },
+
   // PATCH /api/categories/:id/status (lookup.manage)
   updateCategoryStatus: async (id: string, status: CategoryInput['status']): Promise<CategoryRecord> => {
     const response = await apiClient.patch<CategoryRecord>(`/categories/${id}/status`, { status });
