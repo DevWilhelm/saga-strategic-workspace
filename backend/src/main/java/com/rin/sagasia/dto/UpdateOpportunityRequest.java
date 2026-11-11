@@ -27,6 +27,12 @@ public record UpdateOpportunityRequest(
 
         LocalDate expectedCloseDate,
 
+        BigDecimal projectValue,
+
+        BigDecimal projectFee,
+
+        BigDecimal commissionPercent,
+
         @Min(value = 0, message = "Enter a whole number from 0 to 100, or leave it empty.")
         @Max(value = 100, message = "Enter a whole number from 0 to 100, or leave it empty.")
         Integer probability,
@@ -38,6 +44,7 @@ public record UpdateOpportunityRequest(
 ) {
     public UpdateOpportunityRequest(
             String name,
+            UUID businessLineId,
             UUID serviceId,
             Currency currency,
             BigDecimal estimatedValue,
@@ -46,23 +53,23 @@ public record UpdateOpportunityRequest(
             UUID ownerId,
             String note
     ) {
-        this(name, null, serviceId, currency, estimatedValue, expectedCloseDate, probability, ownerId, note);
+        this(name, businessLineId, serviceId, currency, estimatedValue, expectedCloseDate, null, null, null, probability, ownerId, note);
     }
 
     public UpdateOpportunityRequest(
             String name,
-            UUID businessLineId,
+            UUID serviceId,
+            Currency currency,
             BigDecimal estimatedValue,
             LocalDate expectedCloseDate,
             Integer probability,
             UUID ownerId,
             String note
     ) {
-        this(name, businessLineId, null, null, estimatedValue, expectedCloseDate, probability, ownerId, note);
+        this(name, null, serviceId, currency, estimatedValue, expectedCloseDate, null, null, null, probability, ownerId, note);
     }
 
     public UUID resolvedBusinessLineId() {
         return businessLineId != null ? businessLineId : serviceId;
     }
 }
-

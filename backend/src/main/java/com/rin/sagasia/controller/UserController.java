@@ -3,6 +3,7 @@ package com.rin.sagasia.controller;
 import com.rin.sagasia.dto.*;
 import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.UserStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -134,7 +135,7 @@ public class UserController {
             @PathVariable UUID id,
             @AuthenticationPrincipal UserPrincipal principal) {
         if (principal != null && id.equals(principal.getId())) {
-            throw new com.rin.sagasia.exception.BusinessConflictException("You cannot delete your own account.");
+            throw new BusinessConflictException("You cannot delete your own account.");
         }
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();

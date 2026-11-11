@@ -102,6 +102,7 @@ export const formatMoney = (amount: number, compact = false) =>
   new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
+    minimumFractionDigits: 0,
     maximumFractionDigits: compact ? 1 : 0,
     notation: compact ? 'compact' : 'standard',
   }).format(amount);

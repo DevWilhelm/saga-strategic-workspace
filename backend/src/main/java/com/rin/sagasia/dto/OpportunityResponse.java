@@ -3,6 +3,7 @@ package com.rin.sagasia.dto;
 import com.rin.sagasia.enums.DealSide;
 import com.rin.sagasia.enums.LostReason;
 import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
@@ -12,6 +13,7 @@ import java.util.UUID;
 @Schema(description = "Opportunity pipeline record response")
 public record OpportunityResponse(
         UUID id,
+        PipelineKind pipeline,
         String name,
         UUID accountId,
         String accountName,
@@ -30,6 +32,9 @@ public record OpportunityResponse(
         Integer effectiveProbability,
         BigDecimal estimatedValue,
         BigDecimal finalValue,
+        BigDecimal projectValue,
+        BigDecimal projectFee,
+        BigDecimal commissionPercent,
         BigDecimal value,
         BigDecimal weightedValue,
         LocalDate expectedCloseDate,
@@ -47,5 +52,86 @@ public record OpportunityResponse(
         UUID updatedBy,
         String updatedByName,
         LocalDate updatedDate
-) {}
-
+) {
+    public OpportunityResponse(
+            UUID id,
+            String name,
+            UUID accountId,
+            String accountName,
+            UUID contactId,
+            String contactName,
+            UUID businessLineId,
+            String businessLineName,
+            UUID serviceId,
+            String serviceName,
+            UUID ownerId,
+            String ownerName,
+            UUID ownerManagerId,
+            DealSide dealSide,
+            OpportunityStage stage,
+            Integer probability,
+            Integer effectiveProbability,
+            BigDecimal estimatedValue,
+            BigDecimal finalValue,
+            BigDecimal value,
+            BigDecimal weightedValue,
+            LocalDate expectedCloseDate,
+            LocalDate proposalDate,
+            LocalDate closedDate,
+            LostReason lostReason,
+            LocalDate stageChangedDate,
+            Long daysInStage,
+            Boolean isStale,
+            LocalDate nextFollowUpDate,
+            String note,
+            UUID createdBy,
+            String createdByName,
+            LocalDate createdDate,
+            UUID updatedBy,
+            String updatedByName,
+            LocalDate updatedDate
+    ) {
+        this(
+                id,
+                PipelineKind.GENERAL,
+                name,
+                accountId,
+                accountName,
+                contactId,
+                contactName,
+                businessLineId,
+                businessLineName,
+                serviceId,
+                serviceName,
+                ownerId,
+                ownerName,
+                ownerManagerId,
+                dealSide,
+                stage,
+                probability,
+                effectiveProbability,
+                estimatedValue,
+                finalValue,
+                null,
+                null,
+                null,
+                value,
+                weightedValue,
+                expectedCloseDate,
+                proposalDate,
+                closedDate,
+                lostReason,
+                stageChangedDate,
+                daysInStage,
+                isStale,
+                nextFollowUpDate,
+                note,
+                createdBy,
+                createdByName,
+                createdDate,
+                updatedBy,
+                updatedByName,
+                updatedDate
+        );
+    }
+}

@@ -23,6 +23,9 @@ public record BusinessLineResponse(
         @Schema(description = "Whether deal side is required")
         Boolean hasDealSide,
 
+        @Schema(description = "Whether its deals live in the FA Pipeline")
+        Boolean usesFaPipeline,
+
         @Schema(description = "Number of accounts linked to this business line")
         Long accountCount,
 
@@ -49,5 +52,23 @@ public record BusinessLineResponse(
 
         @Schema(description = "Updated timestamp")
         Instant updatedAt
-) {}
-
+) {
+    public BusinessLineResponse(
+            UUID id,
+            String name,
+            String description,
+            CommonStatus status,
+            Boolean hasDealSide,
+            Long accountCount,
+            String createdBy,
+            String createdByName,
+            String createdDate,
+            String updatedBy,
+            String updatedByName,
+            String updatedDate,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, name, description, status, hasDealSide, false, accountCount, createdBy, createdByName, createdDate, updatedBy, updatedByName, updatedDate, createdAt, updatedAt);
+    }
+}

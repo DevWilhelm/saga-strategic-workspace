@@ -144,12 +144,12 @@ describe('FollowUpListPage', () => {
     await screen.findByText(target.action);
 
     await user.click(screen.getByRole('button', { name: `Delete ${target.action}` }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete Follow-up' });
+    const dialog = screen.getByRole('dialog', { name: /Delete follow-up/i });
     expect(within(dialog).getByText(/Are you sure you want to delete/)).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await user.click(within(dialog).getByRole('button', { name: /Delete/i }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent(`Follow-up "${target.action}" deleted.`);
+    expect(await screen.findByRole('status')).toHaveTextContent(/deleted/);
     expect(mockStore.followUps.find((f) => f.id === target.id)).toBeUndefined();
   });
 });

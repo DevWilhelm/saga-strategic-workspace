@@ -2,6 +2,7 @@ package com.rin.sagasia.service;
 
 import com.rin.sagasia.dto.*;
 import com.rin.sagasia.enums.OpportunityStage;
+import com.rin.sagasia.enums.PipelineKind;
 import com.rin.sagasia.security.UserPrincipal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,7 @@ import java.util.UUID;
 
 public interface OpportunityService {
     Page<OpportunityResponse> getOpportunities(
+            PipelineKind pipeline,
             String q,
             OpportunityStage stage,
             String ownerId,
@@ -25,6 +27,7 @@ public interface OpportunityService {
     );
 
     PipelineBoardResponse getBoard(
+            PipelineKind pipeline,
             String q,
             String ownerId,
             UUID businessLineId,
@@ -36,6 +39,7 @@ public interface OpportunityService {
     );
 
     PipelineSummaryResponse getSummary(
+            PipelineKind pipeline,
             String q,
             String ownerId,
             UUID businessLineId,
@@ -58,10 +62,9 @@ public interface OpportunityService {
 
     void deleteOpportunity(UUID id, UserPrincipal principal);
 
+    BigDecimal getUsdToThbRate();
+
     ExchangeRateResponse getExchangeRate();
 
     ExchangeRateResponse setExchangeRate(UpdateExchangeRateRequest request, UserPrincipal principal);
-
-    BigDecimal getUsdToThbRate();
 }
-

@@ -11,10 +11,14 @@ import com.rin.sagasia.repository.CategoryRepository;
 import com.rin.sagasia.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,7 +48,51 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public Page<CategoryResponse> getAllCategories(Pageable pageable) {
-        return categoryRepository.findAll(pageable).map(this::toCategoryResponse);
+        return getAllCategories(null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CategoryResponse> getAllCategories(String q, CommonStatus status, Pageable pageable) {
+        List<Category> all = categoryRepository.findAll();
+        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
+
+        List<Category> filtered = all.stream()
+                .filter(c -> {
+                    if (status != null && c.getStatus() != status) return false;
+                    if (query != null) {
+                        boolean matchName = c.getName() != null && c.getName().toLowerCase().contains(query);
+                        boolean matchDesc = c.getDescription() != null && c.getDescription().toLowerCase().contains(query);
+                        if (!matchName && !matchDesc) return false;
+                    }
+                    return true;
+                })
+                .toList();
+
+        List<Category> sorted = new ArrayList<>(filtered);
+        if (pageable.getSort().isSorted()) {
+            Sort.Order order = pageable.getSort().iterator().next();
+            Comparator<Category> comp = switch (order.getProperty().toLowerCase()) {
+                case "createdat", "createddate" -> Comparator.comparing(Category::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updatedat", "updateddate" -> Comparator.comparing(Category::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "status" -> Comparator.comparing(c -> c.getStatus() != null ? c.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+                default -> Comparator.comparing(c -> c.getName() != null ? c.getName() : "", String.CASE_INSENSITIVE_ORDER);
+            };
+            if (order.isDescending()) {
+                comp = comp.reversed();
+            }
+            sorted.sort(comp);
+        } else {
+            sorted.sort(Comparator.comparing(c -> c.getName() != null ? c.getName() : "", String.CASE_INSENSITIVE_ORDER));
+        }
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), sorted.size());
+        List<CategoryResponse> pageContent = (start <= end && start < sorted.size())
+                ? sorted.subList(start, end).stream().map(this::toCategoryResponse).toList()
+                : List.of();
+
+        return new PageImpl<>(pageContent, pageable, sorted.size());
     }
 
     @Override

@@ -134,5 +134,22 @@ public class BusinessLineController {
                 principal
         ));
     }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete business line", description = "Deletes an inactive business line with no linked accounts or deals.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Business line deleted successfully"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden"),
+            @ApiResponse(responseCode = "404", description = "Business line not found"),
+            @ApiResponse(responseCode = "409", description = "Conflict - Active, in use, or used by FA Pipeline")
+    })
+    public ResponseEntity<Void> deleteBusinessLine(
+            @Parameter(description = "Business line UUID or identifier", required = true)
+            @PathVariable String id
+    ) {
+        businessLineService.deleteBusinessLine(id);
+        return ResponseEntity.noContent().build();
+    }
 }
 

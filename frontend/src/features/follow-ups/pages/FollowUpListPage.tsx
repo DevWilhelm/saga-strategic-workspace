@@ -87,7 +87,7 @@ export const FollowUpListPage: React.FC = () => {
     deleteFollowUp.mutate(target.id, {
       onSuccess: () => {
         setDeleteTarget(null);
-        setNotice(`Follow-up "${target.action}" deleted.`);
+        setNotice(`Follow-up "${target.action}" was deleted.`);
       },
       onError: (error) => {
         setDeleteTarget(null);
@@ -355,17 +355,6 @@ export const FollowUpListPage: React.FC = () => {
         </div>
       )}
 
-      <ConfirmDialog
-        isOpen={!!deleteTarget}
-        title="Delete Follow-up"
-        message={`Are you sure you want to delete "${deleteTarget?.action}" for ${deleteTarget?.contactName}? This cannot be undone.`}
-        confirmLabel="Delete"
-        isDestructive
-        isLoading={deleteFollowUp.isPending}
-        onConfirm={confirmDelete}
-        onClose={() => setDeleteTarget(null)}
-      />
-
       {form.mode !== 'closed' && (
         <FollowUpFormModal
           key={form.mode === 'edit' ? form.followUp.id : 'new'}
@@ -395,6 +384,18 @@ export const FollowUpListPage: React.FC = () => {
         />
       )}
 
+      {deleteTarget && (
+        <ConfirmDialog
+          isOpen
+          title="Delete follow-up?"
+          message={`Are you sure you want to delete "${deleteTarget.action}" for ${deleteTarget.contactName}? This cannot be undone.`}
+          confirmLabel="Delete Follow-up"
+          isDestructive
+          isLoading={deleteFollowUp.isPending}
+          onConfirm={confirmDelete}
+          onClose={() => setDeleteTarget(null)}
+        />
+      )}
     </div>
   );
 };

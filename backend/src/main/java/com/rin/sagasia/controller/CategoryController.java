@@ -5,6 +5,7 @@ import com.rin.sagasia.dto.CreateCategoryRequest;
 import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.StatusUpdateRequest;
 import com.rin.sagasia.dto.UpdateCategoryRequest;
+import com.rin.sagasia.enums.CommonStatus;
 import com.rin.sagasia.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -70,9 +71,11 @@ public class CategoryController {
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
     public ResponseEntity<Page<CategoryResponse>> getAllCategories(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) CommonStatus status,
             @Parameter(description = "Pagination parameters (e.g. page=0, size=20, sort=name,asc)")
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(categoryService.getAllCategories(pageable));
+        return ResponseEntity.ok(categoryService.getAllCategories(q, status, pageable));
     }
 
     @GetMapping("/{id}")

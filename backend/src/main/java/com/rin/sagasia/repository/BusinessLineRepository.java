@@ -18,6 +18,8 @@ public interface BusinessLineRepository extends JpaRepository<BusinessLine, UUID
 
     Optional<BusinessLine> findByNameIgnoreCase(String name);
 
+    Optional<BusinessLine> findByUsesFaPipelineTrue();
+
     List<BusinessLine> findByStatusOrderByNameAsc(CommonStatus status);
 }
 

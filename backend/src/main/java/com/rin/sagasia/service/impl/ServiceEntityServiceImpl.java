@@ -11,9 +11,13 @@ import com.rin.sagasia.repository.ServiceRepository;
 import com.rin.sagasia.service.ServiceEntityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -43,7 +47,51 @@ public class ServiceEntityServiceImpl implements ServiceEntityService {
     @Override
     @Transactional(readOnly = true)
     public Page<ServiceResponse> getAllServices(Pageable pageable) {
-        return serviceRepository.findAll(pageable).map(this::toServiceResponse);
+        return getAllServices(null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ServiceResponse> getAllServices(String q, CommonStatus status, Pageable pageable) {
+        List<Service> all = serviceRepository.findAll();
+        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
+
+        List<Service> filtered = all.stream()
+                .filter(s -> {
+                    if (status != null && s.getStatus() != status) return false;
+                    if (query != null) {
+                        boolean matchName = s.getName() != null && s.getName().toLowerCase().contains(query);
+                        boolean matchDesc = s.getDescription() != null && s.getDescription().toLowerCase().contains(query);
+                        if (!matchName && !matchDesc) return false;
+                    }
+                    return true;
+                })
+                .toList();
+
+        List<Service> sorted = new ArrayList<>(filtered);
+        if (pageable.getSort().isSorted()) {
+            Sort.Order order = pageable.getSort().iterator().next();
+            Comparator<Service> comp = switch (order.getProperty().toLowerCase()) {
+                case "createdat", "createddate" -> Comparator.comparing(Service::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updatedat", "updateddate" -> Comparator.comparing(Service::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "status" -> Comparator.comparing(s -> s.getStatus() != null ? s.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+                default -> Comparator.comparing(s -> s.getName() != null ? s.getName() : "", String.CASE_INSENSITIVE_ORDER);
+            };
+            if (order.isDescending()) {
+                comp = comp.reversed();
+            }
+            sorted.sort(comp);
+        } else {
+            sorted.sort(Comparator.comparing(s -> s.getName() != null ? s.getName() : "", String.CASE_INSENSITIVE_ORDER));
+        }
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), sorted.size());
+        List<ServiceResponse> pageContent = (start <= end && start < sorted.size())
+                ? sorted.subList(start, end).stream().map(this::toServiceResponse).toList()
+                : List.of();
+
+        return new PageImpl<>(pageContent, pageable, sorted.size());
     }
 
     @Override

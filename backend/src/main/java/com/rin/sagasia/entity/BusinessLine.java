@@ -34,6 +34,10 @@ public class BusinessLine extends BaseEntity {
     @Builder.Default
     private Boolean hasDealSide = false;
 
+    @Column(name = "uses_fa_pipeline", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private Boolean usesFaPipeline = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")
     private User createdByUser;

@@ -14,10 +14,13 @@ import java.util.UUID;
 public interface FileService {
 
     FileResponse uploadFile(MultipartFile file, UserPrincipal principal);
+    FileResponse uploadFile(MultipartFile file, UUID accountId, UUID contactId, UserPrincipal principal);
 
     List<FileResponse> uploadMultipleFiles(List<MultipartFile> files, UserPrincipal principal);
+    List<FileResponse> uploadMultipleFiles(List<MultipartFile> files, UUID accountId, UUID contactId, UserPrincipal principal);
 
     Page<FileResponse> getAllFiles(String search, UUID userId, Pageable pageable);
+    Page<FileResponse> getAllFiles(String search, UUID userId, UUID accountId, Boolean linked, Long minSize, Long maxSize, String modifiedFrom, Pageable pageable);
 
     List<FileResponse> getMyFiles(UserPrincipal principal);
 

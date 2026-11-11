@@ -26,5 +26,6 @@ public interface BusinessLineService {
     BusinessLineResponse updateBusinessLine(String id, UpdateBusinessLineRequest request, UserPrincipal principal);
 
     BusinessLineResponse updateBusinessLineStatus(String id, CommonStatus status, UserPrincipal principal);
-}
 
+    void deleteBusinessLine(String id);
+}

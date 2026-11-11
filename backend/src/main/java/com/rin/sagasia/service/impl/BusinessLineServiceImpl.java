@@ -1,6 +1,10 @@
 package com.rin.sagasia.service.impl;
 
-import com.rin.sagasia.dto.*;
+import com.rin.sagasia.dto.BusinessLineOptionResponse;
+import com.rin.sagasia.dto.BusinessLineResponse;
+import com.rin.sagasia.dto.CreateBusinessLineRequest;
+import com.rin.sagasia.dto.PaginatedBusinessLinesResponse;
+import com.rin.sagasia.dto.UpdateBusinessLineRequest;
 import com.rin.sagasia.entity.BusinessLine;
 import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.CommonStatus;
@@ -8,6 +12,7 @@ import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.BusinessLineRepository;
+import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.BusinessLineService;
@@ -17,7 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +34,7 @@ public class BusinessLineServiceImpl implements BusinessLineService {
 
     private final BusinessLineRepository businessLineRepository;
     private final AccountRepository accountRepository;
+    private final OpportunityRepository opportunityRepository;
     private final UserRepository userRepository;
 
     @Override
@@ -104,7 +113,7 @@ public class BusinessLineServiceImpl implements BusinessLineService {
     @Transactional(readOnly = true)
     public List<BusinessLineOptionResponse> getBusinessLineOptions() {
         return businessLineRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE).stream()
-                .map(bl -> new BusinessLineOptionResponse(bl.getId(), bl.getName(), bl.getHasDealSide()))
+                .map(bl -> new BusinessLineOptionResponse(bl.getId(), bl.getName(), bl.getHasDealSide(), bl.getUsesFaPipeline()))
                 .toList();
     }
 
@@ -133,6 +142,7 @@ public class BusinessLineServiceImpl implements BusinessLineService {
                 .description(request.description() != null ? request.description().trim() : null)
                 .status(request.status() != null ? request.status() : CommonStatus.ACTIVE)
                 .hasDealSide(Boolean.TRUE.equals(request.hasDealSide()))
+                .usesFaPipeline(Boolean.TRUE.equals(request.usesFaPipeline()))
                 .createdByUser(user)
                 .updatedByUser(user)
                 .build();
@@ -165,7 +175,6 @@ public class BusinessLineServiceImpl implements BusinessLineService {
         }
 
         // Deal-side clear safeguard:
-        // When changing hasDealSide from true to false:
         if (Boolean.TRUE.equals(bl.getHasDealSide()) && Boolean.FALSE.equals(request.hasDealSide())) {
             long affectedAccounts = accountRepository.countByBusinessLineWithDealSide(bl.getId(), bl.getName());
             if (affectedAccounts > 0 && !Boolean.TRUE.equals(request.confirmClearDealSide())) {
@@ -181,6 +190,10 @@ public class BusinessLineServiceImpl implements BusinessLineService {
 
         if (request.hasDealSide() != null) {
             bl.setHasDealSide(request.hasDealSide());
+        }
+
+        if (request.usesFaPipeline() != null) {
+            bl.setUsesFaPipeline(request.usesFaPipeline());
         }
 
         if (principal != null) {
@@ -214,6 +227,30 @@ public class BusinessLineServiceImpl implements BusinessLineService {
         return toResponse(saved, count);
     }
 
+    @Override
+    @Transactional
+    public void deleteBusinessLine(String id) {
+        UUID lineId = parseId(id);
+        BusinessLine bl = businessLineRepository.findById(lineId)
+                .orElseThrow(() -> new ResourceNotFoundException("Business line not found with id: " + id));
+
+        if (Boolean.TRUE.equals(bl.getUsesFaPipeline())) {
+            throw new BusinessConflictException("id", bl.getName() + " can't be deleted because the FA Pipeline depends on it.");
+        }
+
+        if (bl.getStatus() == CommonStatus.ACTIVE) {
+            throw new BusinessConflictException("id", bl.getName() + " is currently active. Deactivate it before deleting.");
+        }
+
+        long accounts = accountRepository.countByBusinessLineIdOrName(bl.getId(), bl.getName());
+        long deals = opportunityRepository.countByBusinessLineId(bl.getId());
+        if (accounts > 0 || deals > 0) {
+            throw new BusinessConflictException("id", bl.getName() + " is used by accounts or deals. Keep it inactive, or move those first.");
+        }
+
+        businessLineRepository.delete(bl);
+    }
+
     private UUID parseId(String id) {
         if (id == null || id.isBlank()) {
             throw new ResourceNotFoundException("Business line not found with id: " + id);
@@ -243,6 +280,7 @@ public class BusinessLineServiceImpl implements BusinessLineService {
                 bl.getDescription(),
                 bl.getStatus(),
                 bl.getHasDealSide(),
+                Boolean.TRUE.equals(bl.getUsesFaPipeline()),
                 accountCount,
                 createdById,
                 createdByName,
@@ -255,4 +293,3 @@ public class BusinessLineServiceImpl implements BusinessLineService {
         );
     }
 }
-
