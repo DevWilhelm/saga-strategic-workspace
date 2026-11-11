@@ -542,17 +542,47 @@ class CrmCrudIntegrationTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 
-        // 4. Delete service
+        // 4. Delete service (deactivate first)
+        mockMvc.perform(delete("/api/services/" + serviceId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(put("/api/services/" + serviceId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateServiceRequest("M&A Advisory Global", "Global deals", CommonStatus.INACTIVE))))
+                .andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/services/" + serviceId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 
-        // 5. Delete sub-category
+        // 5. Delete sub-category (deactivate first)
+        mockMvc.perform(delete("/api/sub-categories/" + subCategoryId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(put("/api/sub-categories/" + subCategoryId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateSubCategoryRequest("Fintech & Payments", categoryId, "Updated", CommonStatus.INACTIVE))))
+                .andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/sub-categories/" + subCategoryId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 
-        // 6. Delete category
+        // 6. Delete category (deactivate first)
+        mockMvc.perform(delete("/api/categories/" + categoryId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(put("/api/categories/" + categoryId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateCategoryRequest("Financial Services Updated", "Updated desc", CommonStatus.INACTIVE))))
+                .andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/categories/" + categoryId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());

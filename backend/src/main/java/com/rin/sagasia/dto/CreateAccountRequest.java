@@ -36,7 +36,7 @@ public record CreateAccountRequest(
         @Schema(description = "Account Owner (User) UUID", example = "c1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
         UUID ownerId,
 
-        @Schema(description = "Account Status", example = "TBD", defaultValue = "TBD")
+        @Schema(description = "Account Status", example = "ACTIVE", defaultValue = "ACTIVE")
         AccountStatus status,
 
         @Schema(description = "Deal Side", example = "BUY_SIDE")

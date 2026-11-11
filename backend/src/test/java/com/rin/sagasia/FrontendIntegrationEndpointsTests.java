@@ -51,6 +51,9 @@ class FrontendIntegrationEndpointsTests {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
     @org.junit.jupiter.api.AfterEach
     void tearDown() {
         followUpRepository.deleteAll();
@@ -459,5 +462,558 @@ class FrontendIntegrationEndpointsTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidLogReq)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testExportAccountsCsv() throws Exception {
+        mockMvc.perform(get("/api/accounts/export")
+                        .header("Authorization", "Bearer " + token)
+                        .param("format", "csv"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/csv")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment; filename=\"accounts-")));
+    }
+
+    @Test
+    void testExportAccountsXlsx() throws Exception {
+        MvcResult res = mockMvc.perform(get("/api/accounts/export")
+                        .header("Authorization", "Bearer " + token)
+                        .param("format", "xlsx"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment; filename=\"accounts-")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(".xlsx\"")))
+                .andReturn();
+        byte[] bytes = res.getResponse().getContentAsByteArray();
+        org.junit.jupiter.api.Assertions.assertTrue(bytes.length > 0);
+        org.junit.jupiter.api.Assertions.assertEquals(0x50, bytes[0]);
+        org.junit.jupiter.api.Assertions.assertEquals(0x4B, bytes[1]);
+    }
+
+    @Test
+    void testImportAccountsFileMultipart() throws Exception {
+        java.util.List<String> headers = java.util.List.of("Name", "Service", "Category", "Tier", "Country");
+        java.util.List<java.util.List<String>> rows = java.util.List.of(
+                java.util.List.of("Multipart Account " + System.currentTimeMillis(), "Advisory", "General", "Tier 1", "Singapore")
+        );
+        byte[] xlsxBytes = com.rin.sagasia.util.ExcelHelper.createXlsx("Accounts", headers, rows);
+
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file",
+                "accounts_test.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                xlsxBytes
+        );
+
+        mockMvc.perform(multipart("/api/accounts/import")
+                        .file(file)
+                        .param("mode", "COMMIT")
+                        .param("duplicatePolicy", "SKIP")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.created").value(1));
+    }
+
+    @Test
+    void testExportContactsXlsxAndCsv() throws Exception {
+        // XLSX
+        MvcResult resXlsx = mockMvc.perform(get("/api/contacts/export")
+                        .header("Authorization", "Bearer " + token)
+                        .param("format", "xlsx"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment; filename=\"contacts-")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(".xlsx\"")))
+                .andReturn();
+        byte[] bytes = resXlsx.getResponse().getContentAsByteArray();
+        org.junit.jupiter.api.Assertions.assertTrue(bytes.length > 0);
+        org.junit.jupiter.api.Assertions.assertEquals(0x50, bytes[0]);
+        org.junit.jupiter.api.Assertions.assertEquals(0x4B, bytes[1]);
+
+        // CSV
+        mockMvc.perform(get("/api/contacts/export")
+                        .header("Authorization", "Bearer " + token)
+                        .param("format", "csv"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", org.hamcrest.Matchers.containsString("text/csv")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("attachment; filename=\"contacts-")))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString(".csv\"")));
+    }
+
+    @Test
+    void testImportContactsFileMultipart() throws Exception {
+        CreateAccountRequest accReq = new CreateAccountRequest(
+                "Multipart Company Test " + System.currentTimeMillis(), null, "Singapore", null, null, null, Tier.TIER_1, null, AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String companyName = objectMapper.readTree(accRes.getResponse().getContentAsString()).get("name").asText();
+
+        java.util.List<String> headers = java.util.List.of("Name", "Company", "Target role", "Tier", "Email");
+        java.util.List<java.util.List<String>> rows = java.util.List.of(
+                java.util.List.of("File Contact Person", companyName, "Director", "Tier 1", "file.contact." + System.currentTimeMillis() + "@test.com")
+        );
+        byte[] xlsxBytes = com.rin.sagasia.util.ExcelHelper.createXlsx("Contacts", headers, rows);
+
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile(
+                "file",
+                "contacts_test.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                xlsxBytes
+        );
+
+        mockMvc.perform(multipart("/api/contacts/import")
+                        .file(file)
+                        .param("mode", "COMMIT")
+                        .param("duplicatePolicy", "SKIP")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalProcessed").value(1))
+                .andExpect(jsonPath("$.createdCount").value(1));
+    }
+
+    @Test
+    void testImportAccountsValidationAndCommit() throws Exception {
+        AccountImportRowPayload row = new AccountImportRowPayload(
+                2,
+                "Imported Test Account " + System.currentTimeMillis(),
+                "Advisory",
+                null,
+                null,
+                null,
+                null,
+                Tier.TIER_1,
+                null,
+                null,
+                "Singapore",
+                "https://test.com",
+                "Summit",
+                "Import note",
+                AccountStatus.ACTIVE
+        );
+
+        // 1. VALIDATE mode
+        AccountImportPayload valPayload = new AccountImportPayload("VALIDATE", "SKIP", java.util.List.of(row));
+        mockMvc.perform(post("/api/accounts/import")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(valPayload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.results[0].status").value("VALID"));
+
+        // 2. COMMIT mode
+        AccountImportPayload commitPayload = new AccountImportPayload("COMMIT", "SKIP", java.util.List.of(row));
+        mockMvc.perform(post("/api/accounts/import")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commitPayload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.results[0].status").value("CREATED"));
+
+        // 3. Duplicate SKIP check
+        mockMvc.perform(post("/api/accounts/import")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(commitPayload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.skipped").value(1))
+                .andExpect(jsonPath("$.created").value(0))
+                .andExpect(jsonPath("$.results[0].status").value("SKIPPED"));
+    }
+
+    @Test
+    void testImportContactsCommitAndSkipDuplicates() throws Exception {
+        CreateAccountRequest accReq = new CreateAccountRequest(
+                "Company For Contact Import", null, "Thailand", null, null, null, Tier.TIER_1, null, AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID companyId = UUID.fromString(objectMapper.readTree(accRes.getResponse().getContentAsString()).get("id").asText());
+
+        CreateContactRequest contactReq = new CreateContactRequest(
+                "Imported Contact Person", companyId, "VP", null, null, Tier.TIER_1, null, null, "imported.person@company.com", null, null, null, AccountStatus.ACTIVE.name().equals("ACTIVE") ? ContactStatus.ACTIVE : ContactStatus.INACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+
+        // 1. Commit
+        ContactImportPayload importPayload = new ContactImportPayload("COMMIT", "SKIP", java.util.List.of(contactReq));
+        mockMvc.perform(post("/api/contacts/import")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(importPayload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalProcessed").value(1))
+                .andExpect(jsonPath("$.createdCount").value(1))
+                .andExpect(jsonPath("$.skippedCount").value(0));
+
+        // 2. Duplicate skip
+        mockMvc.perform(post("/api/contacts/import")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(importPayload)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.createdCount").value(0))
+                .andExpect(jsonPath("$.skippedCount").value(1));
+    }
+
+    @Test
+    void testAccountDeleteRuleBlockedWithContacts() throws Exception {
+        CreateAccountRequest accReq = new CreateAccountRequest(
+                "Delete Guard Test Account", null, "Singapore", null, null, null, Tier.TIER_2, null, AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accId = UUID.fromString(objectMapper.readTree(accRes.getResponse().getContentAsString()).get("id").asText());
+
+        CreateContactRequest contactReq = new CreateContactRequest(
+                "Guard Contact", accId, "Manager", null, null, Tier.TIER_2, null, null, "guard@contact.com", null, null, null, ContactStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult contactRes = mockMvc.perform(post("/api/contacts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(contactReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID contactId = UUID.fromString(objectMapper.readTree(contactRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Deleting account while contact exists must fail with 409 Conflict
+        mockMvc.perform(delete("/api/accounts/" + accId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        // Delete contact first
+        mockMvc.perform(delete("/api/contacts/" + contactId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        // Now deleting account succeeds
+        mockMvc.perform(delete("/api/accounts/" + accId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void testContactDeleteRuleBlockedWithOpenFollowUps() throws Exception {
+        CreateAccountRequest accReq = new CreateAccountRequest(
+                "Contact Guard Test Account", null, "Thailand", null, null, null, Tier.TIER_3, null, AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accId = UUID.fromString(objectMapper.readTree(accRes.getResponse().getContentAsString()).get("id").asText());
+
+        CreateContactRequest contactReq = new CreateContactRequest(
+                "Contact With FollowUp", accId, "Lead", null, null, Tier.TIER_3, null, null, "lead@guard.com", null, null, null, ContactStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult contactRes = mockMvc.perform(post("/api/contacts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(contactReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID contactId = UUID.fromString(objectMapper.readTree(contactRes.getResponse().getContentAsString()).get("id").asText());
+
+        CreateFollowUpRequest followUpReq = new CreateFollowUpRequest(
+                contactId, java.time.LocalDate.now(), 7, java.time.LocalDate.now().plusDays(7), "Open task", null, "Pending action"
+        );
+        MvcResult followUpRes = mockMvc.perform(post("/api/follow-ups")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(followUpReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID followUpId = UUID.fromString(objectMapper.readTree(followUpRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Deleting contact while open follow-up exists must fail with 409 Conflict
+        mockMvc.perform(delete("/api/contacts/" + contactId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+
+        // Delete followUp first
+        mockMvc.perform(delete("/api/follow-ups/" + followUpId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        // Now deleting contact succeeds
+        mockMvc.perform(delete("/api/contacts/" + contactId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        // Clean up account
+        mockMvc.perform(delete("/api/accounts/" + accId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void testFollowUpDeletePermissions() throws Exception {
+        // Create Member A and Member B
+        com.rin.sagasia.entity.User userA = userRepository.findByEmail("memberA@test.com").orElseGet(() ->
+                userRepository.save(com.rin.sagasia.entity.User.builder()
+                        .name("Member A")
+                        .email("memberA@test.com")
+                        .password(passwordEncoder.encode("Pass@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build()));
+
+        com.rin.sagasia.entity.User userB = userRepository.findByEmail("memberB@test.com").orElseGet(() ->
+                userRepository.save(com.rin.sagasia.entity.User.builder()
+                        .name("Member B")
+                        .email("memberB@test.com")
+                        .password(passwordEncoder.encode("Pass@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build()));
+
+        MvcResult loginA = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("memberA@test.com", "Pass@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tokenA = objectMapper.readTree(loginA.getResponse().getContentAsString()).get("accessToken").asText();
+
+        MvcResult loginB = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("memberB@test.com", "Pass@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tokenB = objectMapper.readTree(loginB.getResponse().getContentAsString()).get("accessToken").asText();
+
+        // Admin creates contact
+        CreateAccountRequest accReq = new CreateAccountRequest(
+                "Perm Test Account", null, "Singapore", null, null, null, Tier.TIER_1, null, AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accId = UUID.fromString(objectMapper.readTree(accRes.getResponse().getContentAsString()).get("id").asText());
+
+        CreateContactRequest contactReq = new CreateContactRequest(
+                "Perm Contact", accId, "VP", null, null, Tier.TIER_1, null, null, "perm@contact.com", null, null, null, ContactStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult contactRes = mockMvc.perform(post("/api/contacts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(contactReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID contactId = UUID.fromString(objectMapper.readTree(contactRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Admin creates follow-up assigned to Member A
+        CreateFollowUpRequest fuReq = new CreateFollowUpRequest(
+                contactId, java.time.LocalDate.now(), 7, java.time.LocalDate.now().plusDays(7), "Task for A", userA.getId(), "Action A"
+        );
+        MvcResult fuRes = mockMvc.perform(post("/api/follow-ups")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(fuReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID fuId = UUID.fromString(objectMapper.readTree(fuRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Member B attempts to delete Member A's follow-up -> 403 Forbidden
+        mockMvc.perform(delete("/api/follow-ups/" + fuId)
+                        .header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isForbidden());
+
+        // Member A deletes own follow-up -> 204 No Content
+        mockMvc.perform(delete("/api/follow-ups/" + fuId)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isNoContent());
+
+        // Clean up
+        mockMvc.perform(delete("/api/contacts/" + contactId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/accounts/" + accId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void testAccountDeletePermissions() throws Exception {
+        com.rin.sagasia.entity.User userA = userRepository.findByEmail("memberA@test.com").orElseGet(() ->
+                userRepository.save(com.rin.sagasia.entity.User.builder()
+                        .name("Member A")
+                        .email("memberA@test.com")
+                        .password(passwordEncoder.encode("Pass@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build()));
+
+        com.rin.sagasia.entity.User userB = userRepository.findByEmail("memberB@test.com").orElseGet(() ->
+                userRepository.save(com.rin.sagasia.entity.User.builder()
+                        .name("Member B")
+                        .email("memberB@test.com")
+                        .password(passwordEncoder.encode("Pass@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build()));
+
+        MvcResult loginA = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("memberA@test.com", "Pass@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tokenA = objectMapper.readTree(loginA.getResponse().getContentAsString()).get("accessToken").asText();
+
+        MvcResult loginB = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("memberB@test.com", "Pass@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tokenB = objectMapper.readTree(loginB.getResponse().getContentAsString()).get("accessToken").asText();
+
+        // 1. Account owned by Member A
+        CreateAccountRequest accReqA = new CreateAccountRequest(
+                "Account Owned By A " + System.currentTimeMillis(), null, "Thailand", null, null, null, Tier.TIER_1, userA.getId(), AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accResA = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReqA)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accIdA = UUID.fromString(objectMapper.readTree(accResA.getResponse().getContentAsString()).get("id").asText());
+
+        // Member B (non-owner) tries to delete Member A's account -> 403 Forbidden
+        mockMvc.perform(delete("/api/accounts/" + accIdA)
+                        .header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isForbidden());
+
+        // Member A (associated owner) deletes their account -> 204 No Content
+        mockMvc.perform(delete("/api/accounts/" + accIdA)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isNoContent());
+
+        // 2. Admin can delete an account owned by Member B
+        CreateAccountRequest accReqB = new CreateAccountRequest(
+                "Account Owned By B " + System.currentTimeMillis(), null, "Thailand", null, null, null, Tier.TIER_1, userB.getId(), AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accResB = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReqB)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accIdB = UUID.fromString(objectMapper.readTree(accResB.getResponse().getContentAsString()).get("id").asText());
+
+        // Admin deletes it -> 204 No Content
+        mockMvc.perform(delete("/api/accounts/" + accIdB)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void testContactDeletePermissions() throws Exception {
+        com.rin.sagasia.entity.User userA = userRepository.findByEmail("memberA@test.com").orElseGet(() ->
+                userRepository.save(com.rin.sagasia.entity.User.builder()
+                        .name("Member A")
+                        .email("memberA@test.com")
+                        .password(passwordEncoder.encode("Pass@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build()));
+
+        com.rin.sagasia.entity.User userB = userRepository.findByEmail("memberB@test.com").orElseGet(() ->
+                userRepository.save(com.rin.sagasia.entity.User.builder()
+                        .name("Member B")
+                        .email("memberB@test.com")
+                        .password(passwordEncoder.encode("Pass@123"))
+                        .role(Role.MEMBER)
+                        .status(UserStatus.ACTIVE)
+                        .build()));
+
+        MvcResult loginA = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("memberA@test.com", "Pass@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tokenA = objectMapper.readTree(loginA.getResponse().getContentAsString()).get("accessToken").asText();
+
+        MvcResult loginB = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LoginRequest("memberB@test.com", "Pass@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String tokenB = objectMapper.readTree(loginB.getResponse().getContentAsString()).get("accessToken").asText();
+
+        CreateAccountRequest accReq = new CreateAccountRequest(
+                "Contact Perm Parent " + System.currentTimeMillis(), null, "Thailand", null, null, null, Tier.TIER_1, null, AccountStatus.ACTIVE, null, null, null, null, null, null, null, null, null, null
+        );
+        MvcResult accRes = mockMvc.perform(post("/api/accounts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(accReq)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID accId = UUID.fromString(objectMapper.readTree(accRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Contact owned by Member A
+        CreateContactRequest contactReqA = new CreateContactRequest(
+                "Contact For A", accId, "VP", null, null, Tier.TIER_1, null, null, "contactA." + System.currentTimeMillis() + "@test.com", null, null, null, ContactStatus.ACTIVE, null, userA.getId(), null, null, null, null, null, null, null, null
+        );
+        MvcResult contactResA = mockMvc.perform(post("/api/contacts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(contactReqA)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID contactIdA = UUID.fromString(objectMapper.readTree(contactResA.getResponse().getContentAsString()).get("id").asText());
+
+        // Member B (non-owner) tries to delete Member A's contact -> 403 Forbidden
+        mockMvc.perform(delete("/api/contacts/" + contactIdA)
+                        .header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isForbidden());
+
+        // Member A (associated owner) deletes own contact -> 204 No Content
+        mockMvc.perform(delete("/api/contacts/" + contactIdA)
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isNoContent());
+
+        // Contact owned by Member B
+        CreateContactRequest contactReqB = new CreateContactRequest(
+                "Contact For B", accId, "VP", null, null, Tier.TIER_1, null, null, "contactB." + System.currentTimeMillis() + "@test.com", null, null, null, ContactStatus.ACTIVE, null, userB.getId(), null, null, null, null, null, null, null, null
+        );
+        MvcResult contactResB = mockMvc.perform(post("/api/contacts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(contactReqB)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID contactIdB = UUID.fromString(objectMapper.readTree(contactResB.getResponse().getContentAsString()).get("id").asText());
+
+        // Admin can delete it -> 204 No Content
+        mockMvc.perform(delete("/api/contacts/" + contactIdB)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+
+        // Clean up parent account
+        mockMvc.perform(delete("/api/accounts/" + accId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
     }
 }

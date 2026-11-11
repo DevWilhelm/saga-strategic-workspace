@@ -161,8 +161,7 @@ public class FollowUpController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    @Operation(summary = "Delete follow-up", description = "Permanently deletes a follow-up record. Admin role required.")
+    @Operation(summary = "Delete follow-up", description = "Permanently deletes a follow-up record. The owner, their manager (ADMIN), or SUPER_ADMIN may delete.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Follow-up deleted successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
@@ -171,8 +170,9 @@ public class FollowUpController {
     })
     public ResponseEntity<Void> deleteFollowUp(
             @Parameter(description = "Follow-up UUID", required = true)
-            @PathVariable UUID id) {
-        followUpService.deleteFollowUp(id);
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        followUpService.deleteFollowUp(id, principal);
         return ResponseEntity.noContent().build();
     }
 }

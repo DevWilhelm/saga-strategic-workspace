@@ -1,5 +1,7 @@
 package com.rin.sagasia.controller;
 
+import com.rin.sagasia.dto.ContactImportPayload;
+import com.rin.sagasia.dto.ContactImportResponse;
 import com.rin.sagasia.dto.ContactLookupsResponse;
 import com.rin.sagasia.dto.ContactOptionResponse;
 import com.rin.sagasia.dto.ContactResponse;
@@ -10,6 +12,7 @@ import com.rin.sagasia.dto.UpdateContactRequest;
 import com.rin.sagasia.enums.ContactStatus;
 import com.rin.sagasia.enums.RelationshipStatus;
 import com.rin.sagasia.enums.Tier;
+import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.ContactService;
 import com.rin.sagasia.service.FollowUpService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,11 +26,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
@@ -119,6 +125,64 @@ public class ContactController {
         return ResponseEntity.ok(contactService.getContactsByOwner(ownerId));
     }
 
+    @GetMapping("/export")
+    @Operation(summary = "Export contacts", description = "Exports contacts matching the current filters.")
+    public ResponseEntity<byte[]> exportContacts(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) UUID companyId,
+            @RequestParam(required = false) String stage,
+            @RequestParam(required = false) String country,
+            @RequestParam(required = false) String department,
+            @RequestParam(required = false) Tier tier,
+            @RequestParam(required = false) RelationshipStatus relationshipStatus,
+            @RequestParam(required = false) ContactStatus status,
+            @RequestParam(required = false) UUID ownerId,
+            @RequestParam(required = false) String closed,
+            @RequestParam(required = false) String followUp,
+            @RequestParam(required = false, defaultValue = "updatedDate,desc") String sort,
+            @RequestParam(required = false, defaultValue = "xlsx") String format,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        byte[] data = contactService.exportContacts(
+                q, companyId, stage, country, department, tier, relationshipStatus, status, ownerId, closed, followUp, sort, format, principal
+        );
+        boolean isCsv = "csv".equalsIgnoreCase(format);
+        String ext = isCsv ? "csv" : "xlsx";
+        String contentType = isCsv ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        String filename = "contacts-" + java.time.LocalDate.now() + "." + ext;
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .header(HttpHeaders.CONTENT_TYPE, contentType)
+                .body(data);
+    }
+
+    @PostMapping("/import")
+    @Operation(summary = "Import contacts", description = "Validate or commit a batch of contacts from a spreadsheet.")
+    public ResponseEntity<ContactImportResponse> importContacts(
+            @RequestBody ContactImportPayload payload,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(contactService.importContacts(payload, principal));
+    }
+
+    @PostMapping(value = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Import contacts from spreadsheet file", description = "Upload an Excel (.xlsx) or CSV spreadsheet file to validate or commit.")
+    public ResponseEntity<ContactImportResponse> importContactsFile(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false, defaultValue = "COMMIT") String mode,
+            @RequestParam(required = false, defaultValue = "SKIP") String duplicatePolicy,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(contactService.importContactsFile(file, mode, duplicatePolicy, principal));
+    }
+
+    @PostMapping(value = "/import/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Import contacts from spreadsheet file", description = "Upload an Excel (.xlsx) or CSV spreadsheet file to validate or commit.")
+    public ResponseEntity<ContactImportResponse> importContactsFileDirect(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(required = false, defaultValue = "COMMIT") String mode,
+            @RequestParam(required = false, defaultValue = "SKIP") String duplicatePolicy,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(contactService.importContactsFile(file, mode, duplicatePolicy, principal));
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get contact by ID", description = "Retrieve a single contact by UUID.")
     @ApiResponses(value = {
@@ -150,8 +214,7 @@ public class ContactController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
-    @Operation(summary = "Delete contact", description = "Permanently deletes a contact by UUID. Admin role required.")
+    @Operation(summary = "Delete contact", description = "Permanently deletes a contact by UUID.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Contact deleted successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
@@ -160,8 +223,9 @@ public class ContactController {
     })
     public ResponseEntity<Void> deleteContact(
             @Parameter(description = "Contact UUID", required = true)
-            @PathVariable UUID id) {
-        contactService.deleteContact(id);
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        contactService.deleteContact(id, principal);
         return ResponseEntity.noContent().build();
     }
 

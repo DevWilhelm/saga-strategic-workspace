@@ -17,5 +17,6 @@ public interface FollowUpRepository extends JpaRepository<FollowUp, UUID> {
     List<FollowUp> findByOwnerId(UUID ownerId);
     Page<FollowUp> findByOwnerId(UUID ownerId, Pageable pageable);
     List<FollowUp> findByContactCompanyIdOrderByDueDateAsc(UUID companyId);
+    long countByContactIdAndIsDoneFalse(UUID contactId);
 }
 

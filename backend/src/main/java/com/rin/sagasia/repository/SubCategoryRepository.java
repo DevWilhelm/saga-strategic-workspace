@@ -13,6 +13,7 @@ import java.util.UUID;
 @Repository
 public interface SubCategoryRepository extends JpaRepository<SubCategory, UUID> {
     List<SubCategory> findByCategoryId(UUID categoryId);
+    long countByCategoryId(UUID categoryId);
     List<SubCategory> findByCategoryIdAndStatusOrderByNameAsc(UUID categoryId, CommonStatus status);
     Page<SubCategory> findByCategoryId(UUID categoryId, Pageable pageable);
     List<SubCategory> findByStatus(CommonStatus status);

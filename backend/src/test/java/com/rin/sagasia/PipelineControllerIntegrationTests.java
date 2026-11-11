@@ -50,9 +50,6 @@ class PipelineControllerIntegrationTests {
     private OpportunityStageHistoryRepository opportunityStageHistoryRepository;
 
     @Autowired
-    private AppSettingRepository appSettingRepository;
-
-    @Autowired
     private AccountRepository accountRepository;
 
     @Autowired
@@ -63,6 +60,12 @@ class PipelineControllerIntegrationTests {
 
     @Autowired
     private CategoryRepository categoryRepository;
+
+    @Autowired
+    private SubCategoryRepository subCategoryRepository;
+
+    @Autowired
+    private FollowUpRepository followUpRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -88,13 +91,14 @@ class PipelineControllerIntegrationTests {
         this.objectMapper.findAndRegisterModules();
 
         // Clean tables
+        followUpRepository.deleteAll();
         opportunityStageHistoryRepository.deleteAll();
         opportunityRepository.deleteAll();
         contactRepository.deleteAll();
         accountRepository.deleteAll();
         serviceRepository.deleteAll();
+        subCategoryRepository.deleteAll();
         categoryRepository.deleteAll();
-        appSettingRepository.deleteAll();
 
         // Create Users
         adminUser = userRepository.findByEmail("admin@test.com").orElseGet(() ->
@@ -174,43 +178,14 @@ class PipelineControllerIntegrationTests {
 
     @AfterEach
     void tearDown() {
+        followUpRepository.deleteAll();
         opportunityStageHistoryRepository.deleteAll();
         opportunityRepository.deleteAll();
         contactRepository.deleteAll();
         accountRepository.deleteAll();
         serviceRepository.deleteAll();
+        subCategoryRepository.deleteAll();
         categoryRepository.deleteAll();
-        appSettingRepository.deleteAll();
-    }
-
-    @Test
-    void testExchangeRateGetAndSet() throws Exception {
-        // Initial exchange rate default
-        mockMvc.perform(get("/api/settings/exchange-rate")
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.usdToThb", is(33.0)));
-
-        // Update exchange rate as admin
-        mockMvc.perform(put("/api/settings/exchange-rate")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateExchangeRateRequest(35.5))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.usdToThb", is(35.5)));
-
-        // Verify updated rate
-        mockMvc.perform(get("/api/settings/exchange-rate")
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.usdToThb", is(35.5)));
-
-        // Non-admin cannot update exchange rate
-        mockMvc.perform(put("/api/settings/exchange-rate")
-                        .header("Authorization", "Bearer " + memberToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateExchangeRateRequest(36.0))))
-                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -219,7 +194,7 @@ class PipelineControllerIntegrationTests {
                 testContact.getId(),
                 testService.getId(),
                 "Siam Care – Strategic Partnerships",
-                Currency.THB,
+                Currency.USD,
                 new BigDecimal("3500000"),
                 LocalDate.now().plusDays(45),
                 null,
@@ -262,7 +237,7 @@ class PipelineControllerIntegrationTests {
                 testContact.getId(),
                 testService.getId(),
                 null,
-                Currency.THB,
+                Currency.USD,
                 new BigDecimal("2000000"),
                 LocalDate.now().plusDays(30),
                 null,
@@ -291,7 +266,7 @@ class PipelineControllerIntegrationTests {
                 testContact.getId(),
                 testService.getId(),
                 null,
-                Currency.THB,
+                Currency.USD,
                 new BigDecimal("2000000"),
                 LocalDate.now().plusDays(30),
                 null,
@@ -321,7 +296,7 @@ class PipelineControllerIntegrationTests {
                 preliminaryContact.getId(),
                 testService.getId(),
                 null,
-                Currency.THB,
+                Currency.USD,
                 new BigDecimal("1000000"),
                 LocalDate.now().plusDays(10),
                 null,
@@ -340,13 +315,6 @@ class PipelineControllerIntegrationTests {
 
     @Test
     void testChangeStage_WonAndLostFlows() throws Exception {
-        // Set exchange rate to 35.0
-        mockMvc.perform(put("/api/settings/exchange-rate")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateExchangeRateRequest(35.0))))
-                .andExpect(status().isOk());
-
         // Create USD deal
         CreateOpportunityRequest request = new CreateOpportunityRequest(
                 testContact.getId(),
@@ -415,18 +383,6 @@ class PipelineControllerIntegrationTests {
                 .andExpect(jsonPath("$.finalValue").value(95000))
                 .andExpect(jsonPath("$.value").value(95000));
 
-        // 4. Change rate to 40.0; Won deal value remains in USD
-        mockMvc.perform(put("/api/settings/exchange-rate")
-                        .header("Authorization", "Bearer " + adminToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new UpdateExchangeRateRequest(40.0))))
-                .andExpect(status().isOk());
-
-        mockMvc.perform(get("/api/opportunities/" + dealId)
-                        .header("Authorization", "Bearer " + adminToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.value").value(95000));
-
         // 5. Won deal fields cannot be edited via patch except note
         mockMvc.perform(patch("/api/opportunities/" + dealId)
                         .header("Authorization", "Bearer " + adminToken)
@@ -472,11 +428,11 @@ class PipelineControllerIntegrationTests {
     void testBoardAndSummaryEndpoints() throws Exception {
         // Create 2 open deals
         CreateOpportunityRequest d1 = new CreateOpportunityRequest(
-                testContact.getId(), testService.getId(), "Deal 1", Currency.THB,
+                testContact.getId(), testService.getId(), "Deal 1", Currency.USD,
                 new BigDecimal("1000000"), LocalDate.now().plusDays(20), 20, null, null, true
         );
         CreateOpportunityRequest d2 = new CreateOpportunityRequest(
-                testContact.getId(), testService.getId(), "Deal 2", Currency.THB,
+                testContact.getId(), testService.getId(), "Deal 2", Currency.USD,
                 new BigDecimal("2000000"), LocalDate.now().plusDays(40), 50, null, null, true
         );
         mockMvc.perform(post("/api/opportunities")
@@ -517,7 +473,7 @@ class PipelineControllerIntegrationTests {
     @Test
     void testDeleteOpportunity() throws Exception {
         CreateOpportunityRequest req = new CreateOpportunityRequest(
-                testContact.getId(), testService.getId(), "Deal to Delete", Currency.THB,
+                testContact.getId(), testService.getId(), "Deal to Delete", Currency.USD,
                 new BigDecimal("500000"), LocalDate.now().plusDays(15), null, null, null, true
         );
         MvcResult res = mockMvc.perform(post("/api/opportunities")

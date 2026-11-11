@@ -1,13 +1,18 @@
 package com.rin.sagasia.service;
 
-import com.rin.sagasia.dto.*;
+import com.rin.sagasia.dto.ChangeStageRequest;
+import com.rin.sagasia.dto.CreateOpportunityRequest;
+import com.rin.sagasia.dto.OpportunityResponse;
+import com.rin.sagasia.dto.PipelineBoardResponse;
+import com.rin.sagasia.dto.PipelineSummaryResponse;
+import com.rin.sagasia.dto.StageHistoryResponse;
+import com.rin.sagasia.dto.UpdateOpportunityRequest;
 import com.rin.sagasia.enums.OpportunityStage;
 import com.rin.sagasia.enums.PipelineKind;
 import com.rin.sagasia.security.UserPrincipal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -61,10 +66,4 @@ public interface OpportunityService {
     List<StageHistoryResponse> getHistory(UUID id);
 
     void deleteOpportunity(UUID id, UserPrincipal principal);
-
-    BigDecimal getUsdToThbRate();
-
-    ExchangeRateResponse getExchangeRate();
-
-    ExchangeRateResponse setExchangeRate(UpdateExchangeRateRequest request, UserPrincipal principal);
 }
