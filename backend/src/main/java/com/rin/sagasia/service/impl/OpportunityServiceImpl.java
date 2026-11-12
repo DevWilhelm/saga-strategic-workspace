@@ -2,16 +2,13 @@ package com.rin.sagasia.service.impl;
 
 import com.rin.sagasia.dto.ChangeStageRequest;
 import com.rin.sagasia.dto.CreateOpportunityRequest;
-import com.rin.sagasia.dto.ExchangeRateResponse;
 import com.rin.sagasia.dto.OpportunityResponse;
 import com.rin.sagasia.dto.PipelineBoardResponse;
 import com.rin.sagasia.dto.PipelineColumnResponse;
 import com.rin.sagasia.dto.PipelineSummaryResponse;
 import com.rin.sagasia.dto.StageHistoryResponse;
-import com.rin.sagasia.dto.UpdateExchangeRateRequest;
 import com.rin.sagasia.dto.UpdateOpportunityRequest;
 import com.rin.sagasia.entity.Account;
-import com.rin.sagasia.entity.AppSetting;
 import com.rin.sagasia.entity.BusinessLine;
 import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FollowUp;
@@ -30,7 +27,6 @@ import com.rin.sagasia.exception.BusinessRuleException;
 import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
-import com.rin.sagasia.repository.AppSettingRepository;
 import com.rin.sagasia.repository.BusinessLineRepository;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
@@ -66,8 +62,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OpportunityServiceImpl implements OpportunityService {
 
-    private static final String SETTING_USD_TO_THB = "USD_TO_THB";
-    private static final BigDecimal DEFAULT_RATE = new BigDecimal("33.0");
     private static final List<OpportunityStage> OPEN_STAGES_ALL = List.of(
             OpportunityStage.OUTREACH,
             OpportunityStage.CALL_SETUP,
@@ -79,65 +73,12 @@ public class OpportunityServiceImpl implements OpportunityService {
 
     private final OpportunityRepository opportunityRepository;
     private final OpportunityStageHistoryRepository opportunityStageHistoryRepository;
-    private final AppSettingRepository appSettingRepository;
     private final AccountRepository accountRepository;
     private final ContactRepository contactRepository;
     private final BusinessLineRepository businessLineRepository;
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
     private final FollowUpRepository followUpRepository;
-
-    @Override
-    @Transactional(readOnly = true)
-    public BigDecimal getUsdToThbRate() {
-        return appSettingRepository.findByKey(SETTING_USD_TO_THB)
-                .map(setting -> {
-                    try {
-                        return new BigDecimal(setting.getValue());
-                    } catch (Exception e) {
-                        return DEFAULT_RATE;
-                    }
-                })
-                .orElse(DEFAULT_RATE);
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public ExchangeRateResponse getExchangeRate() {
-        return appSettingRepository.findByKey(SETTING_USD_TO_THB)
-                .map(setting -> new ExchangeRateResponse(
-                        Double.parseDouble(setting.getValue()),
-                        setting.getUpdatedByUser() != null ? setting.getUpdatedByUser().getName() : "Administrator",
-                        setting.getUpdatedDate() != null ? setting.getUpdatedDate() : LocalDate.of(2026, 10, 1)
-                ))
-                .orElseGet(() -> new ExchangeRateResponse(
-                        DEFAULT_RATE.doubleValue(),
-                        "Administrator",
-                        LocalDate.of(2026, 10, 1)
-                ));
-    }
-
-    @Override
-    @Transactional
-    public ExchangeRateResponse setExchangeRate(UpdateExchangeRateRequest request, UserPrincipal principal) {
-        if (principal == null || (principal.getRole() != Role.ADMIN && principal.getRole() != Role.SUPER_ADMIN)) {
-            throw new AccessDeniedException("You do not have permission to change the exchange rate.");
-        }
-
-        User user = userRepository.findById(principal.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
-        double rounded = Math.round(request.usdToThb() * 10000.0) / 10000.0;
-        AppSetting setting = appSettingRepository.findByKey(SETTING_USD_TO_THB)
-                .orElseGet(() -> AppSetting.builder().key(SETTING_USD_TO_THB).build());
-
-        setting.setValue(String.valueOf(rounded));
-        setting.setUpdatedByUser(user);
-        setting.setUpdatedDate(LocalDate.now());
-        appSettingRepository.save(setting);
-
-        return new ExchangeRateResponse(rounded, user.getName(), LocalDate.now());
-    }
 
     @Override
     @Transactional(readOnly = true)

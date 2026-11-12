@@ -6,8 +6,11 @@ import com.rin.sagasia.dto.LookupOptionResponse;
 import com.rin.sagasia.dto.UpdateCategoryRequest;
 import com.rin.sagasia.entity.Category;
 import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
+import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.CategoryRepository;
+import com.rin.sagasia.repository.SubCategoryRepository;
 import com.rin.sagasia.service.CategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -27,6 +30,8 @@ import java.util.UUID;
 public class CategoryServiceImpl implements CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final AccountRepository accountRepository;
+    private final SubCategoryRepository subCategoryRepository;
 
     @Override
     @Transactional
@@ -148,6 +153,20 @@ public class CategoryServiceImpl implements CategoryService {
     public void deleteCategory(UUID id) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+        // Guard: must be inactive before deleting
+        if (category.getStatus() == CommonStatus.ACTIVE) {
+            throw new BusinessConflictException("id", category.getName() + " is currently active. Deactivate it before deleting.");
+        }
+        // Guard: cannot delete while accounts still reference this category
+        long accountCount = accountRepository.countByCategoryId(id);
+        if (accountCount > 0) {
+            throw new BusinessConflictException("id", category.getName() + " is still used by " + accountCount + " account(s). Remove all references first.");
+        }
+        // Guard: cannot delete while sub-categories reference this category
+        long subCount = subCategoryRepository.countByCategoryId(id);
+        if (subCount > 0) {
+            throw new BusinessConflictException("id", category.getName() + " still has " + subCount + " sub-category(s). Delete them first.");
+        }
         categoryRepository.delete(category);
     }
 

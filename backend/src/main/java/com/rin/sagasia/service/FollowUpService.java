@@ -26,5 +26,5 @@ public interface FollowUpService {
     FollowUpResponse updateFollowUp(UUID id, UpdateFollowUpRequest request, UserPrincipal principal);
     FollowUpResponse logContact(UUID id, LogContactRequest request);
     FollowUpResponse markFollowUpDone(UUID id, MarkFollowUpDoneRequest request, UserPrincipal principal);
-    void deleteFollowUp(UUID id);
+    void deleteFollowUp(UUID id, UserPrincipal principal);
 }

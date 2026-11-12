@@ -21,10 +21,13 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     Page<Account> findByOwnerId(UUID ownerId, Pageable pageable);
     long countByOwnerId(UUID ownerId);
     List<Account> findByCategoryId(UUID categoryId);
+    long countByCategoryId(UUID categoryId);
     List<Account> findBySubCategoryId(UUID subCategoryId);
+    long countBySubCategoryId(UUID subCategoryId);
     List<Account> findByTier(Tier tier);
     List<Account> findByStatus(AccountStatus status);
     List<Account> findByDealSide(DealSide dealSide);
+    long countByServiceId(UUID serviceId);
 
     @Query("SELECT COUNT(a) FROM Account a WHERE (a.businessLineEntity.id = :id OR (a.businessLineEntity IS NULL AND LOWER(a.businessLine) = LOWER(:name)))")
     long countByBusinessLineIdOrName(@Param("id") UUID id, @Param("name") String name);

@@ -6,7 +6,9 @@ import com.rin.sagasia.dto.ServiceResponse;
 import com.rin.sagasia.dto.UpdateServiceRequest;
 import com.rin.sagasia.entity.Service;
 import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
+import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ServiceRepository;
 import com.rin.sagasia.service.ServiceEntityService;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import java.util.UUID;
 public class ServiceEntityServiceImpl implements ServiceEntityService {
 
     private final ServiceRepository serviceRepository;
+    private final AccountRepository accountRepository;
 
     @Override
     @Transactional
@@ -147,6 +150,15 @@ public class ServiceEntityServiceImpl implements ServiceEntityService {
     public void deleteService(UUID id) {
         Service service = serviceRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + id));
+        // Guard: must be inactive before deleting
+        if (service.getStatus() == CommonStatus.ACTIVE) {
+            throw new BusinessConflictException("id", service.getName() + " is currently active. Deactivate it before deleting.");
+        }
+        // Guard: cannot delete while accounts still reference this service
+        long accountCount = accountRepository.countByServiceId(id);
+        if (accountCount > 0) {
+            throw new BusinessConflictException("id", service.getName() + " is still used by " + accountCount + " account(s). Remove all references first.");
+        }
         serviceRepository.delete(service);
     }
 

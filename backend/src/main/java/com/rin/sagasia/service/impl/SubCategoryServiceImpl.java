@@ -7,7 +7,9 @@ import com.rin.sagasia.dto.UpdateSubCategoryRequest;
 import com.rin.sagasia.entity.Category;
 import com.rin.sagasia.entity.SubCategory;
 import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
+import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.CategoryRepository;
 import com.rin.sagasia.repository.SubCategoryRepository;
 import com.rin.sagasia.service.SubCategoryService;
@@ -30,6 +32,7 @@ public class SubCategoryServiceImpl implements SubCategoryService {
 
     private final SubCategoryRepository subCategoryRepository;
     private final CategoryRepository categoryRepository;
+    private final AccountRepository accountRepository;
 
     @Override
     @Transactional
@@ -168,6 +171,15 @@ public class SubCategoryServiceImpl implements SubCategoryService {
     public void deleteSubCategory(UUID id) {
         SubCategory subCategory = subCategoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("SubCategory not found with id: " + id));
+        // Guard: must be inactive before deleting
+        if (subCategory.getStatus() == CommonStatus.ACTIVE) {
+            throw new BusinessConflictException("id", subCategory.getName() + " is currently active. Deactivate it before deleting.");
+        }
+        // Guard: cannot delete while accounts still reference this sub-category
+        long accountCount = accountRepository.countBySubCategoryId(id);
+        if (accountCount > 0) {
+            throw new BusinessConflictException("id", subCategory.getName() + " is still used by " + accountCount + " account(s). Remove all references first.");
+        }
         subCategoryRepository.delete(subCategory);
     }
 

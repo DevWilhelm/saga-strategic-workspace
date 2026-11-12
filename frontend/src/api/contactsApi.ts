@@ -120,4 +120,38 @@ export const contactsApi = {
     const response = await apiClient.post<ContactImportResponse>('/contacts/import', payload);
     return response.data;
   },
+
+  // 13. GET /api/contacts/export
+  exportContacts: async (
+    filters: ContactFilterParams = {},
+    format: 'xlsx' | 'csv' = 'xlsx'
+  ): Promise<{ blob: Blob; filename: string }> => {
+    const params = new URLSearchParams();
+    if (filters.q) params.set('q', filters.q);
+    if (filters.companyId) params.set('companyId', filters.companyId);
+    if (filters.stage) params.set('stage', filters.stage);
+    if (filters.country) params.set('country', filters.country);
+    if (filters.department) params.set('department', filters.department);
+    if (filters.tier) params.set('tier', filters.tier);
+    if (filters.relationshipStatus) params.set('relationshipStatus', filters.relationshipStatus);
+    if (filters.status) params.set('status', filters.status);
+    if (filters.ownerId) params.set('ownerId', filters.ownerId);
+    if (filters.closed && filters.closed !== 'ALL') params.set('closed', filters.closed);
+    if (filters.followUp && filters.followUp !== 'ALL') params.set('followUp', filters.followUp);
+    if (filters.sort) params.set('sort', filters.sort);
+    params.set('format', format);
+
+    const response = await apiClient.get('/contacts/export', {
+      params,
+      responseType: 'blob',
+    });
+
+    const contentDisposition = (response.headers['content-disposition'] as string) || '';
+    const match = /filename=["']?([^"';]+)["']?/.exec(contentDisposition);
+    const filename = match
+      ? match[1]
+      : `contacts-${new Date().toISOString().slice(0, 10)}.${format}`;
+
+    return { blob: response.data as Blob, filename };
+  },
 };

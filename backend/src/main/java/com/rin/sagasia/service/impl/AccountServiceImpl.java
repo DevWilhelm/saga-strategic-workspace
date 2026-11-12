@@ -1,6 +1,22 @@
 package com.rin.sagasia.service.impl;
 
-import com.rin.sagasia.dto.*;
+import com.rin.sagasia.dto.AccountContactResponse;
+import com.rin.sagasia.dto.AccountDealResponse;
+import com.rin.sagasia.dto.AccountImportPayload;
+import com.rin.sagasia.dto.AccountImportResponse;
+import com.rin.sagasia.dto.AccountImportRowPayload;
+import com.rin.sagasia.dto.AccountImportRowResult;
+import com.rin.sagasia.dto.AccountLookupsResponse;
+import com.rin.sagasia.dto.AccountNoteResponse;
+import com.rin.sagasia.dto.AccountResponse;
+import com.rin.sagasia.dto.ContactLookupsResponse;
+import com.rin.sagasia.dto.CreateAccountNoteRequest;
+import com.rin.sagasia.dto.CreateAccountRequest;
+import com.rin.sagasia.dto.FieldValidationError;
+import com.rin.sagasia.dto.LookupOptionResponse;
+import com.rin.sagasia.dto.NextActionInfo;
+import com.rin.sagasia.dto.SubCategoryOptionResponse;
+import com.rin.sagasia.dto.UpdateAccountRequest;
 import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.AccountNote;
 import com.rin.sagasia.entity.BusinessLine;
@@ -17,28 +33,44 @@ import com.rin.sagasia.enums.DealSide;
 import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.enums.UserStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
-import com.rin.sagasia.repository.*;
+import com.rin.sagasia.repository.AccountNoteRepository;
+import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.BusinessLineRepository;
+import com.rin.sagasia.repository.CategoryRepository;
+import com.rin.sagasia.repository.ContactRepository;
+import com.rin.sagasia.repository.FileRepository;
+import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.OpportunityRepository;
+import com.rin.sagasia.repository.ServiceRepository;
+import com.rin.sagasia.repository.SubCategoryRepository;
+import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
+import com.rin.sagasia.util.ExcelHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @org.springframework.stereotype.Service
 @RequiredArgsConstructor
@@ -65,7 +97,7 @@ public class AccountServiceImpl implements AccountService {
                 .country(request.country())
                 .websiteUrl(request.websiteUrl())
                 .tier(request.tier())
-                .status(request.status() != null && request.status() != AccountStatus.TBD ? request.status() : AccountStatus.ACTIVE)
+                .status(request.status() != null ? request.status() : AccountStatus.ACTIVE)
                 .dealSide(request.dealSide())
                 .sourceRef(request.sourceRef())
                 .contactMapping(request.contactMapping())
@@ -549,15 +581,43 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public void deleteAccount(UUID id) {
+    public void deleteAccount(UUID id, UserPrincipal principal) {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found with id: " + id));
+
+        // Permission check: only associated owner, admin, or systemadmin (super admin) can delete
+        if (principal != null) {
+            boolean isSuperAdmin = principal.getRole() == Role.SUPER_ADMIN;
+            boolean isAdmin = principal.getRole() == Role.ADMIN;
+            boolean isOwner = account.getOwner() != null && principal.getId().equals(account.getOwner().getId());
+
+            if (!isSuperAdmin && !isAdmin && !isOwner) {
+                throw new AccessDeniedException("You do not have permission to delete this account. Only its associated owner, an admin, or a system admin can delete it.");
+            }
+        }
+
+        // Guard: block if account still has contacts
+        long contactCount = contactRepository.countByCompanyId(id);
+        if (contactCount > 0) {
+            throw new BusinessConflictException("id", account.getName() + " cannot be deleted while it still has contacts.");
+        }
+        // Guard: block if account still has deals (opportunities)
+        long dealCount = opportunityRepository.countByAccountId(id);
+        if (dealCount > 0) {
+            throw new BusinessConflictException("id", account.getName() + " cannot be deleted while it still has deals.");
+        }
         List<FileEntity> linkedFiles = fileRepository.findByAccountId(id);
         for (FileEntity f : linkedFiles) {
             f.setAccount(null);
             fileRepository.save(f);
         }
         accountRepository.delete(account);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAccount(UUID id) {
+        deleteAccount(id, null);
     }
 
     private AccountResponse toAccountResponse(Account account) {
@@ -616,5 +676,458 @@ public class AccountServiceImpl implements AccountService {
                 nextFollowUpDate,
                 nextAction
         );
+    }
+
+    private String escapeCsv(Object val) {
+        if (val == null) return "";
+        String s = String.valueOf(val);
+        if (!s.isEmpty() && (s.startsWith("=") || s.startsWith("+") || s.startsWith("-") || s.startsWith("@"))) {
+            s = "'" + s;
+        }
+        if (s.contains(",") || s.contains("\"") || s.contains("\n") || s.contains("\r")) {
+            return "\"" + s.replace("\"", "\"\"") + "\"";
+        }
+        return s;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportAccounts(
+            String q,
+            String stage,
+            String businessLine,
+            UUID businessLineId,
+            UUID categoryId,
+            UUID subCategoryId,
+            UUID serviceId,
+            Tier tier,
+            DealSide dealSide,
+            UUID ownerId,
+            String country,
+            AccountStatus status,
+            String sort,
+            String format,
+            UserPrincipal principal) {
+        List<Account> all = accountRepository.findAll();
+        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
+
+        UUID parsedBlId = null;
+        if (businessLine != null && !businessLine.isBlank()) {
+            try {
+                parsedBlId = UUID.fromString(businessLine.trim());
+            } catch (Exception ignored) {
+            }
+        }
+        final UUID finalParsedBlId = parsedBlId;
+
+        List<Account> filtered = all.stream()
+                .filter(a -> {
+                    if (stage != null && !stage.isBlank()) {
+                        if (a.getStage() == null || !a.getStage().equalsIgnoreCase(stage.trim())) {
+                            return false;
+                        }
+                    }
+                    if (businessLineId != null) {
+                        if (a.getBusinessLineEntity() == null || !businessLineId.equals(a.getBusinessLineEntity().getId())) {
+                            return false;
+                        }
+                    }
+                    if (businessLine != null && !businessLine.isBlank()) {
+                        if (finalParsedBlId != null) {
+                            if (a.getBusinessLineEntity() == null || !finalParsedBlId.equals(a.getBusinessLineEntity().getId())) {
+                                return false;
+                            }
+                        } else {
+                            String targetBl = businessLine.trim().toLowerCase();
+                            boolean matchStr = a.getBusinessLine() != null && a.getBusinessLine().toLowerCase().contains(targetBl);
+                            boolean matchEntity = a.getBusinessLineEntity() != null && a.getBusinessLineEntity().getName() != null && a.getBusinessLineEntity().getName().toLowerCase().contains(targetBl);
+                            if (!matchStr && !matchEntity) {
+                                return false;
+                            }
+                        }
+                    }
+                    if (categoryId != null) {
+                        if (a.getCategory() == null || !categoryId.equals(a.getCategory().getId())) {
+                            return false;
+                        }
+                    }
+                    if (subCategoryId != null) {
+                        if (a.getSubCategory() == null || !subCategoryId.equals(a.getSubCategory().getId())) {
+                            return false;
+                        }
+                    }
+                    if (serviceId != null) {
+                        if (a.getService() == null || !serviceId.equals(a.getService().getId())) {
+                            return false;
+                        }
+                    }
+                    if (tier != null && a.getTier() != tier) {
+                        return false;
+                    }
+                    if (dealSide != null && a.getDealSide() != dealSide) {
+                        return false;
+                    }
+                    if (ownerId != null) {
+                        if (a.getOwner() == null || !ownerId.equals(a.getOwner().getId())) {
+                            return false;
+                        }
+                    }
+                    if (country != null && !country.isBlank()) {
+                        if (a.getCountry() == null || !a.getCountry().equalsIgnoreCase(country.trim())) {
+                            return false;
+                        }
+                    }
+                    if (status != null && a.getStatus() != status) {
+                        return false;
+                    }
+                    if (query != null) {
+                        boolean matchName = a.getName() != null && a.getName().toLowerCase().contains(query);
+                        boolean matchCountry = a.getCountry() != null && a.getCountry().toLowerCase().contains(query);
+                        boolean matchWebsite = a.getWebsiteUrl() != null && a.getWebsiteUrl().toLowerCase().contains(query);
+                        boolean matchFund = a.getFundInfo() != null && a.getFundInfo().toLowerCase().contains(query);
+                        boolean matchNote = a.getNote() != null && a.getNote().toLowerCase().contains(query);
+                        boolean matchSource = a.getSourceRef() != null && a.getSourceRef().toLowerCase().contains(query);
+                        boolean matchMapping = a.getContactMapping() != null && String.valueOf(a.getContactMapping()).contains(query);
+                        if (!matchName && !matchCountry && !matchWebsite && !matchFund && !matchNote && !matchSource && !matchMapping) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .toList();
+
+        if (filtered.size() > 10000) {
+            throw new FieldValidationException("export", "Export limit exceeded. Maximum 10,000 accounts can be exported at once. Please narrow your filters.");
+        }
+
+        List<Account> sorted = new ArrayList<>(filtered);
+        String sortParam = (sort != null && !sort.isBlank()) ? sort : "updatedDate,desc";
+        String[] sortParts = sortParam.split(",");
+        String sortField = sortParts[0].trim().toLowerCase();
+        boolean isDesc = sortParts.length > 1 && sortParts[1].trim().equalsIgnoreCase("desc");
+
+        Comparator<Account> comp = switch (sortField) {
+            case "createddate", "createdat" -> Comparator.comparing(Account::getCreatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
+            case "updateddate", "updatedat" -> Comparator.comparing(Account::getUpdatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
+            case "tier" -> Comparator.comparing(a -> a.getTier() != null ? a.getTier().name() : "", String.CASE_INSENSITIVE_ORDER);
+            case "status" -> Comparator.comparing(a -> a.getStatus() != null ? a.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+            case "stage" -> Comparator.comparing(a -> a.getStage() != null ? a.getStage() : "", String.CASE_INSENSITIVE_ORDER);
+            case "country" -> Comparator.comparing(a -> a.getCountry() != null ? a.getCountry() : "", String.CASE_INSENSITIVE_ORDER);
+            default -> Comparator.comparing(a -> a.getName() != null ? a.getName() : "", String.CASE_INSENSITIVE_ORDER);
+        };
+        if (isDesc) {
+            comp = comp.reversed();
+        }
+        sorted.sort(comp);
+
+        if ("csv".equalsIgnoreCase(format)) {
+            StringBuilder sb = new StringBuilder();
+            sb.append('\uFEFF');
+            sb.append("Name,Service,Category,Sub-category,Industry,Tier,Owner username,Deal side,Country,Website,Source reference,Status,Note,Created date,Updated date\r\n");
+            for (Account a : sorted) {
+                sb.append(escapeCsv(a.getName())).append(",");
+                sb.append(escapeCsv(a.getBusinessLineEntity() != null ? a.getBusinessLineEntity().getName() : a.getBusinessLine())).append(",");
+                sb.append(escapeCsv(a.getCategory() != null ? a.getCategory().getName() : "")).append(",");
+                sb.append(escapeCsv(a.getSubCategory() != null ? a.getSubCategory().getName() : "")).append(",");
+                sb.append(escapeCsv(a.getService() != null ? a.getService().getName() : "")).append(",");
+                sb.append(escapeCsv(a.getTier() != null ? a.getTier().name() : "")).append(",");
+                sb.append(escapeCsv(a.getOwner() != null ? (a.getOwner().getUsername() != null ? a.getOwner().getUsername() : a.getOwner().getName()) : "")).append(",");
+                sb.append(escapeCsv(a.getDealSide() != null ? a.getDealSide().name() : "")).append(",");
+                sb.append(escapeCsv(a.getCountry())).append(",");
+                sb.append(escapeCsv(a.getWebsiteUrl())).append(",");
+                sb.append(escapeCsv(a.getSourceRef())).append(",");
+                sb.append(escapeCsv(a.getStatus() != null ? a.getStatus().name() : "")).append(",");
+                sb.append(escapeCsv(a.getNote())).append(",");
+                sb.append(escapeCsv(a.getCreatedDate())).append(",");
+                sb.append(escapeCsv(a.getUpdatedDate())).append("\r\n");
+            }
+            return sb.toString().getBytes(StandardCharsets.UTF_8);
+        }
+
+        List<String> headers = List.of(
+                "Name", "Service", "Category", "Sub-category", "Industry", "Tier",
+                "Owner username", "Deal side", "Country", "Website", "Source reference",
+                "Status", "Note", "Created date", "Updated date"
+        );
+        List<List<String>> rows = new ArrayList<>();
+        for (Account a : sorted) {
+            rows.add(List.of(
+                    a.getName() != null ? a.getName() : "",
+                    a.getBusinessLineEntity() != null ? a.getBusinessLineEntity().getName() : (a.getBusinessLine() != null ? a.getBusinessLine() : ""),
+                    a.getCategory() != null ? a.getCategory().getName() : "",
+                    a.getSubCategory() != null ? a.getSubCategory().getName() : "",
+                    a.getService() != null ? a.getService().getName() : "",
+                    a.getTier() != null ? a.getTier().name() : "",
+                    a.getOwner() != null ? (a.getOwner().getUsername() != null ? a.getOwner().getUsername() : a.getOwner().getName()) : "",
+                    a.getDealSide() != null ? a.getDealSide().name() : "",
+                    a.getCountry() != null ? a.getCountry() : "",
+                    a.getWebsiteUrl() != null ? a.getWebsiteUrl() : "",
+                    a.getSourceRef() != null ? a.getSourceRef() : "",
+                    a.getStatus() != null ? a.getStatus().name() : "",
+                    a.getNote() != null ? a.getNote() : "",
+                    a.getCreatedDate() != null ? a.getCreatedDate().toString() : "",
+                    a.getUpdatedDate() != null ? a.getUpdatedDate().toString() : ""
+            ));
+        }
+        try {
+            return ExcelHelper.createXlsx("Accounts", headers, rows);
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to generate Excel export: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    @Transactional
+    public AccountImportResponse importAccounts(AccountImportPayload payload, UserPrincipal principal) {
+        if (payload == null || payload.rows() == null) {
+            return new AccountImportResponse(0, 0, 0, 0, List.of());
+        }
+        if (payload.rows().size() > 500) {
+            throw new FieldValidationException("rows", "Import limit exceeded. Maximum 500 accounts can be imported at once.");
+        }
+        boolean isCommit = "COMMIT".equalsIgnoreCase(payload.mode());
+        boolean skipDuplicates = !"ALLOW".equalsIgnoreCase(payload.duplicatePolicy());
+
+        Set<String> existingNames = accountRepository.findAll().stream()
+                .map(a -> a.getName() != null ? a.getName().trim().toLowerCase() : "")
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toSet());
+        Set<String> seenBatchNames = new HashSet<>();
+
+        List<AccountImportRowResult> results = new ArrayList<>();
+        int created = 0;
+        int skipped = 0;
+        int failed = 0;
+
+        for (AccountImportRowPayload row : payload.rows()) {
+            int rowNum = row.rowNumber() != null ? row.rowNumber() : (results.size() + 2);
+            List<FieldValidationError> errors = new ArrayList<>();
+
+            if (row.name() == null || row.name().isBlank()) {
+                errors.add(new FieldValidationError("name", "Account name is required"));
+            } else if (row.name().trim().length() > 200) {
+                errors.add(new FieldValidationError("name", "Account name must not exceed 200 characters"));
+            }
+
+            String normName = (row.name() != null) ? row.name().trim().toLowerCase() : "";
+            if (skipDuplicates && !normName.isEmpty()) {
+                if (existingNames.contains(normName) || seenBatchNames.contains(normName)) {
+                    skipped++;
+                    results.add(new AccountImportRowResult(rowNum, "SKIPPED", null, List.of()));
+                    continue;
+                }
+            }
+            if (!normName.isEmpty()) {
+                seenBatchNames.add(normName);
+            }
+
+            UUID effectiveOwnerId = row.ownerId();
+            if (principal != null && principal.getRole() == Role.MEMBER) {
+                if (effectiveOwnerId != null && !effectiveOwnerId.equals(principal.getId())) {
+                    errors.add(new FieldValidationError("ownerId", "Only an admin can assign other owners"));
+                } else {
+                    effectiveOwnerId = principal.getId();
+                }
+            }
+
+            String rawBlName = row.getBusinessLineName();
+            BusinessLine blEntity = null;
+            if (row.businessLineId() != null) {
+                blEntity = businessLineRepository.findById(row.businessLineId()).orElse(null);
+            } else if (rawBlName != null && !rawBlName.isBlank()) {
+                blEntity = businessLineRepository.findByNameIgnoreCase(rawBlName.trim()).orElse(null);
+            }
+            if (blEntity != null && blEntity.getStatus() == CommonStatus.INACTIVE) {
+                errors.add(new FieldValidationError("businessLine", "Must match an active service name"));
+            } else if (blEntity != null) {
+                if (Boolean.TRUE.equals(blEntity.getHasDealSide()) && row.dealSide() == null) {
+                    errors.add(new FieldValidationError("dealSide", "Deal side is required for service \"" + blEntity.getName() + "\""));
+                } else if (!Boolean.TRUE.equals(blEntity.getHasDealSide()) && row.dealSide() != null) {
+                    errors.add(new FieldValidationError("dealSide", "Deal side is not allowed for service \"" + blEntity.getName() + "\""));
+                }
+            }
+
+            if (!errors.isEmpty()) {
+                failed++;
+                results.add(new AccountImportRowResult(rowNum, "ERROR", null, errors));
+                continue;
+            }
+
+            if (isCommit) {
+                CreateAccountRequest req = new CreateAccountRequest(
+                        row.name().trim(),
+                        blEntity != null ? blEntity.getName() : rawBlName,
+                        row.country(),
+                        row.websiteUrl(),
+                        row.categoryId(),
+                        row.subCategoryId(),
+                        row.tier(),
+                        effectiveOwnerId,
+                        row.status() != null ? row.status() : AccountStatus.ACTIVE,
+                        row.dealSide(),
+                        row.serviceId(),
+                        row.sourceRef(),
+                        null,
+                        null,
+                        row.note(),
+                        principal != null ? principal.getId() : null,
+                        LocalDate.now(),
+                        principal != null ? principal.getId() : null,
+                        LocalDate.now()
+                );
+                try {
+                    AccountResponse createdAcc = createAccount(req);
+                    created++;
+                    results.add(new AccountImportRowResult(rowNum, "CREATED", createdAcc.id(), List.of()));
+                } catch (Exception ex) {
+                    failed++;
+                    results.add(new AccountImportRowResult(rowNum, "ERROR", null, List.of(new FieldValidationError("general", ex.getMessage()))));
+                }
+            } else {
+                results.add(new AccountImportRowResult(rowNum, "VALID", null, List.of()));
+            }
+        }
+        return new AccountImportResponse(payload.rows().size(), created, skipped, failed, results);
+    }
+
+    @Override
+    @Transactional
+    public AccountImportResponse importAccountsFile(MultipartFile file, String mode, String duplicatePolicy, UserPrincipal principal) {
+        if (file == null || file.isEmpty()) {
+            return new AccountImportResponse(0, 0, 0, 0, List.of());
+        }
+        List<List<String>> sheetRows;
+        try {
+            sheetRows = ExcelHelper.readSpreadsheet(file.getInputStream(), file.getOriginalFilename());
+        } catch (Exception e) {
+            throw new FieldValidationException("file", "Failed to parse spreadsheet file: " + e.getMessage());
+        }
+        if (sheetRows.isEmpty()) {
+            return new AccountImportResponse(0, 0, 0, 0, List.of());
+        }
+
+        List<String> headerRow = sheetRows.get(0);
+        Map<String, Integer> colIndexMap = new HashMap<>();
+        for (int i = 0; i < headerRow.size(); i++) {
+            String h = headerRow.get(i);
+            if (h != null) {
+                String norm = h.toLowerCase().replace("*", "").replace(" ", "").replace("_", "").replace("-", "").replace("/", "").trim();
+                colIndexMap.put(norm, i);
+            }
+        }
+
+        Map<String, UUID> catMap = categoryRepository.findAll().stream()
+                .filter(c -> c.getName() != null)
+                .collect(Collectors.toMap(c -> c.getName().trim().toLowerCase(), Category::getId, (e, r) -> e));
+
+        Map<String, UUID> subCatMap = subCategoryRepository.findAll().stream()
+                .filter(s -> s.getName() != null)
+                .collect(Collectors.toMap(s -> s.getName().trim().toLowerCase(), SubCategory::getId, (e, r) -> e));
+
+        Map<String, UUID> serviceMap = serviceRepository.findAll().stream()
+                .filter(s -> s.getName() != null)
+                .collect(Collectors.toMap(s -> s.getName().trim().toLowerCase(), Service::getId, (e, r) -> e));
+
+        Map<String, BusinessLine> blMap = businessLineRepository.findAll().stream()
+                .filter(b -> b.getName() != null)
+                .collect(Collectors.toMap(b -> b.getName().trim().toLowerCase(), b -> b, (e, r) -> e));
+
+        Map<String, UUID> userMap = userRepository.findAll().stream()
+                .collect(Collectors.toMap(
+                        u -> (u.getUsername() != null ? u.getUsername().trim().toLowerCase() : u.getName().trim().toLowerCase()),
+                        User::getId,
+                        (e, r) -> e
+                ));
+
+        List<AccountImportRowPayload> rows = new ArrayList<>();
+        for (int r = 1; r < sheetRows.size(); r++) {
+            List<String> row = sheetRows.get(r);
+            if (row.stream().allMatch(s -> s == null || s.trim().isEmpty())) {
+                continue;
+            }
+
+            String name = getFieldVal(row, colIndexMap, "name", "accountname", "company", "companyname", "organization", "clientname");
+            String blStr = getFieldVal(row, colIndexMap, "service", "businessline", "lineofbusiness", "division", "sector");
+            String catStr = getFieldVal(row, colIndexMap, "category", "categoryname", "industrycategory");
+            String subCatStr = getFieldVal(row, colIndexMap, "subcategory", "subindustry", "subsegment");
+            String serviceStr = getFieldVal(row, colIndexMap, "industry", "industryname", "services");
+            String tierStr = getFieldVal(row, colIndexMap, "tier", "accounttier", "prioritytier", "segmenttier", "rank");
+            String ownerStr = getFieldVal(row, colIndexMap, "ownerusername", "owner", "assignedowner", "accountowner", "username");
+            String dealSideStr = getFieldVal(row, colIndexMap, "dealside", "side", "advisoryside");
+            String country = getFieldVal(row, colIndexMap, "country", "nation", "region", "location");
+            String websiteUrl = getFieldVal(row, colIndexMap, "website", "websiteurl", "web", "url", "domain", "homepage");
+            String sourceRef = getFieldVal(row, colIndexMap, "sourcereference", "source", "sourceref", "referral", "origin", "leadsource");
+            String note = getFieldVal(row, colIndexMap, "note", "notes", "comment", "comments", "description", "remarks");
+            String statusStr = getFieldVal(row, colIndexMap, "status", "accountstatus", "state");
+
+            UUID categoryId = catStr != null ? catMap.get(catStr.toLowerCase()) : null;
+            UUID subCategoryId = subCatStr != null ? subCatMap.get(subCatStr.toLowerCase()) : null;
+            UUID serviceId = serviceStr != null ? serviceMap.get(serviceStr.toLowerCase()) : null;
+            BusinessLine blEntity = blStr != null ? blMap.get(blStr.toLowerCase()) : null;
+            UUID businessLineId = blEntity != null ? blEntity.getId() : null;
+            UUID ownerId = ownerStr != null ? userMap.get(ownerStr.toLowerCase()) : null;
+
+            Tier tier = parseTier(tierStr);
+            DealSide dealSide = parseDealSide(dealSideStr);
+            AccountStatus status = parseAccountStatus(statusStr);
+
+            rows.add(new AccountImportRowPayload(
+                    r + 1,
+                    name,
+                    blEntity != null ? blEntity.getName() : blStr,
+                    businessLineId,
+                    categoryId,
+                    subCategoryId,
+                    serviceId,
+                    tier,
+                    ownerId,
+                    dealSide,
+                    country,
+                    websiteUrl,
+                    sourceRef,
+                    note,
+                    status
+            ));
+        }
+
+        return importAccounts(new AccountImportPayload(mode, duplicatePolicy, rows), principal);
+    }
+
+    private static String getFieldVal(List<String> row, Map<String, Integer> colMap, String... aliases) {
+        for (String alias : aliases) {
+            String norm = alias.toLowerCase().replace("*", "").replace(" ", "").replace("_", "").replace("-", "").replace("/", "").trim();
+            Integer idx = colMap.get(norm);
+            if (idx != null && idx >= 0 && idx < row.size()) {
+                String val = row.get(idx);
+                if (val != null && !val.trim().isEmpty()) {
+                    return val.trim();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Tier parseTier(String s) {
+        if (s == null || s.isBlank()) return Tier.TIER_2;
+        String lower = s.trim().toLowerCase();
+        if (lower.contains("1") || lower.contains("tier 1") || lower.contains("tier_1")) return Tier.TIER_1;
+        if (lower.contains("2") || lower.contains("tier 2") || lower.contains("tier_2")) return Tier.TIER_2;
+        if (lower.contains("3") || lower.contains("tier 3") || lower.contains("tier_3")) return Tier.TIER_3;
+        return Tier.TIER_2;
+    }
+
+    private static DealSide parseDealSide(String s) {
+        if (s == null || s.isBlank()) return null;
+        String lower = s.trim().toLowerCase();
+        if (lower.contains("buy")) return DealSide.BUY_SIDE;
+        if (lower.contains("sell")) return DealSide.SELL_SIDE;
+        return null;
+    }
+
+    private static AccountStatus parseAccountStatus(String s) {
+        if (s == null || s.isBlank()) return AccountStatus.ACTIVE;
+        String lower = s.trim().toLowerCase();
+        if (lower.contains("inactive")) return AccountStatus.INACTIVE;
+        return AccountStatus.ACTIVE;
     }
 }

@@ -9,6 +9,7 @@ import com.rin.sagasia.dto.UpdateFollowUpRequest;
 import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FollowUp;
 import com.rin.sagasia.entity.User;
+import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
@@ -19,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -370,9 +372,38 @@ public class FollowUpServiceImpl implements FollowUpService {
 
     @Override
     @Transactional
-    public void deleteFollowUp(UUID id) {
+    public void deleteFollowUp(UUID id, UserPrincipal principal) {
         FollowUp followUp = followUpRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("FollowUp not found with id: " + id));
+        // Permission check: matches frontend permissions.ts
+        if (principal != null) {
+            UUID ownerId = followUp.getOwner() != null ? followUp.getOwner().getId() : null;
+            if (ownerId != null) {
+                switch (principal.getRole()) {
+                    case MEMBER -> {
+                        if (!principal.getId().equals(ownerId)) {
+                            throw new AccessDeniedException("You can only delete your own follow-ups.");
+                        }
+                    }
+                    case ADMIN -> {
+                        UUID ownerManagerId = (followUp.getOwner() != null && followUp.getOwner().getManagerId() != null)
+                                ? followUp.getOwner().getManagerId() : null;
+                        boolean isSelf = principal.getId().equals(ownerId);
+                        boolean isManager = principal.getId().equals(ownerManagerId);
+                        if (!isSelf && !isManager) {
+                            throw new AccessDeniedException("You can only delete follow-ups for yourself or your direct reports.");
+                        }
+                    }
+                    default -> { /* SUPER_ADMIN: unrestricted */ }
+                }
+            } else if (principal.getRole() == Role.MEMBER) {
+                UUID contactOwnerId = (followUp.getContact() != null && followUp.getContact().getOwner() != null)
+                        ? followUp.getContact().getOwner().getId() : null;
+                if (!principal.getId().equals(contactOwnerId)) {
+                    throw new AccessDeniedException("You can only delete your own follow-ups.");
+                }
+            }
+        }
         followUpRepository.delete(followUp);
     }
 
