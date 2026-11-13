@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, EXPORT_TIMEOUT_MS } from './client';
 import type {
   Contact,
   ContactDetail,
@@ -144,6 +144,7 @@ export const contactsApi = {
     const response = await apiClient.get('/contacts/export', {
       params,
       responseType: 'blob',
+      timeout: EXPORT_TIMEOUT_MS,
     });
 
     const contentDisposition = (response.headers['content-disposition'] as string) || '';

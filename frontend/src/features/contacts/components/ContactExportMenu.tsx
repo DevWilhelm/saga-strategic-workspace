@@ -1,24 +1,24 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Download, ChevronDown, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
-import type { ContactFilterParams, ContactListItem, ContactStage } from '../../../types/contact';
-import { buildContactsCsv, buildContactsXlsx } from '../../import-export/utils/exportHelper';
-import { downloadBlob, downloadArrayBuffer } from '../../import-export/utils/downloadHelper';
+import type { ContactFilterParams, ContactStage } from '../../../types/contact';
+import { downloadBlob } from '../../import-export/utils/downloadHelper';
 import { contactsApi } from '../../../api/contactsApi';
 
 interface ContactExportMenuProps {
-  contacts: ContactListItem[];
   totalCount: number;
   stage?: ContactStage;
   filters?: ContactFilterParams;
   disabled?: boolean;
+  /** Called with a success or error message after each export. */
+  onFeedback?: (message: string) => void;
 }
 
 export const ContactExportMenu: React.FC<ContactExportMenuProps> = ({
-  contacts,
   totalCount,
   stage,
   filters,
   disabled = false,
+  onFeedback,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -30,12 +30,6 @@ export const ContactExportMenu: React.FC<ContactExportMenuProps> = ({
       : stage === 'INTERVIEWED'
       ? 'Interviewed'
       : 'All';
-  const stageSlug =
-    stage === 'PRELIMINARY'
-      ? 'preliminary-'
-      : stage === 'INTERVIEWED'
-      ? 'interviewed-'
-      : '';
 
   // Close dropdown on click outside or escape
   useEffect(() => {
@@ -56,62 +50,24 @@ export const ContactExportMenu: React.FC<ContactExportMenuProps> = ({
     };
   }, [isOpen]);
 
-  // Fetch full dataset for export matching active filters and stage
-  const fetchExportContacts = async (): Promise<ContactListItem[]> => {
-    try {
-      const activeStage = stage || filters?.stage;
-      const res = await contactsApi.getContacts({
-        ...filters,
-        stage: activeStage,
-        page: 0,
-        size: 1000,
-      });
-      let list = res.content || [];
-      if (activeStage) {
-        list = list.filter((c) => c.stage === activeStage);
-      }
-      return list.length > 0 ? list : (activeStage ? contacts.filter((c) => c.stage === activeStage) : contacts);
-    } catch (err) {
-      console.error('Failed to fetch filtered contacts for export:', err);
-      const activeStage = stage || filters?.stage;
-      return activeStage ? contacts.filter((c) => c.stage === activeStage) : contacts;
-    }
-  };
-
-  const handleExportXlsx = async () => {
+  // The server builds the file from every contact matching the filters (up to its export limit),
+  // so the download is never cut down to what fits in one page request.
+  const handleExport = async (format: 'xlsx' | 'csv') => {
     try {
       setIsExporting(true);
       setIsOpen(false);
-      const dataToExport = await fetchExportContacts();
-      const activeStage = stage || filters?.stage;
-      const finalContacts = activeStage ? dataToExport.filter((c) => c.stage === activeStage) : dataToExport;
-      const buffer = await buildContactsXlsx(finalContacts);
-      const today = new Date().toISOString().split('T')[0];
-      downloadArrayBuffer(
-        buffer,
-        `crm-${stageSlug}contacts-export-${today}.xlsx`,
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      );
+      const { blob, filename } = await contactsApi.exportContacts({ ...filters, stage: stage || filters?.stage }, format);
+      downloadBlob(blob, filename);
+      onFeedback?.(`Exported ${stage ? stageLabel.toLowerCase() + ' ' : ''}contacts as ${format.toUpperCase()}`);
+    } catch (err: unknown) {
+      console.error(`Failed to export contacts as ${format}:`, err);
+      onFeedback?.(err instanceof Error && err.message ? err.message : 'Failed to export contacts. Please try again.');
     } finally {
       setIsExporting(false);
     }
   };
-
-  const handleExportCsv = async () => {
-    try {
-      setIsExporting(true);
-      setIsOpen(false);
-      const dataToExport = await fetchExportContacts();
-      const activeStage = stage || filters?.stage;
-      const finalContacts = activeStage ? dataToExport.filter((c) => c.stage === activeStage) : dataToExport;
-      const csvStr = await buildContactsCsv(finalContacts);
-      const today = new Date().toISOString().split('T')[0];
-      const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
-      downloadBlob(blob, `crm-${stageSlug}contacts-export-${today}.csv`);
-    } finally {
-      setIsExporting(false);
-    }
-  };
+  const handleExportXlsx = () => handleExport('xlsx');
+  const handleExportCsv = () => handleExport('csv');
 
   return (
     <div className="relative inline-flex rounded-lg shadow-xs" ref={menuRef}>

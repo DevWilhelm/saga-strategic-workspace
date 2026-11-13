@@ -22,8 +22,7 @@ import { Can } from '../../../auth/Can';
 import { usePermissions } from '../../../lib/permissions';
 import { useAuth } from '../../../context/AuthContext';
 import { downloadContactTemplate } from '../../import-export/utils/templateBuilder';
-import { buildContactsCsv, buildContactsXlsx } from '../../import-export/utils/exportHelper';
-import { downloadArrayBuffer, downloadBlob } from '../../import-export/utils/downloadHelper';
+import { downloadBlob } from '../../import-export/utils/downloadHelper';
 import { useQuery } from '@tanstack/react-query';
 import { accountsApi } from '../../../api/accountsApi';
 import { usersApi } from '../../../api/usersApi';
@@ -99,7 +98,8 @@ export const ContactListPage: React.FC = () => {
       await downloadContactTemplate({
         companies: accountsData?.content?.map((a) => ({ name: a.name })),
         owners: usersData?.map((u) => ({
-          username: (u as unknown as { username?: string }).username || u.name,
+          // /users/options has no username; the importer matches the display name instead.
+          username: u.name,
           name: u.name,
         })),
         currentUsername: user?.username,
@@ -210,63 +210,23 @@ export const ContactListPage: React.FC = () => {
   const contactsList = contactsResponse?.content || [];
   const totalElements = contactsResponse?.totalElements ?? 0;
 
-  // Handle mobile export with stage slug and label
+  // Mobile export: same server export as the desktop menu, covering every matching contact.
   const handleMobileExport = async (format: 'xlsx' | 'csv') => {
     try {
       setIsExporting(true);
       setIsMobileMenuOpen(false);
-      const today = new Date().toISOString().split('T')[0];
-      const stageSlug =
-        filters.stage === 'PRELIMINARY'
-          ? 'preliminary-'
-          : filters.stage === 'INTERVIEWED'
-          ? 'interviewed-'
-          : '';
       const stageName =
         filters.stage === 'PRELIMINARY'
-          ? 'Preliminary '
+          ? 'preliminary '
           : filters.stage === 'INTERVIEWED'
-          ? 'Interviewed '
+          ? 'interviewed '
           : '';
-
-      // Query contactsApi to fetch full matching dataset with stage filter
-      let exportItems: ContactListItem[] = [];
-      try {
-        const res = await contactsApi.getContacts({
-          ...filters,
-          stage: filters.stage,
-          page: 0,
-          size: 1000,
-        });
-        exportItems = res.content || [];
-        if (filters.stage) {
-          exportItems = exportItems.filter((c) => c.stage === filters.stage);
-        }
-      } catch (apiErr) {
-        console.error('Failed to query contacts for mobile export:', apiErr);
-        exportItems = filters.stage ? contactsList.filter((c) => c.stage === filters.stage) : contactsList;
-      }
-
-      if (exportItems.length === 0 && contactsList.length > 0) {
-        exportItems = filters.stage ? contactsList.filter((c) => c.stage === filters.stage) : contactsList;
-      }
-
-      if (format === 'xlsx') {
-        const buffer = await buildContactsXlsx(exportItems);
-        downloadArrayBuffer(
-          buffer,
-          `crm-${stageSlug}contacts-export-${today}.xlsx`,
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        );
-      } else {
-        const csv = await buildContactsCsv(exportItems);
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        downloadBlob(blob, `crm-${stageSlug}contacts-export-${today}.csv`);
-      }
+      const { blob, filename } = await contactsApi.exportContacts(filters, format);
+      downloadBlob(blob, filename);
       setActionFeedback(`Exported ${stageName}contacts as ${format.toUpperCase()}`);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error(`Failed to export contacts as ${format}:`, err);
-      setActionFeedback(`Failed to export contacts as ${format.toUpperCase()}`);
+      setActionFeedback(err instanceof Error && err.message ? err.message : 'Failed to export contacts. Please try again.');
     } finally {
       setIsExporting(false);
     }
@@ -375,11 +335,11 @@ export const ContactListPage: React.FC = () => {
 
             {canExport && (
               <ContactExportMenu
-                contacts={contactsList}
                 totalCount={totalElements}
                 stage={filters.stage}
                 filters={filters}
                 disabled={isLoading || contactsList.length === 0}
+                onFeedback={setActionFeedback}
               />
             )}
           </div>

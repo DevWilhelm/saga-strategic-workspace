@@ -3,6 +3,20 @@ import { tokenStore } from './tokenStore';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api';
 
+/** Exports build a whole spreadsheet on the server, so they get longer than the default 10 s. */
+export const EXPORT_TIMEOUT_MS = 120_000;
+
+/** Reads a Blob as text; falls back to FileReader where Blob.text() is missing (jsdom). */
+export const readBlobText = (blob: Blob): Promise<string> =>
+  typeof blob.text === 'function'
+    ? blob.text()
+    : new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(blob);
+      });
+
 export const apiClient = axios.create({
   baseURL,
   headers: {
@@ -101,7 +115,15 @@ apiClient.interceptors.response.use(
       }
     }
 
-    const data = error.response?.data;
+    let data = error.response?.data;
+    // File downloads ask for a Blob, so an error body arrives as a Blob too: read it as JSON.
+    if (typeof Blob !== 'undefined' && data instanceof Blob) {
+      try {
+        data = JSON.parse(await readBlobText(data));
+      } catch {
+        data = undefined;
+      }
+    }
     // Spring's { message } or the contract's { error: { message } } (used by some mocks).
     const message = data?.message || data?.error?.message || error.message || 'Request failed';
     const enhancedError = new Error(message) as Error & {

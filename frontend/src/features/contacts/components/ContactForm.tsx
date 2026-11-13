@@ -23,7 +23,8 @@ import type { Contact } from '../../../types/contact';
 import { CONTACT_TIERS, RELATIONSHIP_STATUSES, CONTACT_STATUSES } from '../../../types/contact';
 import { contactFormSchema, type ContactFormData } from '../schemas/contactSchema';
 import { useCreateContact, useUpdateContact, useContactLookups } from '../hooks/useContacts';
-import { accountsApi } from '../../../api/accountsApi';
+import { AccountPicker, type PickedAccount } from '../../accounts/components/AccountPicker';
+import { useAccountDetail } from '../../accounts/hooks/useAccounts';
 import { usersApi } from '../../../api/usersApi';
 import { useAuth } from '../../../context/AuthContext';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
@@ -50,13 +51,6 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
   const [showDiscardDialog, setShowDiscardDialog] = useState(false);
 
-  // Fetch accounts list for company selector
-  const { data: accountsData, isLoading: isLoadingAccounts } = useQuery({
-    queryKey: ['accounts', 'select-options'],
-    queryFn: () => accountsApi.getAccounts({ size: 100 }),
-    staleTime: 5 * 60 * 1000,
-  });
-
   // Fetch users for owner selector
   const { data: usersData, isLoading: isLoadingUsers } = useQuery({
     queryKey: ['users', 'options'],
@@ -64,7 +58,15 @@ export const ContactForm: React.FC<ContactFormProps> = ({
     staleTime: 5 * 60 * 1000,
   });
 
-  const accounts = React.useMemo(() => accountsData?.content || [], [accountsData]);
+  // /users/options carries no managerId, so an Admin's team comes from /users, which does.
+  const isAdmin = currentUser?.role === 'ADMIN';
+  const { data: teamData, isLoading: isLoadingTeam } = useQuery({
+    queryKey: ['users', 'team', currentUser?.id],
+    queryFn: () => usersApi.getUsers({ managerId: currentUser?.id, status: 'ACTIVE', size: 100 }),
+    enabled: isAdmin && Boolean(currentUser?.id),
+    staleTime: 5 * 60 * 1000,
+  });
+
   const allUsers = React.useMemo(() => usersData || [], [usersData]);
 
   // Scoped owner options according to role:
@@ -77,14 +79,13 @@ export const ContactForm: React.FC<ContactFormProps> = ({
       return allUsers.filter((u) => u.id === currentUser.id);
     }
     if (currentUser.role === 'ADMIN') {
-      return allUsers.filter(
-        (u) =>
-          u.id === currentUser.id ||
-          (u as unknown as { managerId?: string | null }).managerId === currentUser.id
+      const teamIds = new Set(
+        (teamData?.content || []).filter((u) => u.managerId === currentUser.id).map((u) => u.id)
       );
+      return allUsers.filter((u) => u.id === currentUser.id || teamIds.has(u.id));
     }
     return allUsers; // SUPER_ADMIN
-  }, [currentUser, allUsers]);
+  }, [currentUser, allUsers, teamData]);
 
   const defaultCompanyId = preselectedCompanyId || initialData?.companyId || '';
   const isCompanyLocked = Boolean(preselectedCompanyId && !isEdit);
@@ -127,15 +128,13 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   const watchedCompanyId = watch('companyId');
   const watchedCountry = watch('country');
 
-  // Auto-populate country from selected company if country is not explicitly specified
-  useEffect(() => {
-    if (watchedCompanyId && !watchedCountry) {
-      const acc = accounts.find((a) => a.id === watchedCompanyId);
-      if (acc?.country) {
-        setValue('country', acc.country, { shouldDirty: true });
-      }
+  // Picking a company fills in its country when the contact has none yet.
+  const handleCompanyPicked = (account: PickedAccount | null) => {
+    setValue('companyId', account?.id ?? '', { shouldDirty: true, shouldValidate: true });
+    if (account?.country && !watchedCountry) {
+      setValue('country', account.country, { shouldDirty: true });
     }
-  }, [watchedCompanyId, watchedCountry, accounts, setValue]);
+  };
 
   useEffect(() => {
     if (preselectedCompanyId && !initialData?.companyId) {
@@ -212,7 +211,8 @@ export const ContactForm: React.FC<ContactFormProps> = ({
     }
   };
 
-  const matchedAccount = accounts.find((a) => a.id === defaultCompanyId);
+  // Name for the locked "new contact from this account" case.
+  const { data: lockedAccount } = useAccountDetail(isCompanyLocked ? defaultCompanyId : '');
 
   return (
     <>
@@ -346,7 +346,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {matchedAccount?.name || 'Pre-selected Account'}
+                      {lockedAccount?.name || 'Pre-selected Account'}
                     </span>
                   </div>
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -355,24 +355,14 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                   </span>
                 </div>
               ) : (
-                <select
+                <AccountPicker
                   id="contact-companyId"
-                  {...register('companyId')}
-                  style={{
-                    backgroundColor: 'var(--input-bg)',
-                    color: 'var(--text)',
-                    borderColor: errors.companyId || serverErrors.companyId ? 'red' : 'var(--input-border)',
-                  }}
-                  className="w-full px-3.5 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-[var(--btn-primary)] cursor-pointer"
-                  disabled={isLoadingAccounts}
-                >
-                  <option value="">-- Select Company Account --</option>
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({acc.country || 'Global'})
-                    </option>
-                  ))}
-                </select>
+                  value={watchedCompanyId || ''}
+                  selectedName={watchedCompanyId && watchedCompanyId === initialData?.companyId ? initialData?.companyName : undefined}
+                  onChange={handleCompanyPicked}
+                  placeholder="Search for the company account…"
+                  invalid={Boolean(errors.companyId || serverErrors.companyId)}
+                />
               )}
               {(errors.companyId || serverErrors.companyId) && (
                 <p className="text-xs text-red-500 mt-1">
@@ -902,7 +892,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
                     borderColor: errors.ownerId ? 'red' : 'var(--input-border)',
                   }}
                   className="w-full px-3.5 py-2 text-sm rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-[var(--btn-primary)] cursor-pointer"
-                  disabled={isLoadingUsers}
+                  disabled={isLoadingUsers || (isAdmin && isLoadingTeam)}
                 >
                   <option value="">-- Select Contact Owner --</option>
                   {availableOwnerOptions.map((usr) => (

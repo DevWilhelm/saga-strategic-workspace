@@ -27,6 +27,7 @@ import {
   type ClientContactValidationResult,
 } from '../../import-export/utils/rowValidator';
 import { downloadContactTemplate } from '../../import-export/utils/templateBuilder';
+import { lookupContactImportReferences } from '../../import-export/utils/importLookups';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 
 interface ContactImportDialogProps {
@@ -70,10 +71,11 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch accounts & users for relational lookups
+  // A sample of accounts for the template's reference column only. Validation looks up the
+  // companies actually named in the file (lookupContactImportReferences), not this sample.
   const { data: accountsData } = useQuery({
     queryKey: ['accounts', 'import-lookups'],
-    queryFn: () => accountsApi.getAccounts({ size: 100 }),
+    queryFn: () => accountsApi.getAccounts({ size: 100, sort: 'name,asc' }),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -83,15 +85,8 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
     staleTime: 5 * 60 * 1000,
   });
 
-  const { data: contactsData } = useQuery({
-    queryKey: ['contacts', 'import-existing'],
-    queryFn: () => contactsApi.getContacts({ size: 100 }),
-    staleTime: 2 * 60 * 1000,
-  });
-
   const accounts = useMemo(() => accountsData?.content || [], [accountsData]);
   const users = useMemo(() => usersData || [], [usersData]);
-  const existingContacts = useMemo(() => contactsData?.content || [], [contactsData]);
 
   const resetState = React.useCallback(() => {
     setStep('FILE');
@@ -145,14 +140,15 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
         return;
       }
 
-      // Run validation
+      // Look up the companies and possible duplicates named in this file, then validate.
+      const references = await lookupContactImportReferences(result.headers, result.rawRows);
       const validation = await validateContactImportRows(
         result.headers,
         result.rawRows,
-        accounts,
+        references.accounts,
         users,
         currentUser,
-        existingContacts
+        references.existingContacts
       );
       setValidationResult(validation);
       setStep('REVIEW');
@@ -212,7 +208,8 @@ export const ContactImportDialog: React.FC<ContactImportDialogProps> = ({
       await downloadContactTemplate({
         companies: accounts.map((a) => ({ name: a.name })),
         owners: users.map((u) => ({
-          username: (u as unknown as { username?: string }).username || u.name,
+          // /users/options has no username; the importer matches the display name instead.
+          username: u.name,
           name: u.name,
         })),
         currentUsername: currentUser?.username,

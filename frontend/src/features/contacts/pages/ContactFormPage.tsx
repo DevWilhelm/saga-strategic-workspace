@@ -22,7 +22,12 @@ export const ContactFormPage: React.FC = () => {
     return <NoAccessPage requiredAction="contact.create" />;
   }
 
-  if (isEdit && !isLoading && contact && !can('contact.edit', { ownerId: contact.ownerId })) {
+  if (
+    isEdit &&
+    !isLoading &&
+    contact &&
+    !can('contact.edit', { ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId })
+  ) {
     return (
       <NoAccessPage
         message="You do not have permission to edit this contact. Members may only edit contacts they own."

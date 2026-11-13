@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, EXPORT_TIMEOUT_MS } from './client';
 import type {
   Account,
   AccountListItem,
@@ -127,6 +127,7 @@ export const accountsApi = {
     const response = await apiClient.get('/accounts/export', {
       params,
       responseType: 'blob',
+      timeout: EXPORT_TIMEOUT_MS,
     });
 
     const contentDisposition = (response.headers['content-disposition'] as string) || '';

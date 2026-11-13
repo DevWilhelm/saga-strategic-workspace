@@ -27,11 +27,14 @@ import { usePermissions, canManageFollowUp } from '../../../lib/permissions';
 interface ContactFollowUpsTabProps {
   contactId: string;
   contactOwnerId: string;
+  /** The contact owner's manager, so an Admin can manage their team's follow-ups. */
+  contactOwnerManagerId?: string | null;
 }
 
 export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
   contactId,
   contactOwnerId,
+  contactOwnerManagerId,
 }) => {
   const { user } = usePermissions();
   const { data: followUps, isLoading, isError, error, refetch } = useContactFollowUps(contactId);
@@ -46,7 +49,7 @@ export const ContactFollowUpsTab: React.FC<ContactFollowUpsTabProps> = ({
   const [doneFollowUp, setDoneFollowUp] = useState<FollowUp | null>(null);
   const [deletingFollowUp, setDeletingFollowUp] = useState<FollowUp | null>(null);
 
-  const mayManage = canManageFollowUp({ ownerId: contactOwnerId }, user);
+  const mayManage = canManageFollowUp({ ownerId: contactOwnerId, ownerManagerId: contactOwnerManagerId }, user);
 
   if (isLoading) {
     return <LoadingSkeleton rows={4} />;

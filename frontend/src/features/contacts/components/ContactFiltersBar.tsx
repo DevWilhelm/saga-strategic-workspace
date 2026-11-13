@@ -11,7 +11,8 @@ import type {
 } from '../../../types/contact';
 import { CONTACT_TIERS, RELATIONSHIP_STATUSES, CONTACT_STATUSES } from '../../../types/contact';
 import { useQuery } from '@tanstack/react-query';
-import { accountsApi } from '../../../api/accountsApi';
+import { AccountPicker } from '../../accounts/components/AccountPicker';
+import { useAccountDetail } from '../../accounts/hooks/useAccounts';
 import { usersApi } from '../../../api/usersApi';
 import { useContactLookups } from '../hooks/useContacts';
 
@@ -65,12 +66,8 @@ export const ContactFiltersBar: React.FC<ContactFiltersBarProps> = ({
     setSearchTerm(filters.q || '');
   }
 
-  // Fetch accounts list for company filter dropdown
-  const { data: accountsData } = useQuery({
-    queryKey: ['accounts', 'lookup-options'],
-    queryFn: () => accountsApi.getAccounts({ size: 100 }),
-    staleTime: 5 * 60 * 1000,
-  });
+  // Name of the filtered company for the active-filter chip (the picker searches all accounts).
+  const { data: filteredCompany } = useAccountDetail(filters.companyId || '');
 
   // Fetch active users for owner/PIC dropdown
   const { data: usersData } = useQuery({
@@ -82,7 +79,6 @@ export const ContactFiltersBar: React.FC<ContactFiltersBarProps> = ({
   // Fetch contact lookups (distinct countries & departments)
   const { data: lookupsData } = useContactLookups();
 
-  const accounts = accountsData?.content || [];
   const users = usersData || [];
   const countries = lookupsData?.countries || [
     'Hong Kong',
@@ -129,7 +125,7 @@ export const ContactFiltersBar: React.FC<ContactFiltersBarProps> = ({
     (filters.followUp && filters.followUp !== 'ALL')
   );
 
-  const getCompanyName = (id?: string) => accounts.find((a) => a.id === id)?.name || id;
+  const getCompanyName = (id?: string) => (id && filteredCompany?.id === id ? filteredCompany.name : id);
   const getOwnerName = (id?: string) => {
     const user = users.find((u) => u.id === id);
     return user ? `${user.name} (${user.code})` : id;
@@ -202,24 +198,15 @@ export const ContactFiltersBar: React.FC<ContactFiltersBarProps> = ({
         </select>
 
         {/* Company Dropdown (All Companies) */}
-        <select
+        <AccountPicker
+          compact
+          clearable
           value={filters.companyId || ''}
-          onChange={(e) => onChange({ companyId: e.target.value || undefined, page: 0 })}
-          style={{
-            borderColor: 'var(--border)',
-            backgroundColor: 'var(--surface)',
-            color: 'var(--text)',
-          }}
-          className="text-xs sm:text-[13px] px-2 py-1.5 sm:py-2 rounded-lg border cursor-pointer outline-none font-normal flex-1 min-w-0"
-          aria-label="Filter by Company"
-        >
-          <option value="">All Companies</option>
-          {accounts.map((acc) => (
-            <option key={acc.id} value={acc.id}>
-              {acc.name}
-            </option>
-          ))}
-        </select>
+          selectedName={filteredCompany?.id === filters.companyId ? filteredCompany?.name : undefined}
+          onChange={(account) => onChange({ companyId: account?.id, page: 0 })}
+          placeholder="All Companies"
+          className="flex-1 min-w-[7rem]"
+        />
 
         {/* Country Dropdown (All Countries) */}
         <select

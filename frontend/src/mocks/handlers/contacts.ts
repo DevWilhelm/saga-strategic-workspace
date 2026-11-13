@@ -14,6 +14,7 @@ import type {
   MarkFollowUpDoneDTO,
 } from '../../types/contact';
 import { can } from '../../lib/permissions';
+import { buildContactsCsv, buildContactsXlsx } from '../../features/import-export/utils/exportHelper';
 import {
   calculateNextFollowUpDate,
   getTodayDateString,
@@ -52,6 +53,155 @@ const followUpOwnership = (contactId: string, ownerId: string) => {
   return { ownerId: contact?.ownerId ?? ownerId, ownerManagerId: contact?.ownerManagerId ?? null };
 };
 
+// The list and the export share one filter and sort, so an export always holds exactly
+// the contacts the list would show across all its pages.
+const queryContacts = (url: URL) => {
+  const q = url.searchParams.get('q')?.trim().toLowerCase() || '';
+  const companyId = url.searchParams.get('companyId');
+  const stage = url.searchParams.get('stage');
+  const country = url.searchParams.get('country');
+  const department = url.searchParams.get('department');
+  const tier = url.searchParams.get('tier');
+  const relationshipStatus = url.searchParams.get('relationshipStatus');
+  const status = url.searchParams.get('status');
+  const ownerId = url.searchParams.get('ownerId');
+  const closed = url.searchParams.get('closed');
+  const followUp = url.searchParams.get('followUp');
+
+  const sortParam = url.searchParams.get('sort') || 'updatedDate,desc';
+
+  const todayStr = getTodayDateString();
+  const endOfWeekStr = getEndOfWeekDateStr();
+
+  // Map contacts with live computed nextFollowUpDate from mockStore.followUps
+  let items = mockStore.contacts.map((contact) => {
+    const relatedFollowUps = mockStore.followUps.filter((f) => f.contactId === contact.id);
+    const computedNextFollowUp = calculateNextFollowUpDate(relatedFollowUps);
+    const matchedAccount = mockStore.accounts.find((a) => a.id === contact.companyId);
+    const matchedOwner = mockStore.users.find((u) => u.id === contact.ownerId);
+
+    return {
+      ...contact,
+      companyName: contact.companyName || matchedAccount?.name || 'Unknown Account',
+      ownerName: contact.ownerName || matchedOwner?.name || 'Unassigned',
+      ownerCode: contact.ownerCode || matchedOwner?.code || '—',
+      ownerManagerId: contact.ownerManagerId || matchedOwner?.managerId || null,
+      nextFollowUpDate: computedNextFollowUp ?? contact.nextFollowUpDate,
+      followUpCount: relatedFollowUps.filter((f) => !f.isDone).length,
+    };
+  });
+
+  // 1. Text Search across name, email, companyName, targetRole, department, country
+  if (q) {
+    items = items.filter((item) => {
+      return (
+        item.name.toLowerCase().includes(q) ||
+        (item.email && item.email.toLowerCase().includes(q)) ||
+        (item.companyName && item.companyName.toLowerCase().includes(q)) ||
+        (item.targetRole && item.targetRole.toLowerCase().includes(q)) ||
+        (item.roleKeyword && item.roleKeyword.toLowerCase().includes(q)) ||
+        (item.department && item.department.toLowerCase().includes(q)) ||
+        (item.country && item.country.toLowerCase().includes(q))
+      );
+    });
+  }
+
+  // 2. Stage Filter (PRELIMINARY vs INTERVIEWED)
+  if (stage) {
+    items = items.filter((item) => item.stage === stage);
+  }
+
+  // 3. Country Filter
+  if (country) {
+    items = items.filter(
+      (item) => item.country && item.country.toLowerCase() === country.toLowerCase()
+    );
+  }
+
+  // 4. Department Filter
+  if (department) {
+    items = items.filter(
+      (item) => item.department && item.department.toLowerCase() === department.toLowerCase()
+    );
+  }
+
+  // 5. Company Filter
+  if (companyId) {
+    items = items.filter((item) => item.companyId === companyId);
+  }
+
+  // 6. Tier Filter
+  if (tier) {
+    items = items.filter((item) => item.tier === tier);
+  }
+
+  // 7. Relationship Status Filter
+  if (relationshipStatus) {
+    items = items.filter((item) => item.relationshipStatus === relationshipStatus);
+  }
+
+  // 5. Status Filter
+  if (status) {
+    items = items.filter((item) => item.status === status);
+  }
+
+  // 6. Owner Filter
+  if (ownerId) {
+    items = items.filter((item) => item.ownerId === ownerId);
+  }
+
+  // 7. Closed State Filter
+  if (closed === 'OPEN') {
+    items = items.filter((item) => !item.isClosed);
+  } else if (closed === 'CLOSED') {
+    items = items.filter((item) => item.isClosed);
+  }
+
+  // 8. Follow-up Schedule Filter
+  if (followUp === 'OVERDUE') {
+    items = items.filter((item) => item.nextFollowUpDate && item.nextFollowUpDate < todayStr);
+  } else if (followUp === 'DUE_THIS_WEEK') {
+    items = items.filter(
+      (item) =>
+        item.nextFollowUpDate &&
+        item.nextFollowUpDate >= todayStr &&
+        item.nextFollowUpDate <= endOfWeekStr
+    );
+  } else if (followUp === 'NONE_SCHEDULED') {
+    items = items.filter((item) => !item.nextFollowUpDate);
+  }
+
+  // 9. Sorting
+  const [sortField, sortDirRaw] = sortParam.split(',');
+  const isAsc = (sortDirRaw || 'asc').toLowerCase() === 'asc';
+
+  items.sort((a, b) => {
+    if (sortField === 'name') {
+      const cmp = a.name.localeCompare(b.name);
+      return isAsc ? cmp : -cmp;
+    }
+    if (sortField === 'tier') {
+      const cmp = a.tier.localeCompare(b.tier);
+      return isAsc ? cmp : -cmp;
+    }
+    if (sortField === 'nextFollowUpDate') {
+      // Soonest first, nulls last
+      if (!a.nextFollowUpDate && !b.nextFollowUpDate) return 0;
+      if (!a.nextFollowUpDate) return 1;
+      if (!b.nextFollowUpDate) return -1;
+      const cmp = a.nextFollowUpDate.localeCompare(b.nextFollowUpDate);
+      return isAsc ? cmp : -cmp;
+    }
+    // Default: updatedDate
+    const dateA = a.updatedDate || '';
+    const dateB = b.updatedDate || '';
+    const cmp = dateA.localeCompare(dateB);
+    return isAsc ? cmp : -cmp;
+  });
+
+  return items;
+};
+
 export const contactHandlers = [
   // 0. GET /api/contacts/lookups (Distinct Countries & Departments for filters)
   http.get('*/api/contacts/lookups', async () => {
@@ -66,151 +216,10 @@ export const contactHandlers = [
   http.get('*/api/contacts', async ({ request }) => {
     await delay(150);
     const url = new URL(request.url);
-
-    const q = url.searchParams.get('q')?.trim().toLowerCase() || '';
-    const companyId = url.searchParams.get('companyId');
-    const stage = url.searchParams.get('stage');
-    const country = url.searchParams.get('country');
-    const department = url.searchParams.get('department');
-    const tier = url.searchParams.get('tier');
-    const relationshipStatus = url.searchParams.get('relationshipStatus');
-    const status = url.searchParams.get('status');
-    const ownerId = url.searchParams.get('ownerId');
-    const closed = url.searchParams.get('closed');
-    const followUp = url.searchParams.get('followUp');
-
     const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10));
     const size = Math.min(100, Math.max(1, parseInt(url.searchParams.get('size') || '10', 10)));
-    const sortParam = url.searchParams.get('sort') || 'updatedDate,desc';
 
-    const todayStr = getTodayDateString();
-    const endOfWeekStr = getEndOfWeekDateStr();
-
-    // Map contacts with live computed nextFollowUpDate from mockStore.followUps
-    let items = mockStore.contacts.map((contact) => {
-      const relatedFollowUps = mockStore.followUps.filter((f) => f.contactId === contact.id);
-      const computedNextFollowUp = calculateNextFollowUpDate(relatedFollowUps);
-      const matchedAccount = mockStore.accounts.find((a) => a.id === contact.companyId);
-      const matchedOwner = mockStore.users.find((u) => u.id === contact.ownerId);
-
-      return {
-        ...contact,
-        companyName: contact.companyName || matchedAccount?.name || 'Unknown Account',
-        ownerName: contact.ownerName || matchedOwner?.name || 'Unassigned',
-        ownerCode: contact.ownerCode || matchedOwner?.code || '—',
-        ownerManagerId: contact.ownerManagerId || matchedOwner?.managerId || null,
-        nextFollowUpDate: computedNextFollowUp ?? contact.nextFollowUpDate,
-        followUpCount: relatedFollowUps.filter((f) => !f.isDone).length,
-      };
-    });
-
-    // 1. Text Search across name, email, companyName, targetRole, department, country
-    if (q) {
-      items = items.filter((item) => {
-        return (
-          item.name.toLowerCase().includes(q) ||
-          (item.email && item.email.toLowerCase().includes(q)) ||
-          (item.companyName && item.companyName.toLowerCase().includes(q)) ||
-          (item.targetRole && item.targetRole.toLowerCase().includes(q)) ||
-          (item.roleKeyword && item.roleKeyword.toLowerCase().includes(q)) ||
-          (item.department && item.department.toLowerCase().includes(q)) ||
-          (item.country && item.country.toLowerCase().includes(q))
-        );
-      });
-    }
-
-    // 2. Stage Filter (PRELIMINARY vs INTERVIEWED)
-    if (stage) {
-      items = items.filter((item) => item.stage === stage);
-    }
-
-    // 3. Country Filter
-    if (country) {
-      items = items.filter(
-        (item) => item.country && item.country.toLowerCase() === country.toLowerCase()
-      );
-    }
-
-    // 4. Department Filter
-    if (department) {
-      items = items.filter(
-        (item) => item.department && item.department.toLowerCase() === department.toLowerCase()
-      );
-    }
-
-    // 5. Company Filter
-    if (companyId) {
-      items = items.filter((item) => item.companyId === companyId);
-    }
-
-    // 6. Tier Filter
-    if (tier) {
-      items = items.filter((item) => item.tier === tier);
-    }
-
-    // 7. Relationship Status Filter
-    if (relationshipStatus) {
-      items = items.filter((item) => item.relationshipStatus === relationshipStatus);
-    }
-
-    // 5. Status Filter
-    if (status) {
-      items = items.filter((item) => item.status === status);
-    }
-
-    // 6. Owner Filter
-    if (ownerId) {
-      items = items.filter((item) => item.ownerId === ownerId);
-    }
-
-    // 7. Closed State Filter
-    if (closed === 'OPEN') {
-      items = items.filter((item) => !item.isClosed);
-    } else if (closed === 'CLOSED') {
-      items = items.filter((item) => item.isClosed);
-    }
-
-    // 8. Follow-up Schedule Filter
-    if (followUp === 'OVERDUE') {
-      items = items.filter((item) => item.nextFollowUpDate && item.nextFollowUpDate < todayStr);
-    } else if (followUp === 'DUE_THIS_WEEK') {
-      items = items.filter(
-        (item) =>
-          item.nextFollowUpDate &&
-          item.nextFollowUpDate >= todayStr &&
-          item.nextFollowUpDate <= endOfWeekStr
-      );
-    } else if (followUp === 'NONE_SCHEDULED') {
-      items = items.filter((item) => !item.nextFollowUpDate);
-    }
-
-    // 9. Sorting
-    const [sortField, sortDirRaw] = sortParam.split(',');
-    const isAsc = (sortDirRaw || 'asc').toLowerCase() === 'asc';
-
-    items.sort((a, b) => {
-      if (sortField === 'name') {
-        const cmp = a.name.localeCompare(b.name);
-        return isAsc ? cmp : -cmp;
-      }
-      if (sortField === 'tier') {
-        const cmp = a.tier.localeCompare(b.tier);
-        return isAsc ? cmp : -cmp;
-      }
-      if (sortField === 'nextFollowUpDate') {
-        // Soonest first, nulls last
-        if (!a.nextFollowUpDate && !b.nextFollowUpDate) return 0;
-        if (!a.nextFollowUpDate) return 1;
-        if (!b.nextFollowUpDate) return -1;
-        const cmp = a.nextFollowUpDate.localeCompare(b.nextFollowUpDate);
-        return isAsc ? cmp : -cmp;
-      }
-      // Default: updatedDate
-      const dateA = a.updatedDate || '';
-      const dateB = b.updatedDate || '';
-      const cmp = dateA.localeCompare(dateB);
-      return isAsc ? cmp : -cmp;
-    });
+    const items = queryContacts(url);
 
     // 10. Pagination
     const totalElements = items.length;
@@ -226,6 +235,49 @@ export const contactHandlers = [
     };
 
     return HttpResponse.json(response);
+  }),
+
+  // 1b. GET /api/contacts/export (every row matching the list filters, format=xlsx|csv).
+  // Registered before /contacts/:id so "export" isn't read as a contact id.
+  http.get('*/api/contacts/export', async ({ request }) => {
+    await delay(200);
+    if (!can('contact.export', undefined, mockStore.getCurrentMockUser())) {
+      return HttpResponse.json(
+        { status: 403, error: 'Forbidden', message: 'You do not have permission to export contacts.' },
+        { status: 403 }
+      );
+    }
+
+    const url = new URL(request.url);
+    const format = (url.searchParams.get('format') || 'xlsx').toLowerCase();
+    const items = queryContacts(url);
+
+    if (items.length > 10000) {
+      return HttpResponse.json(
+        {
+          status: 400,
+          error: 'Bad Request',
+          message: 'Export limit exceeded. Maximum 10,000 contacts can be exported at once. Please narrow your filters.',
+        },
+        { status: 400 }
+      );
+    }
+
+    const filename = `contacts-${getTodayDateString()}.${format === 'csv' ? 'csv' : 'xlsx'}`;
+    if (format === 'csv') {
+      return new HttpResponse(await buildContactsCsv(items), {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+        },
+      });
+    }
+    return new HttpResponse(await buildContactsXlsx(items), {
+      headers: {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition': `attachment; filename="${filename}"`,
+      },
+    });
   }),
 
   // 2. GET /api/contacts/:id (Contact Detail)

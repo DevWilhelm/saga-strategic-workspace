@@ -71,17 +71,20 @@ export const ContactDetailPage: React.FC = () => {
   const deleteMutation = useDeleteContact();
   const createFollowUpMutation = useCreateFollowUp(id);
 
-  const mayEdit = contact ? canEditContact({ ownerId: contact.ownerId }, user) : false;
-  const mayClose = contact ? canCloseContact({ ownerId: contact.ownerId }, user) : false;
-  const mayDelete = contact ? canDeleteContact({ ownerId: contact.ownerId }, user) : false;
-  const mayManageFollowUp = contact ? canManageFollowUp({ ownerId: contact.ownerId }, user) : false;
+  // Admins act on their own contacts and their team's, so every check needs the owner's manager too.
+  const ownership = contact ? { ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId } : null;
+  const mayEdit = ownership ? canEditContact(ownership, user) : false;
+  const mayClose = ownership ? canCloseContact(ownership, user) : false;
+  const mayDelete = ownership ? canDeleteContact(ownership, user) : false;
+  const mayManageFollowUp = ownership ? canManageFollowUp(ownership, user) : false;
   // Pipeline deals start from interviewed, open, active contacts.
-  const mayMoveToPipeline = contact
-    ? contact.stage === 'INTERVIEWED' &&
-      !contact.isClosed &&
-      contact.status === 'ACTIVE' &&
-      canManageOpportunity({ ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId }, user)
-    : false;
+  const mayMoveToPipeline =
+    contact && ownership
+      ? contact.stage === 'INTERVIEWED' &&
+        !contact.isClosed &&
+        contact.status === 'ACTIVE' &&
+        canManageOpportunity(ownership, user)
+      : false;
 
   // Auto-dismiss feedback toast
   React.useEffect(() => {
@@ -625,6 +628,7 @@ export const ContactDetailPage: React.FC = () => {
         <ContactFollowUpsTab
           contactId={contact.id}
           contactOwnerId={contact.ownerId}
+          contactOwnerManagerId={contact.ownerManagerId}
         />
       )}
 

@@ -39,9 +39,18 @@ export const createMswAdapter = (handlers: RequestHandler[]): AxiosAdapter => as
     throw new Error(`No mock handler for ${method} ${url.pathname}`);
   }
 
-  const text = await response.text();
+  // Downloads ask for a Blob, as a browser would return one; everything else is JSON.
+  let data: unknown;
+  if (config.responseType === 'blob') {
+    data = new Blob([await response.arrayBuffer()], {
+      type: response.headers.get('content-type') ?? 'application/octet-stream',
+    });
+  } else {
+    const text = await response.text();
+    data = text ? JSON.parse(text) : undefined;
+  }
   const axiosResponse = {
-    data: text ? JSON.parse(text) : undefined,
+    data,
     status: response.status,
     statusText: response.statusText,
     headers: Object.fromEntries(response.headers),

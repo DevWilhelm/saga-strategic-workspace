@@ -445,7 +445,7 @@ export async function validateContactImportRows(
   rawHeaders: string[],
   rawRows: Record<string, string>[],
   accounts: Array<{ id: string; name: string }>,
-  users: Array<{ id: string; username?: string | null; name: string; managerId?: string | null }>,
+  users: Array<{ id: string; username?: string | null; name: string; code?: string | null; managerId?: string | null }>,
   currentUser: CurrentUser | null,
   existingContacts: Array<{ id: string; name: string; companyId: string; email?: string | null }>
 ): Promise<ClientContactValidationResult> {
@@ -561,8 +561,14 @@ export async function validateContactImportRows(
     // 6. Validate Owner Username (Members restricted to self)
     let assignedOwnerId = currentUser?.id || '';
     if (ownerUsernameVal) {
+      // Same matching as the account import: username, display name or user code.
+      // /users/options sends no username, so name and code are what usually match.
+      const cleanOwner = ownerUsernameVal.toLowerCase();
       const foundUser = users.find(
-        (u) => u.username?.toLowerCase() === ownerUsernameVal.toLowerCase()
+        (u) =>
+          (u.username && u.username.toLowerCase() === cleanOwner) ||
+          u.name.toLowerCase() === cleanOwner ||
+          (u.code && u.code.toLowerCase() === cleanOwner)
       );
       if (!foundUser) {
         errors.push({

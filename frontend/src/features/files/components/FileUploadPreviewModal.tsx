@@ -6,14 +6,14 @@ import {
   FileArchive,
   FileCode,
   File as GenericFile,
-  Building2,
   User,
 } from 'lucide-react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { FieldShell } from '../../../components/common/FormField';
 import { fieldClass } from '../../../components/common/fieldClass';
-import { useAccounts, useAccountContacts } from '../../accounts/hooks/useAccounts';
+import { useAccountContacts } from '../../accounts/hooks/useAccounts';
+import { AccountPicker } from '../../accounts/components/AccountPicker';
 import { useContactOptions } from '../../follow-ups/hooks/useFollowUps';
 
 function getFilePreviewMeta(fileName: string, contentType?: string) {
@@ -94,9 +94,6 @@ export const FileUploadPreviewModal: React.FC<FileUploadPreviewModalProps> = ({
   const [selectedAccountId, setSelectedAccountId] = useState('');
   const [selectedContactId, setSelectedContactId] = useState('');
 
-  // Fetch accounts for account selector
-  const { data: accountsData, isLoading: isLoadingAccounts } = useAccounts({ size: 100 });
-  const accounts = accountsData?.content || [];
 
   // When an account is selected, fetch its specific contacts
   const { data: accountContacts, isLoading: isLoadingAccountContacts } = useAccountContacts(selectedAccountId);
@@ -270,26 +267,16 @@ export const FileUploadPreviewModal: React.FC<FileUploadPreviewModalProps> = ({
             hint="Select an account to link this file asset"
           >
             {({ inputId, describedBy, invalid }) => (
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-[var(--text-secondary)]">
-                  <Building2 className="h-4 w-4" />
-                </div>
-                <select
-                  id={inputId}
-                  aria-describedby={describedBy}
-                  value={selectedAccountId}
-                  onChange={(e) => setSelectedAccountId(e.target.value)}
-                  disabled={isUploading || isLoadingAccounts}
-                  className={`${fieldClass(invalid)} pl-9`}
-                >
-                  <option value="">-- No Account (General File Asset) --</option>
-                  {accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} {acc.country ? `(${acc.country})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <AccountPicker
+                id={inputId}
+                describedBy={describedBy}
+                invalid={invalid}
+                clearable
+                value={selectedAccountId}
+                onChange={(account) => setSelectedAccountId(account?.id ?? '')}
+                placeholder="No account (general file asset)"
+                disabled={isUploading}
+              />
             )}
           </FieldShell>
 
