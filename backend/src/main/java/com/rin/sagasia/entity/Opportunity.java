@@ -11,7 +11,13 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
-@Table(name = "opportunities")
+// Indexes for the list filters and per-page lookups; PostgreSQL does not index foreign keys itself.
+@Table(name = "opportunities", indexes = {
+        @Index(name = "idx_opportunities_account", columnList = "account_id"),
+        @Index(name = "idx_opportunities_contact", columnList = "contact_id"),
+        @Index(name = "idx_opportunities_owner", columnList = "owner_id"),
+        @Index(name = "idx_opportunities_pipeline_stage", columnList = "pipeline, stage")
+})
 @Getter
 @Setter
 @NoArgsConstructor

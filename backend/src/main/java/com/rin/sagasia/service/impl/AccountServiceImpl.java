@@ -1,5 +1,8 @@
 package com.rin.sagasia.service.impl;
 
+import org.springframework.data.domain.PageRequest;
+import com.rin.sagasia.dto.BusinessLineOptionResponse;
+import com.rin.sagasia.repository.spec.AccountSpecifications;
 import com.rin.sagasia.dto.AccountContactResponse;
 import com.rin.sagasia.dto.AccountDealResponse;
 import com.rin.sagasia.dto.AccountImportPayload;
@@ -107,23 +110,8 @@ public class AccountServiceImpl implements AccountService {
                 .updatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now())
                 .build();
 
-        if (request.businessLine() != null && !request.businessLine().isBlank()) {
-            BusinessLine bl = businessLineRepository.findByNameIgnoreCase(request.businessLine().trim()).orElse(null);
-            account.setBusinessLineEntity(bl);
-            if (bl != null) {
-                if (Boolean.TRUE.equals(bl.getHasDealSide())) {
-                    if (request.dealSide() == null) {
-                        throw new FieldValidationException("dealSide", "Deal side is required for this business line");
-                    }
-                } else {
-                    if (request.dealSide() != null) {
-                        throw new FieldValidationException("dealSide", "Deal side is not allowed for this business line");
-                    }
-                }
-            }
-        } else {
-            account.setBusinessLineEntity(null);
-        }
+        applyBusinessLine(account, request.businessLineId(), request.businessLine(), request.dealSide());
+        applyStage(account, request.stage());
 
         if (request.categoryId() != null) {
             Category category = categoryRepository.findById(request.categoryId())
@@ -187,139 +175,20 @@ public class AccountServiceImpl implements AccountService {
             String country,
             AccountStatus status,
             Pageable pageable) {
-        List<Account> all = accountRepository.findAll();
-        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
-
-        UUID parsedBlId = null;
-        if (businessLine != null && !businessLine.isBlank()) {
-            try {
-                parsedBlId = UUID.fromString(businessLine.trim());
-            } catch (Exception ignored) {
-            }
-        }
-        final UUID finalParsedBlId = parsedBlId;
-
-        List<Account> filtered = all.stream()
-                .filter(a -> {
-                    if (stage != null && !stage.isBlank()) {
-                        if (a.getStage() == null || !a.getStage().equalsIgnoreCase(stage.trim())) {
-                            return false;
-                        }
-                    }
-
-                    if (businessLineId != null) {
-                        if (a.getBusinessLineEntity() == null || !businessLineId.equals(a.getBusinessLineEntity().getId())) {
-                            return false;
-                        }
-                    }
-
-                    if (businessLine != null && !businessLine.isBlank()) {
-                        if (finalParsedBlId != null) {
-                            if (a.getBusinessLineEntity() == null || !finalParsedBlId.equals(a.getBusinessLineEntity().getId())) {
-                                return false;
-                            }
-                        } else {
-                            String targetBl = businessLine.trim().toLowerCase();
-                            boolean matchStr = a.getBusinessLine() != null && a.getBusinessLine().toLowerCase().contains(targetBl);
-                            boolean matchEntity = a.getBusinessLineEntity() != null && a.getBusinessLineEntity().getName() != null && a.getBusinessLineEntity().getName().toLowerCase().contains(targetBl);
-                            if (!matchStr && !matchEntity) {
-                                return false;
-                            }
-                        }
-                    }
-
-                    if (categoryId != null) {
-                        if (a.getCategory() == null || !categoryId.equals(a.getCategory().getId())) {
-                            return false;
-                        }
-                    }
-
-                    if (subCategoryId != null) {
-                        if (a.getSubCategory() == null || !subCategoryId.equals(a.getSubCategory().getId())) {
-                            return false;
-                        }
-                    }
-
-                    if (serviceId != null) {
-                        if (a.getService() == null || !serviceId.equals(a.getService().getId())) {
-                            return false;
-                        }
-                    }
-
-                    if (tier != null && a.getTier() != tier) {
-                        return false;
-                    }
-
-                    if (dealSide != null && a.getDealSide() != dealSide) {
-                        return false;
-                    }
-
-                    if (ownerId != null) {
-                        if (a.getOwner() == null || !ownerId.equals(a.getOwner().getId())) {
-                            return false;
-                        }
-                    }
-
-                    if (country != null && !country.isBlank()) {
-                        if (a.getCountry() == null || !a.getCountry().equalsIgnoreCase(country.trim())) {
-                            return false;
-                        }
-                    }
-
-                    if (status != null && a.getStatus() != status) {
-                        return false;
-                    }
-
-                    if (query != null) {
-                        boolean matchName = a.getName() != null && a.getName().toLowerCase().contains(query);
-                        boolean matchCountry = a.getCountry() != null && a.getCountry().toLowerCase().contains(query);
-                        boolean matchWebsite = a.getWebsiteUrl() != null && a.getWebsiteUrl().toLowerCase().contains(query);
-                        boolean matchFund = a.getFundInfo() != null && a.getFundInfo().toLowerCase().contains(query);
-                        boolean matchNote = a.getNote() != null && a.getNote().toLowerCase().contains(query);
-                        boolean matchSource = a.getSourceRef() != null && a.getSourceRef().toLowerCase().contains(query);
-                        boolean matchMapping = a.getContactMapping() != null && String.valueOf(a.getContactMapping()).contains(query);
-                        if (!matchName && !matchCountry && !matchWebsite && !matchFund && !matchNote && !matchSource && !matchMapping) {
-                            return false;
-                        }
-                    }
-
-                    return true;
-                })
-                .toList();
-
-        List<Account> sorted = new ArrayList<>(filtered);
-        if (pageable.getSort().isSorted()) {
-            Sort.Order order = pageable.getSort().iterator().next();
-            Comparator<Account> comp = switch (order.getProperty().toLowerCase()) {
-                case "createddate", "createdat" -> Comparator.comparing(Account::getCreatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
-                case "updateddate", "updatedat" -> Comparator.comparing(Account::getUpdatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
-                case "tier" -> Comparator.comparing(a -> a.getTier() != null ? a.getTier().name() : "", String.CASE_INSENSITIVE_ORDER);
-                case "status" -> Comparator.comparing(a -> a.getStatus() != null ? a.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
-                case "stage" -> Comparator.comparing(a -> a.getStage() != null ? a.getStage() : "", String.CASE_INSENSITIVE_ORDER);
-                case "country" -> Comparator.comparing(a -> a.getCountry() != null ? a.getCountry() : "", String.CASE_INSENSITIVE_ORDER);
-                default -> Comparator.comparing(a -> a.getName() != null ? a.getName() : "", String.CASE_INSENSITIVE_ORDER);
-            };
-            if (order.isDescending()) {
-                comp = comp.reversed();
-            }
-            sorted.sort(comp);
-        } else {
-            sorted.sort(Comparator.comparing(Account::getUpdatedDate, Comparator.nullsLast(Comparator.reverseOrder())));
-        }
-
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), sorted.size());
-        List<AccountResponse> pageContent = (start <= end && start < sorted.size())
-                ? sorted.subList(start, end).stream().map(this::toAccountResponse).toList()
-                : List.of();
-
-        return new PageImpl<>(pageContent, pageable, sorted.size());
+        AccountSpecifications.Filter filter = new AccountSpecifications.Filter(
+                q, stage, businessLine, businessLineId, categoryId, subCategoryId, serviceId,
+                tier, dealSide, ownerId, country, status);
+        // Filter, sort and page in SQL; the Specification carries the ORDER BY.
+        Page<Account> page = accountRepository.findAll(
+                AccountSpecifications.matching(filter, pageable.getSort()),
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        return new PageImpl<>(toAccountResponses(page.getContent()), pageable, page.getTotalElements());
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AccountResponse> getAccountsByOwner(UUID ownerId) {
-        return accountRepository.findByOwnerId(ownerId).stream().map(this::toAccountResponse).toList();
+        return toAccountResponses(accountRepository.findByOwnerId(ownerId));
     }
 
     @Override
@@ -407,14 +276,15 @@ public class AccountServiceImpl implements AccountService {
     @Transactional(readOnly = true)
     public List<AccountContactResponse> getAccountContacts(UUID accountId) {
         List<Contact> contacts = contactRepository.findByCompanyId(accountId);
+        // Next due date for every contact in one grouped query, not one query per contact.
+        Map<UUID, LocalDate> nextDue = new HashMap<>();
+        if (!contacts.isEmpty()) {
+            for (Object[] row : followUpRepository.findNextDueDateByContactIds(contacts.stream().map(Contact::getId).toList())) {
+                nextDue.put((UUID) row[0], (LocalDate) row[1]);
+            }
+        }
         return contacts.stream().map(c -> {
-            List<FollowUp> followUps = followUpRepository.findByContactId(c.getId());
-            LocalDate nextFollowUpDate = followUps.stream()
-                    .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
-                    .map(FollowUp::getDueDate)
-                    .filter(Objects::nonNull)
-                    .min(LocalDate::compareTo)
-                    .orElse(null);
+            LocalDate nextFollowUpDate = nextDue.get(c.getId());
 
             return new AccountContactResponse(
                     c.getId().toString(),
@@ -519,23 +389,8 @@ public class AccountServiceImpl implements AccountService {
         account.setNote(request.note());
         account.setUpdatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now());
 
-        if (request.businessLine() != null && !request.businessLine().isBlank()) {
-            BusinessLine bl = businessLineRepository.findByNameIgnoreCase(request.businessLine().trim()).orElse(null);
-            account.setBusinessLineEntity(bl);
-            if (bl != null) {
-                if (Boolean.TRUE.equals(bl.getHasDealSide())) {
-                    if (request.dealSide() == null) {
-                        throw new FieldValidationException("dealSide", "Deal side is required for this business line");
-                    }
-                } else {
-                    if (request.dealSide() != null) {
-                        throw new FieldValidationException("dealSide", "Deal side is not allowed for this business line");
-                    }
-                }
-            }
-        } else {
-            account.setBusinessLineEntity(null);
-        }
+        applyBusinessLine(account, request.businessLineId(), request.businessLine(), request.dealSide());
+        applyStage(account, request.stage());
 
         if (request.categoryId() != null) {
             Category category = categoryRepository.findById(request.categoryId())
@@ -621,30 +476,57 @@ public class AccountServiceImpl implements AccountService {
     }
 
     private AccountResponse toAccountResponse(Account account) {
-        int contactCount = (int) contactRepository.countByCompanyId(account.getId());
-        int noteCount = (int) accountNoteRepository.countByAccountId(account.getId());
-        int dealCount = (int) opportunityRepository.countByAccountId(account.getId());
+        return toAccountResponses(List.of(account)).get(0);
+    }
 
-        List<FollowUp> followUps = followUpRepository.findByContactCompanyIdOrderByDueDateAsc(account.getId());
+    /**
+     * Maps a page of accounts. The contact, note and deal counts and each account's next
+     * open follow-up come from four grouped queries for the whole page, not four per row.
+     */
+    private List<AccountResponse> toAccountResponses(List<Account> accounts) {
+        if (accounts.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> ids = accounts.stream().map(Account::getId).toList();
+        Map<UUID, Long> contactCounts = toCountMap(contactRepository.countByCompanyIds(ids));
+        Map<UUID, Long> noteCounts = toCountMap(accountNoteRepository.countByAccountIds(ids));
+        Map<UUID, Long> dealCounts = toCountMap(opportunityRepository.countByAccountIds(ids));
+        Map<UUID, FollowUp> nextFollowUps = new HashMap<>();
+        for (FollowUp f : followUpRepository.findOpenDatedByCompanyIds(ids)) {
+            // Earliest first, so the first one seen per account is its next action.
+            nextFollowUps.putIfAbsent(f.getContact().getCompany().getId(), f);
+        }
+        return accounts.stream()
+                .map(a -> toAccountResponse(a,
+                        contactCounts.getOrDefault(a.getId(), 0L).intValue(),
+                        noteCounts.getOrDefault(a.getId(), 0L).intValue(),
+                        dealCounts.getOrDefault(a.getId(), 0L).intValue(),
+                        nextFollowUps.get(a.getId())))
+                .toList();
+    }
+
+    private static Map<UUID, Long> toCountMap(List<Object[]> rows) {
+        Map<UUID, Long> counts = new HashMap<>();
+        for (Object[] row : rows) {
+            counts.put((UUID) row[0], ((Number) row[1]).longValue());
+        }
+        return counts;
+    }
+
+    private AccountResponse toAccountResponse(Account account, int contactCount, int noteCount, int dealCount,
+                                              FollowUp nextFollowUp) {
         LocalDate nextFollowUpDate = null;
         NextActionInfo nextAction = null;
-
-        List<FollowUp> openFollowUps = followUps.stream()
-                .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
-                .filter(f -> f.getDueDate() != null)
-                .toList();
-
-        if (!openFollowUps.isEmpty()) {
-            FollowUp earliest = openFollowUps.get(0);
-            nextFollowUpDate = earliest.getDueDate();
-            String contactName = earliest.getContact() != null ? earliest.getContact().getName() : null;
-            nextAction = new NextActionInfo(earliest.getAction(), earliest.getDueDate(), contactName);
+        if (nextFollowUp != null) {
+            nextFollowUpDate = nextFollowUp.getDueDate();
+            String contactName = nextFollowUp.getContact() != null ? nextFollowUp.getContact().getName() : null;
+            nextAction = new NextActionInfo(nextFollowUp.getAction(), nextFollowUp.getDueDate(), contactName);
         }
 
         return new AccountResponse(
                 account.getId(),
                 account.getName(),
-                account.getBusinessLine(),
+                businessLineSummary(account),
                 account.getCountry(),
                 account.getWebsiteUrl(),
                 account.getCategory() != null ? account.getCategory().getId() : null,
@@ -674,8 +556,59 @@ public class AccountServiceImpl implements AccountService {
                 noteCount,
                 dealCount,
                 nextFollowUpDate,
-                nextAction
+                nextAction,
+                account.getBusinessLineEntity() != null ? account.getBusinessLineEntity().getId() : null,
+                account.getStage()
         );
+    }
+
+    /** The Service as the frontend reads it; old accounts may only have the legacy name. */
+    private static BusinessLineOptionResponse businessLineSummary(Account account) {
+        BusinessLine bl = account.getBusinessLineEntity();
+        if (bl != null) {
+            return new BusinessLineOptionResponse(bl.getId(), bl.getName(), bl.getHasDealSide(), bl.getUsesFaPipeline());
+        }
+        if (account.getBusinessLine() != null && !account.getBusinessLine().isBlank()) {
+            return new BusinessLineOptionResponse(null, account.getBusinessLine(), false, false);
+        }
+        return null;
+    }
+
+    /**
+     * Sets the account's Service. The form sends its id; imports and older clients send the
+     * name. Also enforces the Service's deal-side rule.
+     */
+    private void applyBusinessLine(Account account, UUID businessLineId, String businessLineName, DealSide dealSide) {
+        BusinessLine bl = null;
+        if (businessLineId != null) {
+            bl = businessLineRepository.findById(businessLineId)
+                    .orElseThrow(() -> new FieldValidationException("businessLineId", "Service not found."));
+        } else if (businessLineName != null && !businessLineName.isBlank()) {
+            bl = businessLineRepository.findByNameIgnoreCase(businessLineName.trim()).orElse(null);
+        }
+        account.setBusinessLineEntity(bl);
+        account.setBusinessLine(bl != null ? bl.getName()
+                : (businessLineName != null && !businessLineName.isBlank() ? businessLineName.trim() : null));
+        if (bl != null) {
+            if (Boolean.TRUE.equals(bl.getHasDealSide()) && dealSide == null) {
+                throw new FieldValidationException("dealSide", "Deal side is required for this business line");
+            }
+            if (!Boolean.TRUE.equals(bl.getHasDealSide()) && dealSide != null) {
+                throw new FieldValidationException("dealSide", "Deal side is not allowed for this business line");
+            }
+        }
+    }
+
+    /** Stage is PRELIMINARY or INTERVIEWED; null leaves it as it is. */
+    private static void applyStage(Account account, String stage) {
+        if (stage == null || stage.isBlank()) {
+            return;
+        }
+        String value = stage.trim().toUpperCase();
+        if (!value.equals("PRELIMINARY") && !value.equals("INTERVIEWED")) {
+            throw new FieldValidationException("stage", "Stage must be PRELIMINARY or INTERVIEWED.");
+        }
+        account.setStage(value);
     }
 
     private String escapeCsv(Object val) {
@@ -708,117 +641,19 @@ public class AccountServiceImpl implements AccountService {
             String sort,
             String format,
             UserPrincipal principal) {
-        List<Account> all = accountRepository.findAll();
-        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
-
-        UUID parsedBlId = null;
-        if (businessLine != null && !businessLine.isBlank()) {
-            try {
-                parsedBlId = UUID.fromString(businessLine.trim());
-            } catch (Exception ignored) {
-            }
-        }
-        final UUID finalParsedBlId = parsedBlId;
-
-        List<Account> filtered = all.stream()
-                .filter(a -> {
-                    if (stage != null && !stage.isBlank()) {
-                        if (a.getStage() == null || !a.getStage().equalsIgnoreCase(stage.trim())) {
-                            return false;
-                        }
-                    }
-                    if (businessLineId != null) {
-                        if (a.getBusinessLineEntity() == null || !businessLineId.equals(a.getBusinessLineEntity().getId())) {
-                            return false;
-                        }
-                    }
-                    if (businessLine != null && !businessLine.isBlank()) {
-                        if (finalParsedBlId != null) {
-                            if (a.getBusinessLineEntity() == null || !finalParsedBlId.equals(a.getBusinessLineEntity().getId())) {
-                                return false;
-                            }
-                        } else {
-                            String targetBl = businessLine.trim().toLowerCase();
-                            boolean matchStr = a.getBusinessLine() != null && a.getBusinessLine().toLowerCase().contains(targetBl);
-                            boolean matchEntity = a.getBusinessLineEntity() != null && a.getBusinessLineEntity().getName() != null && a.getBusinessLineEntity().getName().toLowerCase().contains(targetBl);
-                            if (!matchStr && !matchEntity) {
-                                return false;
-                            }
-                        }
-                    }
-                    if (categoryId != null) {
-                        if (a.getCategory() == null || !categoryId.equals(a.getCategory().getId())) {
-                            return false;
-                        }
-                    }
-                    if (subCategoryId != null) {
-                        if (a.getSubCategory() == null || !subCategoryId.equals(a.getSubCategory().getId())) {
-                            return false;
-                        }
-                    }
-                    if (serviceId != null) {
-                        if (a.getService() == null || !serviceId.equals(a.getService().getId())) {
-                            return false;
-                        }
-                    }
-                    if (tier != null && a.getTier() != tier) {
-                        return false;
-                    }
-                    if (dealSide != null && a.getDealSide() != dealSide) {
-                        return false;
-                    }
-                    if (ownerId != null) {
-                        if (a.getOwner() == null || !ownerId.equals(a.getOwner().getId())) {
-                            return false;
-                        }
-                    }
-                    if (country != null && !country.isBlank()) {
-                        if (a.getCountry() == null || !a.getCountry().equalsIgnoreCase(country.trim())) {
-                            return false;
-                        }
-                    }
-                    if (status != null && a.getStatus() != status) {
-                        return false;
-                    }
-                    if (query != null) {
-                        boolean matchName = a.getName() != null && a.getName().toLowerCase().contains(query);
-                        boolean matchCountry = a.getCountry() != null && a.getCountry().toLowerCase().contains(query);
-                        boolean matchWebsite = a.getWebsiteUrl() != null && a.getWebsiteUrl().toLowerCase().contains(query);
-                        boolean matchFund = a.getFundInfo() != null && a.getFundInfo().toLowerCase().contains(query);
-                        boolean matchNote = a.getNote() != null && a.getNote().toLowerCase().contains(query);
-                        boolean matchSource = a.getSourceRef() != null && a.getSourceRef().toLowerCase().contains(query);
-                        boolean matchMapping = a.getContactMapping() != null && String.valueOf(a.getContactMapping()).contains(query);
-                        if (!matchName && !matchCountry && !matchWebsite && !matchFund && !matchNote && !matchSource && !matchMapping) {
-                            return false;
-                        }
-                    }
-                    return true;
-                })
-                .toList();
-
-        if (filtered.size() > 10000) {
+        AccountSpecifications.Filter filter = new AccountSpecifications.Filter(
+                q, stage, businessLine, businessLineId, categoryId, subCategoryId, serviceId,
+                tier, dealSide, ownerId, country, status);
+        // Count first, so an over-limit export is refused before any rows are loaded.
+        if (accountRepository.count(AccountSpecifications.matching(filter, Sort.unsorted())) > 10000) {
             throw new FieldValidationException("export", "Export limit exceeded. Maximum 10,000 accounts can be exported at once. Please narrow your filters.");
         }
-
-        List<Account> sorted = new ArrayList<>(filtered);
         String sortParam = (sort != null && !sort.isBlank()) ? sort : "updatedDate,desc";
         String[] sortParts = sortParam.split(",");
-        String sortField = sortParts[0].trim().toLowerCase();
-        boolean isDesc = sortParts.length > 1 && sortParts[1].trim().equalsIgnoreCase("desc");
-
-        Comparator<Account> comp = switch (sortField) {
-            case "createddate", "createdat" -> Comparator.comparing(Account::getCreatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
-            case "updateddate", "updatedat" -> Comparator.comparing(Account::getUpdatedDate, Comparator.nullsLast(Comparator.naturalOrder()));
-            case "tier" -> Comparator.comparing(a -> a.getTier() != null ? a.getTier().name() : "", String.CASE_INSENSITIVE_ORDER);
-            case "status" -> Comparator.comparing(a -> a.getStatus() != null ? a.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
-            case "stage" -> Comparator.comparing(a -> a.getStage() != null ? a.getStage() : "", String.CASE_INSENSITIVE_ORDER);
-            case "country" -> Comparator.comparing(a -> a.getCountry() != null ? a.getCountry() : "", String.CASE_INSENSITIVE_ORDER);
-            default -> Comparator.comparing(a -> a.getName() != null ? a.getName() : "", String.CASE_INSENSITIVE_ORDER);
-        };
-        if (isDesc) {
-            comp = comp.reversed();
-        }
-        sorted.sort(comp);
+        Sort exportSort = Sort.by(
+                sortParts.length > 1 && sortParts[1].trim().equalsIgnoreCase("desc") ? Sort.Direction.DESC : Sort.Direction.ASC,
+                sortParts[0].trim());
+        List<Account> sorted = accountRepository.findAll(AccountSpecifications.matching(filter, exportSort));
 
         if ("csv".equalsIgnoreCase(format)) {
             StringBuilder sb = new StringBuilder();
@@ -998,7 +833,7 @@ public class AccountServiceImpl implements AccountService {
         }
         List<List<String>> sheetRows;
         try {
-            sheetRows = ExcelHelper.readSpreadsheet(file.getInputStream(), file.getOriginalFilename());
+            sheetRows = ExcelHelper.readSpreadsheet(file.getInputStream(), file.getOriginalFilename(), 500);
         } catch (Exception e) {
             throw new FieldValidationException("file", "Failed to parse spreadsheet file: " + e.getMessage());
         }

@@ -1,5 +1,9 @@
 package com.rin.sagasia.service.impl;
 
+import java.util.HashMap;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Path;
+import org.springframework.data.jpa.domain.Specification;
 import com.rin.sagasia.dto.ChangeStageRequest;
 import com.rin.sagasia.dto.CreateOpportunityRequest;
 import com.rin.sagasia.dto.OpportunityResponse;
@@ -95,7 +99,7 @@ public class OpportunityServiceImpl implements OpportunityService {
             Pageable pageable,
             UserPrincipal principal
     ) {
-        List<Opportunity> allDeals = opportunityRepository.findAll();
+        List<Opportunity> allDeals = opportunityRepository.findAll(dealPrefilter(pipeline, ownerId, accountId, contactId, closedWithinDays, principal));
         List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, closedWithinDays, principal);
 
         if (stage != null) {
@@ -135,7 +139,7 @@ public class OpportunityServiceImpl implements OpportunityService {
             UserPrincipal principal
     ) {
         int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
-        List<Opportunity> allDeals = opportunityRepository.findAll();
+        List<Opportunity> allDeals = opportunityRepository.findAll(dealPrefilter(pipeline, ownerId, accountId, contactId, window, principal));
         List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
 
         PipelineKind targetPipeline = pipeline != null ? pipeline : PipelineKind.GENERAL;
@@ -179,7 +183,7 @@ public class OpportunityServiceImpl implements OpportunityService {
             UserPrincipal principal
     ) {
         int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
-        List<Opportunity> allDeals = opportunityRepository.findAll();
+        List<Opportunity> allDeals = opportunityRepository.findAll(dealPrefilter(pipeline, ownerId, accountId, contactId, window, principal));
         List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
 
         PipelineKind targetPipeline = pipeline != null ? pipeline : PipelineKind.GENERAL;
@@ -693,6 +697,68 @@ public class OpportunityServiceImpl implements OpportunityService {
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
     }
 
+    /**
+     * The filters that map one-to-one onto deal columns, applied in SQL so the list, board and
+     * summary don't load every deal ever made. filterDeals still applies all filters afterwards.
+     */
+    private Specification<Opportunity> dealPrefilter(PipelineKind pipeline, String ownerId, UUID accountId,
+                                                     UUID contactId, Integer closedWithinDays, UserPrincipal principal) {
+        PipelineKind target = pipeline != null ? pipeline : PipelineKind.GENERAL;
+        UUID owner = null;
+        if ("me".equalsIgnoreCase(ownerId) && principal != null) {
+            owner = principal.getId();
+        } else if (ownerId != null && !ownerId.isBlank() && !"ALL".equalsIgnoreCase(ownerId)) {
+            try {
+                owner = UUID.fromString(ownerId.trim());
+            } catch (IllegalArgumentException ignored) {
+                // filterDeals reports the bad id
+            }
+        }
+        final UUID ownerFilter = owner;
+        LocalDate today = LocalDate.now();
+        return (root, query, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            Path<PipelineKind> pipelinePath = root.get("pipeline");
+            where.add(target == PipelineKind.GENERAL
+                    ? cb.or(cb.equal(pipelinePath, PipelineKind.GENERAL), cb.isNull(pipelinePath))
+                    : cb.equal(pipelinePath, target));
+            if (ownerFilter != null) {
+                where.add(cb.equal(root.get("owner").get("id"), ownerFilter));
+            }
+            if (accountId != null) {
+                where.add(cb.equal(root.get("account").get("id"), accountId));
+            }
+            if (contactId != null) {
+                where.add(cb.equal(root.get("contact").get("id"), contactId));
+            }
+            if (closedWithinDays != null) {
+                Path<LocalDate> closed = root.get("closedDate");
+                where.add(cb.or(
+                        cb.not(root.get("stage").in(OpportunityStage.WON, OpportunityStage.LOST)),
+                        cb.and(cb.isNotNull(closed), cb.between(closed, today.minusDays(closedWithinDays), today))));
+            }
+            return cb.and(where.toArray(new Predicate[0]));
+        };
+    }
+
+    /** contactId -> earliest open due date, for every contact on these deals (batches of 1,000). */
+    private Map<UUID, LocalDate> nextDueByContact(List<Opportunity> deals) {
+        List<UUID> contactIds = deals.stream()
+                .map(Opportunity::getContact)
+                .filter(Objects::nonNull)
+                .map(c -> c.getId())
+                .distinct()
+                .toList();
+        Map<UUID, LocalDate> result = new HashMap<>();
+        for (int i = 0; i < contactIds.size(); i += 1000) {
+            for (Object[] row : followUpRepository.findNextDueDateByContactIds(
+                    contactIds.subList(i, Math.min(i + 1000, contactIds.size())))) {
+                result.put((UUID) row[0], (LocalDate) row[1]);
+            }
+        }
+        return result;
+    }
+
     private List<OpportunityResponse> filterDeals(
             List<Opportunity> deals,
             PipelineKind pipeline,
@@ -722,9 +788,10 @@ public class OpportunityServiceImpl implements OpportunityService {
         final UUID targetOwner = effectiveOwnerId;
         final String search = (q != null && !q.trim().isBlank()) ? q.toLowerCase().trim() : null;
 
+        Map<UUID, LocalDate> nextDueByContact = nextDueByContact(deals);
         return deals.stream()
                 .filter(o -> (o.getPipeline() != null ? o.getPipeline() : PipelineKind.GENERAL) == targetPipeline)
-                .map(this::toOpportunityResponse)
+                .map(o -> toOpportunityResponse(o, nextDueByContact))
                 .filter(o -> targetOwner == null || (o.ownerId() != null && o.ownerId().equals(targetOwner)))
                 .filter(o -> businessLineId == null || (o.businessLineId() != null && o.businessLineId().equals(businessLineId)))
                 .filter(o -> serviceId == null || (o.serviceId() != null && o.serviceId().equals(serviceId)))
@@ -747,6 +814,14 @@ public class OpportunityServiceImpl implements OpportunityService {
     }
 
     private OpportunityResponse toOpportunityResponse(Opportunity opp) {
+        return toOpportunityResponse(opp, null);
+    }
+
+    /**
+     * @param nextDueByContact next due date per contact, prefetched for a list of deals;
+     *                         null to look it up for this one deal.
+     */
+    private OpportunityResponse toOpportunityResponse(Opportunity opp, Map<UUID, LocalDate> nextDueByContact) {
         LocalDate today = LocalDate.now();
         PipelineKind pipeline = opp.getPipeline() != null ? opp.getPipeline() : PipelineKind.GENERAL;
 
@@ -778,7 +853,9 @@ public class OpportunityServiceImpl implements OpportunityService {
         boolean isStale = opp.getStage().isOpen() && daysInStage > 30;
 
         LocalDate nextFollowUpDate = null;
-        if (opp.getContact() != null) {
+        if (opp.getContact() != null && nextDueByContact != null) {
+            nextFollowUpDate = nextDueByContact.get(opp.getContact().getId());
+        } else if (opp.getContact() != null) {
             List<FollowUp> followUps = followUpRepository.findByContactIdOrderByDueDateAsc(opp.getContact().getId());
             nextFollowUpDate = followUps.stream()
                     .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))

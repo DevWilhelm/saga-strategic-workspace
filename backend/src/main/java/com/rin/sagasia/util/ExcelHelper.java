@@ -33,6 +33,18 @@ public final class ExcelHelper {
         return sb.toString();
     }
 
+    /** Column index of a cell reference, or MAX_COLUMNS for references too wide to matter. */
+    private static int boundedColumnIndex(String cellRef) {
+        int letters = 0;
+        while (letters < cellRef.length() && Character.isLetter(cellRef.charAt(letters))) {
+            letters++;
+        }
+        if (letters > 3) {
+            return MAX_COLUMNS; // beyond Excel's own limit (XFD); also avoids int overflow
+        }
+        return getColumnIndex(cellRef);
+    }
+
     public static int getColumnIndex(String cellRef) {
         int col = 0;
         int i = 0;
@@ -205,50 +217,98 @@ public final class ExcelHelper {
         return baos.toByteArray();
     }
 
+    // ---- Limits for reading uploaded spreadsheets ----
+    // Uploads come from any signed-in user, so a crafted file must not be able to exhaust memory:
+    // an .xlsx is a zip, and a small zip can expand to gigabytes ("zip bomb").
+
+    /** Largest upload read, in bytes (the import's own row limit is far below this). */
+    public static final int MAX_FILE_BYTES = 10 * 1024 * 1024;
+    /** Largest single part of an .xlsx after decompression. */
+    public static final long MAX_ENTRY_BYTES = 20L * 1024 * 1024;
+    /** Largest total decompressed size across all parts of an .xlsx. */
+    public static final long MAX_TOTAL_INFLATED_BYTES = 60L * 1024 * 1024;
+    /** Columns beyond this are ignored (the import templates use about 25). */
+    public static final int MAX_COLUMNS = 100;
+    /** Data rows read when the caller gives no limit. */
+    public static final int DEFAULT_MAX_DATA_ROWS = 10_000;
+
     public static List<List<String>> readSpreadsheet(InputStream inputStream, String filename) throws Exception {
+        return readSpreadsheet(inputStream, filename, DEFAULT_MAX_DATA_ROWS);
+    }
+
+    /**
+     * Reads the first sheet of an .xlsx, or a CSV/TSV file, as rows of cell text.
+     * Returns at most the header row plus maxDataRows + 1 data rows, so a caller checking
+     * "more than maxDataRows" still sees the file is too long without it being read in full.
+     */
+    public static List<List<String>> readSpreadsheet(InputStream inputStream, String filename, int maxDataRows) throws Exception {
+        int maxRows = maxDataRows + 2; // header + limit + 1
+        byte[] data = readBounded(inputStream, MAX_FILE_BYTES);
         if (filename != null && (filename.toLowerCase().endsWith(".csv") || filename.toLowerCase().endsWith(".tsv"))) {
-            return readCsv(inputStream);
+            return readCsv(new ByteArrayInputStream(data), maxRows);
         }
 
         // Try reading as XLSX ZIP archive. If not a ZIP, fall back to CSV.
-        byte[] data = inputStream.readAllBytes();
         if (data.length >= 4 && data[0] == 0x50 && data[1] == 0x4B && (data[2] == 0x03 || data[2] == 0x05 || data[2] == 0x07)) {
-            return readXlsxBytes(data);
+            return readXlsxBytes(data, maxRows);
         }
-        return readCsv(new ByteArrayInputStream(data));
+        return readCsv(new ByteArrayInputStream(data), maxRows);
     }
 
-    private static List<List<String>> readXlsxBytes(byte[] zipBytes) throws Exception {
-        Map<String, byte[]> entries = new HashMap<>();
+    private static byte[] readBounded(InputStream in, int maxBytes) throws IOException {
+        byte[] data = in.readNBytes(maxBytes + 1);
+        if (data.length > maxBytes) {
+            throw new IOException("The file is larger than " + (maxBytes / (1024 * 1024)) + " MB.");
+        }
+        return data;
+    }
+
+    private static List<List<String>> readXlsxBytes(byte[] zipBytes, int maxRows) throws Exception {
+        byte[] sharedStringsXml = null;
+        String sheetName = null;
+        byte[] sheetXml = null;
+        long totalInflated = 0;
+        byte[] buffer = new byte[8192];
+
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zipBytes))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 String name = entry.getName();
-                if (name.equals("xl/sharedStrings.xml") || name.startsWith("xl/worksheets/sheet")) {
-                    entries.put(name, zis.readAllBytes());
+                boolean isSharedStrings = name.equals("xl/sharedStrings.xml");
+                // Keep only the first worksheet by name (sheet1.xml), not every sheet in the workbook.
+                boolean isWantedSheet = name.startsWith("xl/worksheets/sheet")
+                        && (sheetName == null || name.compareTo(sheetName) < 0);
+                ByteArrayOutputStream kept = (isSharedStrings || isWantedSheet) ? new ByteArrayOutputStream() : null;
+
+                // Every part is read through this loop, so its decompressed size is counted even
+                // when it isn't kept: skipping a part still means inflating it.
+                long entryBytes = 0;
+                int n;
+                while ((n = zis.read(buffer)) > 0) {
+                    entryBytes += n;
+                    totalInflated += n;
+                    if (entryBytes > MAX_ENTRY_BYTES || totalInflated > MAX_TOTAL_INFLATED_BYTES) {
+                        throw new IOException("The spreadsheet is too large once unpacked.");
+                    }
+                    if (kept != null) {
+                        kept.write(buffer, 0, n);
+                    }
+                }
+                if (isSharedStrings) {
+                    sharedStringsXml = kept.toByteArray();
+                } else if (isWantedSheet) {
+                    sheetName = name;
+                    sheetXml = kept.toByteArray();
                 }
                 zis.closeEntry();
             }
         }
 
-        List<String> sharedStrings = new ArrayList<>();
-        byte[] ssBytes = entries.get("xl/sharedStrings.xml");
-        if (ssBytes != null) {
-            sharedStrings = parseSharedStrings(ssBytes);
-        }
-
-        // Find primary sheet
-        String sheetKey = entries.keySet().stream()
-                .filter(k -> k.startsWith("xl/worksheets/sheet"))
-                .sorted()
-                .findFirst()
-                .orElse(null);
-
-        if (sheetKey == null) {
+        if (sheetXml == null) {
             return List.of();
         }
-
-        return parseWorksheet(entries.get(sheetKey), sharedStrings);
+        List<String> sharedStrings = sharedStringsXml != null ? parseSharedStrings(sharedStringsXml) : new ArrayList<>();
+        return parseWorksheet(sheetXml, sharedStrings, maxRows);
     }
 
     private static List<String> parseSharedStrings(byte[] xmlBytes) throws Exception {
@@ -295,7 +355,7 @@ public final class ExcelHelper {
         return result;
     }
 
-    private static List<List<String>> parseWorksheet(byte[] xmlBytes, List<String> sharedStrings) throws Exception {
+    private static List<List<String>> parseWorksheet(byte[] xmlBytes, List<String> sharedStrings, int maxRows) throws Exception {
         List<List<String>> rows = new ArrayList<>();
         XMLInputFactory factory = XMLInputFactory.newInstance();
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
@@ -309,7 +369,7 @@ public final class ExcelHelper {
         boolean inV = false;
         boolean inT = false;
 
-        while (reader.hasNext()) {
+        while (reader.hasNext() && rows.size() < maxRows) {
             int event = reader.next();
             switch (event) {
                 case XMLStreamConstants.START_ELEMENT -> {
@@ -358,10 +418,17 @@ public final class ExcelHelper {
 
                         int targetCol = currentRow.size();
                         if (cellRef != null) {
-                            int parsedCol = getColumnIndex(cellRef);
+                            int parsedCol = boundedColumnIndex(cellRef);
                             if (parsedCol >= 0) {
                                 targetCol = parsedCol;
                             }
+                        }
+                        if (targetCol >= MAX_COLUMNS) {
+                            // A reference like XFD1 would otherwise pad the row with thousands of empty cells.
+                            cellValue = null;
+                            cellType = null;
+                            cellRef = null;
+                            continue;
                         }
 
                         while (currentRow.size() < targetCol) {
@@ -390,6 +457,11 @@ public final class ExcelHelper {
     }
 
     public static List<List<String>> readCsv(InputStream inputStream) throws IOException {
+        return readCsv(inputStream, DEFAULT_MAX_DATA_ROWS + 2);
+    }
+
+    /** Reads at most maxRows non-empty records, each cut to MAX_COLUMNS fields. */
+    public static List<List<String>> readCsv(InputStream inputStream, int maxRows) throws IOException {
         List<List<String>> records = new ArrayList<>();
         BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8));
         String line;
@@ -400,7 +472,7 @@ public final class ExcelHelper {
         StringBuilder field = new StringBuilder();
         boolean inQuotes = false;
 
-        while ((line = reader.readLine()) != null) {
+        while (records.size() < maxRows && (line = reader.readLine()) != null) {
             if (firstLine) {
                 if (!line.isEmpty() && line.charAt(0) == '\uFEFF') {
                     line = line.substring(1);
@@ -426,7 +498,9 @@ public final class ExcelHelper {
                         inQuotes = !inQuotes;
                     }
                 } else if (c == delimiter && !inQuotes) {
-                    currentRecord.add(field.toString());
+                    if (currentRecord.size() < MAX_COLUMNS) {
+                        currentRecord.add(field.toString());
+                    }
                     field.setLength(0);
                 } else {
                     field.append(c);
@@ -434,7 +508,9 @@ public final class ExcelHelper {
             }
 
             if (!inQuotes) {
-                currentRecord.add(field.toString());
+                if (currentRecord.size() < MAX_COLUMNS) {
+                    currentRecord.add(field.toString());
+                }
                 field.setLength(0);
                 boolean hasContent = currentRecord.stream().anyMatch(s -> !s.trim().isEmpty());
                 if (hasContent) {
@@ -446,8 +522,10 @@ public final class ExcelHelper {
             }
         }
 
-        if (field.length() > 0 || !currentRecord.isEmpty()) {
-            currentRecord.add(field.toString());
+        if (records.size() < maxRows && (field.length() > 0 || !currentRecord.isEmpty())) {
+            if (currentRecord.size() < MAX_COLUMNS) {
+                currentRecord.add(field.toString());
+            }
             boolean hasContent = currentRecord.stream().anyMatch(s -> !s.trim().isEmpty());
             if (hasContent) {
                 records.add(currentRecord);

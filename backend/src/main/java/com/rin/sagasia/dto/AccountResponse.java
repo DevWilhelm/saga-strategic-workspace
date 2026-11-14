@@ -17,8 +17,9 @@ public record AccountResponse(
         @Schema(description = "Account name", example = "Acme Holdings Ltd")
         String name,
 
-        @Schema(description = "Business line", example = "Fintech")
-        String businessLine,
+        @Schema(description = "Service (business line): id, name and whether it uses a deal side. "
+                + "The name alone (id null) for old accounts saved before Services had ids.")
+        BusinessLineOptionResponse businessLine,
 
         @Schema(description = "Country", example = "Singapore")
         String country,
@@ -108,12 +109,18 @@ public record AccountResponse(
         LocalDate nextFollowUpDate,
 
         @Schema(description = "Next scheduled action details")
-        NextActionInfo nextAction
+        NextActionInfo nextAction,
+
+        @Schema(description = "Service (business line) UUID")
+        UUID businessLineId,
+
+        @Schema(description = "Account stage: PRELIMINARY or INTERVIEWED", example = "INTERVIEWED")
+        String stage
 ) {
     public AccountResponse(
             UUID id,
             String name,
-            String businessLine,
+            BusinessLineOptionResponse businessLine,
             String country,
             String websiteUrl,
             UUID categoryId,
@@ -143,6 +150,6 @@ public record AccountResponse(
         this(id, name, businessLine, country, websiteUrl, categoryId, categoryName, subCategoryId, subCategoryName,
                 tier, ownerId, ownerName, status, dealSide, serviceId, serviceName, sourceRef, contactMapping,
                 fundInfo, note, createdBy, createdByName, createdDate, updatedBy, updatedByName, updatedDate,
-                createdAt, updatedAt, 0, 0, 0, null, null);
+                createdAt, updatedAt, 0, 0, 0, null, null, null, null);
     }
 }

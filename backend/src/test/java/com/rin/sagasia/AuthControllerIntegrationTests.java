@@ -76,7 +76,8 @@ class AuthControllerIntegrationTests {
                 .andExpect(jsonPath("$.accessToken").exists())
                 .andExpect(jsonPath("$.refreshToken").exists())
                 .andExpect(jsonPath("$.user.email").value("admin@test.com"))
-                .andExpect(jsonPath("$.user.role").value("ADMIN"))
+                // The seeded bootstrap account is the Super Admin.
+                .andExpect(jsonPath("$.user.role").value("SUPER_ADMIN"))
                 .andReturn();
 
         String responseBody = result.getResponse().getContentAsString();

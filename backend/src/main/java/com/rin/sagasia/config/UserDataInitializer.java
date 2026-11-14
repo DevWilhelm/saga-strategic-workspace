@@ -41,11 +41,18 @@ public class UserDataInitializer implements CommandLineRunner {
                         .username("admin")
                         .email(adminEmail.trim())
                         .password(passwordEncoder.encode(adminPassword))
-                        .role(Role.ADMIN)
+                        // The bootstrap account is the Super Admin: the only role that can create Admins.
+                        .role(Role.SUPER_ADMIN)
                         .status(UserStatus.ACTIVE)
                         .build();
                 admin = userRepository.save(admin);
-                log.info("Admin user successfully initialized.");
+                log.info("Super Admin user successfully initialized.");
+            } else if (admin.getRole() == Role.ADMIN && !userRepository.existsByRole(Role.SUPER_ADMIN)) {
+                // Databases seeded before this change have no Super Admin, so nobody could create Admins.
+                // Promote the configured bootstrap account once; later runs find a Super Admin and skip this.
+                admin.setRole(Role.SUPER_ADMIN);
+                userRepository.save(admin);
+                log.warn("Promoted the seed admin account ({}) to SUPER_ADMIN: no Super Admin existed.", adminEmail.trim());
             }
         }
 

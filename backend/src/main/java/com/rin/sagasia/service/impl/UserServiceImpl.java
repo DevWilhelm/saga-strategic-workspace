@@ -12,16 +12,19 @@ import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.UserRepository;
+import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -35,9 +38,21 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponse createUser(CreateUserRequest request) {
+    public UserResponse createUser(CreateUserRequest request, UserPrincipal actor) {
         if (userRepository.existsByEmail(request.email())) {
             throw new IllegalArgumentException("Email already in use: " + request.email());
+        }
+
+        // New users are Members unless a Super Admin says otherwise.
+        Role role = request.role() != null ? request.role() : Role.MEMBER;
+        assertCanAssignRole(actor, role);
+        UUID managerId = request.managerId();
+        if (isAdmin(actor)) {
+            // An Admin's new users join the Admin's own team.
+            if (managerId != null && !managerId.equals(actor.getId())) {
+                throw new AccessDeniedException("Admins can only add Members to their own team.");
+            }
+            managerId = actor.getId();
         }
 
         User user = User.builder()
@@ -48,9 +63,9 @@ public class UserServiceImpl implements UserService {
                 .email(request.email().trim())
                 .phone(request.effectivePhone())
                 .phoneNo(request.effectivePhone())
-                .managerId(request.managerId())
+                .managerId(managerId)
                 .password(passwordEncoder.encode(request.password()))
-                .role(request.role() != null ? request.role() : Role.ADMIN)
+                .role(role)
                 .status(request.status() != null ? request.status() : UserStatus.ACTIVE)
                 .build();
 
@@ -116,13 +131,14 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponse updateUserStatus(UUID id, UserStatus status, UUID currentActorId) {
-        if (id.equals(currentActorId) && status == UserStatus.INACTIVE) {
+    public UserResponse updateUserStatus(UUID id, UserStatus status, UserPrincipal actor) {
+        if (actor != null && id.equals(actor.getId()) && status == UserStatus.INACTIVE) {
             throw new BusinessConflictException("You cannot deactivate your own active account.");
         }
 
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        assertCanManage(actor, user);
 
         if (user.getRole() == Role.SUPER_ADMIN && status == UserStatus.INACTIVE) {
             throw new BusinessConflictException("The Super Admin account cannot be deactivated or demoted.");
@@ -134,9 +150,11 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void resetPassword(UUID id, String newPassword) {
+    public void resetPassword(UUID id, String newPassword, UserPrincipal actor) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        // Without this, an Admin could reset the Super Admin's password and sign in as them.
+        assertCanManage(actor, user);
         user.setPassword(passwordEncoder.encode(newPassword));
         userRepository.save(user);
     }
@@ -151,9 +169,32 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public UserResponse updateUser(UUID id, UpdateUserRequest request) {
+    public UserResponse updateUser(UUID id, UpdateUserRequest request, UserPrincipal actor) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+
+        boolean editingSelf = actor != null && actor.getId().equals(user.getId());
+        boolean roleChanges = request.role() != null && request.role() != user.getRole();
+        if (isAdmin(actor) && editingSelf) {
+            // Admins may update their own details, but not their own role, status or manager.
+            if (roleChanges) {
+                throw new AccessDeniedException("You cannot change your own role.");
+            }
+            if (request.status() != null && request.status() != user.getStatus()) {
+                throw new AccessDeniedException("You cannot change your own status.");
+            }
+            if (request.managerId() != null && !request.managerId().equals(user.getManagerId())) {
+                throw new AccessDeniedException("You cannot change your own manager.");
+            }
+        } else {
+            assertCanManage(actor, user);
+            if (isAdmin(actor) && request.managerId() != null && !request.managerId().equals(actor.getId())) {
+                throw new AccessDeniedException("Admins can only keep Members in their own team.");
+            }
+        }
+        if (roleChanges) {
+            assertCanAssignRole(actor, request.role());
+        }
 
         user.setName(request.name().trim());
         user.setCode(request.code());
@@ -205,13 +246,45 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public void deleteUser(UUID id) {
+    public void deleteUser(UUID id, UserPrincipal actor) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
         if (user.getRole() == Role.SUPER_ADMIN) {
             throw new BusinessConflictException("The Super Admin account cannot be deleted.");
         }
+        assertCanManage(actor, user);
         userRepository.delete(user);
+    }
+
+    // ---- Who may manage whom (mirrors the frontend's UserTable and UserForm rules) ----
+    //   Super Admin: anyone (the Super Admin account's own protections are checked above).
+    //   Admin: only Members whose manager is that Admin.
+    //   Nobody can hand out the Super Admin role; Admins can only hand out Member.
+    // A null actor means an internal call (seeding, tests), which is not restricted.
+
+    private static boolean isAdmin(UserPrincipal actor) {
+        return actor != null && actor.getRole() == Role.ADMIN;
+    }
+
+    private void assertCanManage(UserPrincipal actor, User target) {
+        if (actor == null || actor.getRole() == Role.SUPER_ADMIN) {
+            return;
+        }
+        boolean ownMember = actor.getRole() == Role.ADMIN
+                && target.getRole() == Role.MEMBER
+                && Objects.equals(actor.getId(), target.getManagerId());
+        if (!ownMember) {
+            throw new AccessDeniedException("Admins can only manage Members in their own team.");
+        }
+    }
+
+    private void assertCanAssignRole(UserPrincipal actor, Role role) {
+        if (role == Role.SUPER_ADMIN) {
+            throw new AccessDeniedException("The Super Admin role cannot be assigned.");
+        }
+        if (actor != null && actor.getRole() != Role.SUPER_ADMIN && role != Role.MEMBER) {
+            throw new AccessDeniedException("Admins can only create or assign the Member role.");
+        }
     }
 
     private UserResponse toUserResponse(User user) {

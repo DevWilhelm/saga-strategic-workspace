@@ -1,5 +1,7 @@
 package com.rin.sagasia.service.impl;
 
+import org.springframework.data.domain.PageRequest;
+import com.rin.sagasia.repository.spec.FollowUpSpecifications;
 import com.rin.sagasia.dto.CreateFollowUpRequest;
 import com.rin.sagasia.dto.FollowUpCountsResponse;
 import com.rin.sagasia.dto.FollowUpResponse;
@@ -97,85 +99,11 @@ public class FollowUpServiceImpl implements FollowUpService {
             }
         }
 
-        List<FollowUp> all = (targetOwnerId != null)
-                ? followUpRepository.findByOwnerId(targetOwnerId)
-                : followUpRepository.findAll();
-
-        final UUID finalOwnerId = targetOwnerId;
-        List<FollowUp> filtered = all.stream()
-                .filter(f -> {
-                    if (contactId != null && (f.getContact() == null || !contactId.equals(f.getContact().getId()))) {
-                        return false;
-                    }
-                    if (finalOwnerId != null && (f.getOwner() == null || !finalOwnerId.equals(f.getOwner().getId()))) {
-                        return false;
-                    }
-                    if (state != null && !state.isBlank() && !"all".equalsIgnoreCase(state)) {
-                        String itemState = calculateState(f);
-                        if (!state.equalsIgnoreCase(itemState)) {
-                            return false;
-                        }
-                    } else {
-                        // Omitted state or "all" means all open follow-ups
-                        if (Boolean.TRUE.equals(f.getIsDone())) {
-                            return false;
-                        }
-                    }
-                    if (q != null && !q.isBlank()) {
-                        String query = q.toLowerCase();
-                        boolean actionMatch = f.getAction() != null && f.getAction().toLowerCase().contains(query);
-                        boolean contactMatch = f.getContact() != null && f.getContact().getName() != null && f.getContact().getName().toLowerCase().contains(query);
-                        boolean companyMatch = f.getContact() != null && f.getContact().getCompany() != null && f.getContact().getCompany().getName() != null && f.getContact().getCompany().getName().toLowerCase().contains(query);
-                        return actionMatch || contactMatch || companyMatch;
-                    }
-                    return true;
-                })
-                .toList();
-
-        // Apply sorting
-        Comparator<FollowUp> comparator = Comparator.comparing(
-                f -> f.getDueDate() != null ? f.getDueDate() : LocalDate.MAX
-        );
-        if (pageable.getSort() != null && pageable.getSort().isSorted()) {
-            org.springframework.data.domain.Sort.Order order = pageable.getSort().iterator().next();
-            String property = order.getProperty();
-            boolean asc = order.isAscending();
-            if ("dueDate".equalsIgnoreCase(property)) {
-                comparator = Comparator.comparing(
-                        f -> f.getDueDate() != null ? f.getDueDate() : (asc ? LocalDate.MAX : LocalDate.MIN)
-                );
-            } else if ("contactName".equalsIgnoreCase(property)) {
-                comparator = Comparator.comparing(
-                        f -> (f.getContact() != null && f.getContact().getName() != null) ? f.getContact().getName().toLowerCase() : "",
-                        String.CASE_INSENSITIVE_ORDER
-                );
-            } else if ("ownerName".equalsIgnoreCase(property)) {
-                comparator = Comparator.comparing(
-                        f -> (f.getOwner() != null && f.getOwner().getName() != null) ? f.getOwner().getName().toLowerCase() : "",
-                        String.CASE_INSENSITIVE_ORDER
-                );
-            } else if ("doneDate".equalsIgnoreCase(property)) {
-                comparator = Comparator.comparing(
-                        f -> f.getDoneDate() != null ? f.getDoneDate() : (asc ? LocalDate.MAX : LocalDate.MIN)
-                );
-            } else if ("lastContactedDate".equalsIgnoreCase(property) || "lastContacted".equalsIgnoreCase(property)) {
-                comparator = Comparator.comparing(
-                        f -> (f.getIsDone() && f.getDoneDate() != null) ? f.getDoneDate() : (f.getLastContactedDate() != null ? f.getLastContactedDate() : (asc ? LocalDate.MAX : LocalDate.MIN))
-                );
-            }
-            if (!asc) {
-                comparator = comparator.reversed();
-            }
-        }
-        filtered = filtered.stream().sorted(comparator).toList();
-
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), filtered.size());
-        List<FollowUpResponse> pageContent = (start <= end && start < filtered.size())
-                ? filtered.subList(start, end).stream().map(this::toFollowUpResponse).toList()
-                : List.of();
-
-        return new PageImpl<>(pageContent, pageable, filtered.size());
+        Page<FollowUp> page = followUpRepository.findAll(
+                FollowUpSpecifications.matching(q, state, targetOwnerId, contactId, pageable.getSort(), LocalDate.now()),
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        return new PageImpl<>(page.getContent().stream().map(this::toFollowUpResponse).toList(),
+                pageable, page.getTotalElements());
     }
 
     @Override
@@ -193,7 +121,6 @@ public class FollowUpServiceImpl implements FollowUpService {
     @Override
     @Transactional(readOnly = true)
     public FollowUpCountsResponse getFollowUpCounts(String ownerId, UserPrincipal principal) {
-        List<FollowUp> list;
         UUID targetOwnerId = null;
         if ("me".equalsIgnoreCase(ownerId) && principal != null) {
             targetOwnerId = principal.getId();
@@ -205,40 +132,18 @@ public class FollowUpServiceImpl implements FollowUpService {
             }
         }
 
-        if (targetOwnerId != null) {
-            list = followUpRepository.findByOwnerId(targetOwnerId);
-        } else {
-            list = followUpRepository.findAll();
-        }
-
         LocalDate today = LocalDate.now();
         LocalDate weekEnd = today.plusDays(7);
-
-        long overdue = 0;
-        long todayCount = 0;
-        long weekCount = 0;
-        long upcoming = 0;
-        long done = 0;
-        long all = 0;
-
-        for (FollowUp f : list) {
-            if (Boolean.TRUE.equals(f.getIsDone())) {
-                done++;
-                continue;
-            }
-            all++;
-            if (f.getDueDate() == null) continue;
-            if (f.getDueDate().isBefore(today)) {
-                overdue++;
-            } else if (f.getDueDate().isEqual(today)) {
-                todayCount++;
-            } else if (!f.getDueDate().isAfter(weekEnd)) {
-                weekCount++;
-            } else {
-                upcoming++;
-            }
-        }
-
+        List<Object[]> rows = targetOwnerId != null
+                ? followUpRepository.countByStateForOwner(today, weekEnd, targetOwnerId)
+                : followUpRepository.countByState(today, weekEnd);
+        Object[] c = rows.isEmpty() ? new Object[6] : rows.get(0);
+        long done = asLong(c[0]);
+        long overdue = asLong(c[1]);
+        long todayCount = asLong(c[2]);
+        long weekCount = asLong(c[3]);
+        long upcoming = asLong(c[4]); // dated beyond this week; undated ones count only in `all`, as before
+        long all = asLong(c[5]);
         return new FollowUpCountsResponse(overdue, todayCount, weekCount, upcoming, done, all);
     }
 
@@ -405,6 +310,11 @@ public class FollowUpServiceImpl implements FollowUpService {
             }
         }
         followUpRepository.delete(followUp);
+    }
+
+    /** SUM() over no rows is NULL. */
+    private static long asLong(Object value) {
+        return value == null ? 0L : ((Number) value).longValue();
     }
 
     private String calculateState(FollowUp followUp) {

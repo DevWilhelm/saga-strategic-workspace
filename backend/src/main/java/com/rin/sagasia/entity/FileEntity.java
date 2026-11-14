@@ -6,7 +6,12 @@ import lombok.*;
 import java.util.UUID;
 
 @Entity
-@Table(name = "files")
+// Indexes for the list filters and per-page lookups; PostgreSQL does not index foreign keys itself.
+@Table(name = "files", indexes = {
+        @Index(name = "idx_files_account", columnList = "account_id"),
+        @Index(name = "idx_files_contact", columnList = "contact_id"),
+        @Index(name = "idx_files_user", columnList = "user_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor

@@ -59,6 +59,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
     control,
     watch,
     setValue,
+    getValues,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<AccountFormValues>({
     resolver: zodResolver(schema),
@@ -102,13 +103,26 @@ export const AccountForm: React.FC<AccountFormProps> = ({ initialData, isEdit = 
   }, [lookups?.subCategories, selectedCategoryId]);
 
   useEffect(() => {
+    // Until the lookups load there are no sub-categories to check against; resetting then
+    // would wipe the saved sub-category every time an account is edited.
+    if (!lookups) return;
     if (selectedCategoryId && selectedSubCategoryId) {
       const stillValid = filteredSubCategories.some((s) => s.id === selectedSubCategoryId);
       if (!stillValid) {
         setValue('subCategoryId', '');
       }
     }
-  }, [selectedCategoryId, selectedSubCategoryId, filteredSubCategories, setValue]);
+  }, [lookups, selectedCategoryId, selectedSubCategoryId, filteredSubCategories, setValue]);
+
+  // These selects mount before their options load, so the browser can't show the saved values
+  // yet (it shows the placeholder). Re-apply the form's values once the options are there.
+  useEffect(() => {
+    if (!lookups) return;
+    (['categoryId', 'subCategoryId', 'serviceId', 'ownerId'] as const).forEach((field) => {
+      const value = getValues(field);
+      if (value) setValue(field, value);
+    });
+  }, [lookups, getValues, setValue]);
 
   // Window unload guard
   useEffect(() => {

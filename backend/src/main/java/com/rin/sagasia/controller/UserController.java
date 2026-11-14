@@ -49,16 +49,16 @@ public class UserController {
             @PathVariable UUID id,
             @Valid @RequestBody UserStatusUpdateRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
-        UUID currentActorId = principal != null ? principal.getId() : null;
-        return ResponseEntity.ok(userService.updateUserStatus(id, request.status(), currentActorId));
+        return ResponseEntity.ok(userService.updateUserStatus(id, request.status(), principal));
     }
 
     @PostMapping("/{id}/reset-password")
     @Operation(summary = "Reset user password", description = "Reset password for a user.")
     public ResponseEntity<Void> resetPassword(
             @PathVariable UUID id,
-            @Valid @RequestBody ResetPasswordRequest request) {
-        userService.resetPassword(id, request.newPassword());
+            @Valid @RequestBody ResetPasswordRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        userService.resetPassword(id, request.newPassword(), principal);
         return ResponseEntity.noContent().build();
     }
 
@@ -70,8 +70,10 @@ public class UserController {
             @ApiResponse(responseCode = "401", description = "Unauthorized - Missing or invalid Bearer token"),
             @ApiResponse(responseCode = "403", description = "Forbidden - Requires ADMIN role")
     })
-    public ResponseEntity<UserResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
-        UserResponse response = userService.createUser(request);
+    public ResponseEntity<UserResponse> createUser(
+            @Valid @RequestBody CreateUserRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        UserResponse response = userService.createUser(request, principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -118,8 +120,9 @@ public class UserController {
     public ResponseEntity<UserResponse> updateUser(
             @Parameter(description = "UUID of the user to update", required = true)
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateUserRequest request) {
-        return ResponseEntity.ok(userService.updateUser(id, request));
+            @Valid @RequestBody UpdateUserRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(userService.updateUser(id, request, principal));
     }
 
     @DeleteMapping("/{id}")
@@ -137,7 +140,7 @@ public class UserController {
         if (principal != null && id.equals(principal.getId())) {
             throw new BusinessConflictException("You cannot delete your own account.");
         }
-        userService.deleteUser(id);
+        userService.deleteUser(id, principal);
         return ResponseEntity.noContent().build();
     }
 }

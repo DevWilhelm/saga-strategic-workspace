@@ -1,5 +1,7 @@
 package com.rin.sagasia.service.impl;
 
+import org.springframework.data.domain.PageRequest;
+import com.rin.sagasia.repository.spec.FileSpecifications;
 import com.rin.sagasia.dto.FileResponse;
 import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.Contact;
@@ -164,8 +166,6 @@ public class FileServiceImpl implements FileService {
             Long maxSize,
             String modifiedFrom,
             Pageable pageable) {
-        List<FileEntity> all = fileRepository.findAllByOrderByCreatedAtDesc();
-
         LocalDate modFromDate = null;
         if (modifiedFrom != null && !modifiedFrom.isBlank()) {
             try {
@@ -175,83 +175,12 @@ public class FileServiceImpl implements FileService {
         }
         final LocalDate finalModFromDate = modFromDate;
 
-        List<FileEntity> filtered = all.stream()
-                .filter(f -> {
-                    if (userId != null && (f.getUser() == null || !userId.equals(f.getUser().getId()))) {
-                        return false;
-                    }
-
-                    if (accountId != null && (f.getAccount() == null || !accountId.equals(f.getAccount().getId()))) {
-                        return false;
-                    }
-
-                    if (linked != null) {
-                        if (linked && f.getAccount() == null) {
-                            return false;
-                        }
-                        if (!linked && f.getAccount() != null) {
-                            return false;
-                        }
-                    }
-
-                    if (minSize != null && (f.getFileSize() == null || f.getFileSize() < minSize)) {
-                        return false;
-                    }
-
-                    if (maxSize != null && (f.getFileSize() == null || f.getFileSize() >= maxSize)) {
-                        return false;
-                    }
-
-                    if (finalModFromDate != null) {
-                        Instant updatedOrCreated = f.getUpdatedAt() != null ? f.getUpdatedAt() : f.getCreatedAt();
-                        if (updatedOrCreated != null) {
-                            LocalDate fileDate = updatedOrCreated.atZone(ZoneId.of("Asia/Bangkok")).toLocalDate();
-                            if (fileDate.isBefore(finalModFromDate)) {
-                                return false;
-                            }
-                        }
-                    }
-
-                    if (search != null && !search.isBlank()) {
-                        String query = search.toLowerCase();
-                        boolean nameMatch = f.getFileName() != null && f.getFileName().toLowerCase().contains(query);
-                        boolean userMatch = f.getUser() != null && (
-                                (f.getUser().getName() != null && f.getUser().getName().toLowerCase().contains(query)) ||
-                                (f.getUser().getEmail() != null && f.getUser().getEmail().toLowerCase().contains(query))
-                        );
-                        boolean accountMatch = f.getAccount() != null && f.getAccount().getName() != null && f.getAccount().getName().toLowerCase().contains(query);
-                        boolean contactMatch = f.getContact() != null && f.getContact().getName() != null && f.getContact().getName().toLowerCase().contains(query);
-                        if (!nameMatch && !userMatch && !accountMatch && !contactMatch) {
-                            return false;
-                        }
-                    }
-                    return true;
-                })
-                .toList();
-
-        List<FileEntity> sorted = new ArrayList<>(filtered);
-        if (pageable.getSort().isSorted()) {
-            Sort.Order order = pageable.getSort().iterator().next();
-            Comparator<FileEntity> comp = switch (order.getProperty().toLowerCase()) {
-                case "filename" -> Comparator.comparing(f -> f.getFileName() != null ? f.getFileName() : "", String.CASE_INSENSITIVE_ORDER);
-                case "filesize" -> Comparator.comparing(FileEntity::getFileSize, Comparator.nullsLast(Comparator.naturalOrder()));
-                case "updatedat" -> Comparator.comparing(FileEntity::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
-                case "uploadedby" -> Comparator.comparing(f -> (f.getUser() != null && f.getUser().getName() != null) ? f.getUser().getName() : "", String.CASE_INSENSITIVE_ORDER);
-                default -> Comparator.comparing(FileEntity::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
-            };
-            if (order.isDescending()) {
-                comp = comp.reversed();
-            }
-            sorted.sort(comp);
-        }
-
-        int start = (int) pageable.getOffset();
-        int end = Math.min(start + pageable.getPageSize(), sorted.size());
-        List<FileResponse> pageContent = (start <= end && start < sorted.size())
-                ? sorted.subList(start, end).stream().map(this::toFileResponse).toList()
-                : List.of();
-
-        return new PageImpl<>(pageContent, pageable, sorted.size());
+        // Filter, sort and page in SQL.
+        Page<FileEntity> page = fileRepository.findAll(
+                FileSpecifications.matching(search, userId, accountId, linked, minSize, maxSize, finalModFromDate, pageable.getSort()),
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        return new PageImpl<>(page.getContent().stream().map(this::toFileResponse).toList(),
+                pageable, page.getTotalElements());
     }
 
     @Override

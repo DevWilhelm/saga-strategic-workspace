@@ -61,6 +61,18 @@ public record UpdateAccountRequest(
         UUID updatedBy,
 
         @Schema(description = "Updated date", example = "2026-10-24")
-        LocalDate updatedDate
-) {}
+        LocalDate updatedDate,
+
+        @Schema(description = "Service (business line) UUID. Preferred over the businessLine name.", example = "c1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d")
+        UUID businessLineId,
+
+        @Schema(description = "Account stage: PRELIMINARY or INTERVIEWED", example = "PRELIMINARY")
+        String stage
+) {
+    /** The original fields, without businessLineId and stage (kept for existing callers). */
+    public UpdateAccountRequest(String name, String businessLine, String country, String websiteUrl, UUID categoryId, UUID subCategoryId, Tier tier, UUID ownerId, AccountStatus status, DealSide dealSide, UUID serviceId, String sourceRef, Long contactMapping, String fundInfo, String note,
+            UUID updatedBy, LocalDate updatedDate) {
+        this(name, businessLine, country, websiteUrl, categoryId, subCategoryId, tier, ownerId, status, dealSide, serviceId, sourceRef, contactMapping, fundInfo, note, updatedBy, updatedDate, null, null);
+    }
+}
 
