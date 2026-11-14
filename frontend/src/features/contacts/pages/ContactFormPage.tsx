@@ -5,6 +5,7 @@ import { useContact } from '../hooks/useContacts';
 import { ContactForm } from '../components/ContactForm';
 import { LoadingSkeleton, ErrorState } from '../../../components/common/WidgetState';
 import { usePermissions } from '../../../lib/permissions';
+import { useMyTeam, withOwnerManager } from '../../users/hooks/useMyTeam';
 import { NoAccessPage } from '../../../components/common/NoAccessPage';
 
 export const ContactFormPage: React.FC = () => {
@@ -13,7 +14,8 @@ export const ContactFormPage: React.FC = () => {
   const companyId = searchParams.get('companyId') || undefined;
 
   const isEdit = Boolean(id);
-  const { can } = usePermissions();
+  const { can, user } = usePermissions();
+  const { teamIds, isLoading: isLoadingTeam } = useMyTeam();
 
   const { data: contact, isLoading, isError, error, refetch } = useContact(id);
 
@@ -25,8 +27,9 @@ export const ContactFormPage: React.FC = () => {
   if (
     isEdit &&
     !isLoading &&
+    !isLoadingTeam &&
     contact &&
-    !can('contact.edit', { ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId })
+    !can('contact.edit', withOwnerManager({ ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId }, teamIds, user))
   ) {
     return (
       <NoAccessPage

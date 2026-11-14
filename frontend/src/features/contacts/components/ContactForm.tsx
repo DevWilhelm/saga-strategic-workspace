@@ -25,6 +25,7 @@ import { contactFormSchema, type ContactFormData } from '../schemas/contactSchem
 import { useCreateContact, useUpdateContact, useContactLookups } from '../hooks/useContacts';
 import { AccountPicker, type PickedAccount } from '../../accounts/components/AccountPicker';
 import { useAccountDetail } from '../../accounts/hooks/useAccounts';
+import { useMyTeam } from '../../users/hooks/useMyTeam';
 import { usersApi } from '../../../api/usersApi';
 import { useAuth } from '../../../context/AuthContext';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
@@ -58,14 +59,9 @@ export const ContactForm: React.FC<ContactFormProps> = ({
     staleTime: 5 * 60 * 1000,
   });
 
-  // /users/options carries no managerId, so an Admin's team comes from /users, which does.
+  // /users/options carries no managerId, so an Admin's team comes from useMyTeam (/users?managerId=).
   const isAdmin = currentUser?.role === 'ADMIN';
-  const { data: teamData, isLoading: isLoadingTeam } = useQuery({
-    queryKey: ['users', 'team', currentUser?.id],
-    queryFn: () => usersApi.getUsers({ managerId: currentUser?.id, status: 'ACTIVE', size: 100 }),
-    enabled: isAdmin && Boolean(currentUser?.id),
-    staleTime: 5 * 60 * 1000,
-  });
+  const { teamIds, isLoading: isLoadingTeam } = useMyTeam();
 
   const allUsers = React.useMemo(() => usersData || [], [usersData]);
 
@@ -79,13 +75,10 @@ export const ContactForm: React.FC<ContactFormProps> = ({
       return allUsers.filter((u) => u.id === currentUser.id);
     }
     if (currentUser.role === 'ADMIN') {
-      const teamIds = new Set(
-        (teamData?.content || []).filter((u) => u.managerId === currentUser.id).map((u) => u.id)
-      );
       return allUsers.filter((u) => u.id === currentUser.id || teamIds.has(u.id));
     }
     return allUsers; // SUPER_ADMIN
-  }, [currentUser, allUsers, teamData]);
+  }, [currentUser, allUsers, teamIds]);
 
   const defaultCompanyId = preselectedCompanyId || initialData?.companyId || '';
   const isCompanyLocked = Boolean(preselectedCompanyId && !isEdit);
@@ -94,6 +87,7 @@ export const ContactForm: React.FC<ContactFormProps> = ({
     register,
     handleSubmit,
     setValue,
+    getValues,
     watch,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ContactFormData>({
@@ -127,6 +121,15 @@ export const ContactForm: React.FC<ContactFormProps> = ({
   const watchedStage = watch('stage');
   const watchedCompanyId = watch('companyId');
   const watchedCountry = watch('country');
+
+  // The owner <select> mounts before its options load, so the browser can't show the saved
+  // owner yet. Re-apply the form's value once the options are there.
+  useEffect(() => {
+    const ownerId = getValues('ownerId');
+    if (ownerId && availableOwnerOptions.some((u) => u.id === ownerId)) {
+      setValue('ownerId', ownerId);
+    }
+  }, [availableOwnerOptions, getValues, setValue]);
 
   // Picking a company fills in its country when the contact has none yet.
   const handleCompanyPicked = (account: PickedAccount | null) => {

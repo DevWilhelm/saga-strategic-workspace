@@ -15,7 +15,9 @@ import type { CurrentUser } from '../../../types/user';
 import { ContactDetailPage } from '../pages/ContactDetailPage';
 import { AccountPicker } from '../../accounts/components/AccountPicker';
 import { validateContactImportRows } from '../../import-export/utils/rowValidator';
-import { lookupContactImportReferences } from '../../import-export/utils/importLookups';
+import { ImportLookupError, lookupContactImportReferences } from '../../import-export/utils/importLookups';
+import { Modal } from '../../../components/common/Modal';
+import { getResponse, http, HttpResponse } from 'msw';
 
 const originalAdapter = apiClient.defaults.adapter;
 
@@ -106,6 +108,27 @@ describe('contact fixes', () => {
 
       expect(await screen.findByTitle('Edit Contact')).toBeInTheDocument();
     });
+
+    it('still shows Edit when the backend omits ownerManagerId (worked out from the Admin’s team)', async () => {
+      // The real ContactResponse has no ownerManagerId yet; strip it the way the backend would.
+      const withoutManager = http.get('*/api/contacts/:id', async ({ request }) => {
+        const res = await getResponse(handlers, request);
+        const body = await res!.json();
+        delete body.ownerManagerId;
+        return HttpResponse.json(body, { status: res!.status });
+      });
+      apiClient.defaults.adapter = createMswAdapter([withoutManager, ...handlers]);
+      const teamContact = mockStore.contacts.find((c) => c.ownerId === 'usr-1' && !c.isClosed)!;
+
+      withProviders(
+        <Routes>
+          <Route path="/contacts/:id" element={<ContactDetailPage />} />
+        </Routes>,
+        `/contacts/${teamContact.id}`
+      );
+
+      expect(await screen.findByTitle('Edit Contact')).toBeInTheDocument();
+    });
   });
 
   describe('account picker', () => {
@@ -120,6 +143,44 @@ describe('contact fixes', () => {
       await user.click(await screen.findByRole('option', { name: /Zeta Holdings 149/ }));
 
       expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'acc-bulk-149', name: 'Zeta Holdings 149' }));
+    });
+
+    it('inside a dialog: does not open on autofocus, and Escape closes only the list', async () => {
+      const onClose = vi.fn();
+      const user = userEvent.setup();
+      withProviders(
+        <Modal open title="Upload" onClose={onClose}>
+          <AccountPicker value="" onChange={() => {}} />
+        </Modal>
+      );
+
+      const input = screen.getByRole('combobox');
+      expect(input).toHaveFocus(); // the dialog focused it
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+
+      await user.click(input);
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('closes the list when focus moves to another field', async () => {
+      const user = userEvent.setup();
+      withProviders(
+        <>
+          <AccountPicker value="" onChange={() => {}} />
+          <input aria-label="Next field" />
+        </>
+      );
+
+      await user.click(screen.getByRole('combobox'));
+      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      await user.tab();
+
+      expect(screen.getByLabelText('Next field')).toHaveFocus();
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     });
   });
 
@@ -160,6 +221,46 @@ describe('contact fixes', () => {
       const result = await validateContactImportRows(withEmail, rows, refs.accounts, [], admin, refs.existingContacts);
 
       expect(result.rows[0].duplicateReason).toMatch(/already exists in CRM/);
+    });
+
+    it('finds an exact company name hidden behind many partial matches', async () => {
+      // 60 accounts contain "Zeta" and sort before it, so a first page of 20 would miss "Zeta".
+      const template = mockStore.accounts[0];
+      mockStore.accounts = [
+        ...mockStore.accounts,
+        ...Array.from({ length: 60 }, (_, i) => ({ ...template, id: `acc-alpha-${i}`, name: `Alpha Zeta ${i}` })),
+        { ...template, id: 'acc-zeta', name: 'Zeta' },
+      ];
+      const rows = [{ 'Name*': 'Exact Match', 'Company*': 'zeta', 'Tier*': '1', 'Owner username': '' }];
+
+      const refs = await lookupContactImportReferences(headers, rows);
+      const result = await validateContactImportRows(headers, rows, refs.accounts, [], admin, refs.existingContacts);
+
+      expect(result.rows[0].data.companyId).toBe('acc-zeta');
+      expect(result.rows[0].errors).toEqual([]);
+    });
+
+    it('flags a same-name, same-company duplicate even when the row has a new email', async () => {
+      const existing = mockStore.contacts.find((c) => c.companyId)!;
+      const company = mockStore.accounts.find((a) => a.id === existing.companyId)!;
+      const withEmail = [...headers, 'Email'];
+      const rows = [{ 'Name*': existing.name, 'Company*': company.name, 'Tier*': '1', Email: 'brand.new@example.com', 'Owner username': '' }];
+
+      const refs = await lookupContactImportReferences(withEmail, rows);
+      const result = await validateContactImportRows(withEmail, rows, refs.accounts, [], admin, refs.existingContacts);
+
+      expect(result.rows[0].duplicateReason).toBeTruthy();
+    });
+
+    it('fails with a clear message instead of marking rows "Unknown company" when lookups fail', async () => {
+      const msw = createMswAdapter(handlers);
+      apiClient.defaults.adapter = async (config) => {
+        if (String(config.url).includes('/accounts')) throw new Error('Network Error');
+        return msw(config);
+      };
+      const rows = [{ 'Name*': 'Any', 'Company*': 'Siam Care', 'Tier*': '1', 'Owner username': '' }];
+
+      await expect(lookupContactImportReferences(headers, rows)).rejects.toBeInstanceOf(ImportLookupError);
     });
   });
 });

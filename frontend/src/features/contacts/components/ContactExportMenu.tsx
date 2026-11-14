@@ -3,6 +3,7 @@ import { Download, ChevronDown, FileSpreadsheet, FileText, Loader2 } from 'lucid
 import type { ContactFilterParams, ContactStage } from '../../../types/contact';
 import { downloadBlob } from '../../import-export/utils/downloadHelper';
 import { contactsApi } from '../../../api/contactsApi';
+import { getApiErrorInfo } from '../../../api/errors';
 
 interface ContactExportMenuProps {
   totalCount: number;
@@ -61,7 +62,7 @@ export const ContactExportMenu: React.FC<ContactExportMenuProps> = ({
       onFeedback?.(`Exported ${stage ? stageLabel.toLowerCase() + ' ' : ''}contacts as ${format.toUpperCase()}`);
     } catch (err: unknown) {
       console.error(`Failed to export contacts as ${format}:`, err);
-      onFeedback?.(err instanceof Error && err.message ? err.message : 'Failed to export contacts. Please try again.');
+      onFeedback?.(getApiErrorInfo(err).message || 'Failed to export contacts. Please try again.');
     } finally {
       setIsExporting(false);
     }

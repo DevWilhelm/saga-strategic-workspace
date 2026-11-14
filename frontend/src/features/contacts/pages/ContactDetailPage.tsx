@@ -47,6 +47,7 @@ import {
   canManageFollowUp,
   canManageOpportunity,
 } from '../../../lib/permissions';
+import { useMyTeam, withOwnerManager } from '../../users/hooks/useMyTeam';
 import { getFollowUpUrgency } from '../utils/followUpHelpers';
 import type { CreateFollowUpDTO } from '../../../types/contact';
 
@@ -72,7 +73,11 @@ export const ContactDetailPage: React.FC = () => {
   const createFollowUpMutation = useCreateFollowUp(id);
 
   // Admins act on their own contacts and their team's, so every check needs the owner's manager too.
-  const ownership = contact ? { ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId } : null;
+  // The backend doesn't send ownerManagerId yet, so it's worked out from the Admin's team.
+  const { teamIds } = useMyTeam();
+  const ownership = contact
+    ? withOwnerManager({ ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId }, teamIds, user)
+    : null;
   const mayEdit = ownership ? canEditContact(ownership, user) : false;
   const mayClose = ownership ? canCloseContact(ownership, user) : false;
   const mayDelete = ownership ? canDeleteContact(ownership, user) : false;
@@ -628,7 +633,7 @@ export const ContactDetailPage: React.FC = () => {
         <ContactFollowUpsTab
           contactId={contact.id}
           contactOwnerId={contact.ownerId}
-          contactOwnerManagerId={contact.ownerManagerId}
+          contactOwnerManagerId={ownership?.ownerManagerId}
         />
       )}
 

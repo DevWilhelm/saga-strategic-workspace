@@ -27,6 +27,7 @@ import { useQuery } from '@tanstack/react-query';
 import { accountsApi } from '../../../api/accountsApi';
 import { usersApi } from '../../../api/usersApi';
 import { contactsApi } from '../../../api/contactsApi';
+import { getApiErrorInfo } from '../../../api/errors';
 
 export const ContactListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -226,7 +227,7 @@ export const ContactListPage: React.FC = () => {
       setActionFeedback(`Exported ${stageName}contacts as ${format.toUpperCase()}`);
     } catch (err: unknown) {
       console.error(`Failed to export contacts as ${format}:`, err);
-      setActionFeedback(err instanceof Error && err.message ? err.message : 'Failed to export contacts. Please try again.');
+      setActionFeedback(getApiErrorInfo(err).message || 'Failed to export contacts. Please try again.');
     } finally {
       setIsExporting(false);
     }

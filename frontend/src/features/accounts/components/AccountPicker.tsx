@@ -58,6 +58,8 @@ export const AccountPicker: React.FC<AccountPickerProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  // The last account picked here, so its name shows without fetching the account again.
+  const [picked, setPicked] = useState<PickedAccount | null>(null);
   const debouncedSearch = useDebouncedValue(search.trim(), 250);
 
   const filters = { q: debouncedSearch || undefined, size: RESULT_LIMIT, sort: 'name,asc', page: 0 };
@@ -71,9 +73,10 @@ export const AccountPicker: React.FC<AccountPickerProps> = ({
   const results = data?.content ?? [];
   const hasMore = (data?.totalElements ?? 0) > results.length;
 
-  // Show the selected account's name even when it isn't in the current results.
-  const { data: selectedDetail } = useAccountDetail(value && !selectedName ? value : '');
-  const displayName = value ? selectedName || selectedDetail?.name || '' : '';
+  // Show the selected account's name; fetch it only when neither the caller nor a pick here knows it.
+  const knownName = selectedName || (picked && picked.id === value ? picked.name : undefined);
+  const { data: selectedDetail } = useAccountDetail(value && !knownName ? value : '');
+  const displayName = value ? knownName || selectedDetail?.name || '' : '';
 
   useEffect(() => {
     if (!isOpen) return;
@@ -92,6 +95,7 @@ export const AccountPicker: React.FC<AccountPickerProps> = ({
   };
 
   const pick = (account: PickedAccount | null) => {
+    setPicked(account);
     onChange(account);
     setIsOpen(false);
     setSearch('');
@@ -115,7 +119,9 @@ export const AccountPicker: React.FC<AccountPickerProps> = ({
       const acc = results[activeIndex];
       if (acc) pick({ id: acc.id, name: acc.name, country: acc.country });
     } else if (e.key === 'Escape') {
+      // Close only the list: don't let a surrounding dialog's Escape handler close the dialog too.
       e.preventDefault();
+      e.stopPropagation();
       setIsOpen(false);
     }
   };
@@ -155,8 +161,11 @@ export const AccountPicker: React.FC<AccountPickerProps> = ({
           disabled={disabled}
           placeholder={isOpen ? 'Type to search…' : placeholder}
           value={isOpen ? search : displayName}
-          onFocus={open}
+          // Opens on click, typing or arrow keys, not on focus: dialogs focus their first field on open.
           onClick={() => !isOpen && open()}
+          onBlur={(e) => {
+            if (!rootRef.current?.contains(e.relatedTarget as Node | null)) setIsOpen(false);
+          }}
           onChange={(e) => {
             setSearch(e.target.value);
             setActiveIndex(0);

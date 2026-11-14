@@ -22,6 +22,7 @@ import { ContactFollowUpBadge } from './ContactFollowUpBadge';
 import { RelationshipBadge } from './RelationshipBadge';
 import { ConfirmDialog } from '../../../components/common/ConfirmDialog';
 import { usePermissions, canEditContact, canCloseContact } from '../../../lib/permissions';
+import { useMyTeam, withOwnerManager } from '../../users/hooks/useMyTeam';
 
 interface ContactTableProps {
   contacts: ContactListItem[];
@@ -53,6 +54,7 @@ export const ContactTable: React.FC<ContactTableProps> = ({
   isTogglingClosed = false,
 }) => {
   const { user } = usePermissions();
+  const { teamIds } = useMyTeam();
   const [closingContact, setClosingContact] = useState<ContactListItem | null>(null);
   const isPreliminary = activeStage === 'PRELIMINARY';
   const isAll = !activeStage;
@@ -337,8 +339,9 @@ export const ContactTable: React.FC<ContactTableProps> = ({
 
             <tbody className="divide-y divide-[var(--border)]">
               {contacts.map((contact) => {
-                const mayEdit = canEditContact(contact, user) && !contact.isClosed;
-                const mayClose = canCloseContact(contact, user);
+                const owned = withOwnerManager(contact, teamIds, user);
+                const mayEdit = canEditContact(owned, user) && !contact.isClosed;
+                const mayClose = canCloseContact(owned, user);
 
                 return (
                   <tr
@@ -710,8 +713,9 @@ export const ContactTable: React.FC<ContactTableProps> = ({
         {/* Mobile Stacked Cards View (below 768px: md:hidden) */}
         <div className="md:hidden divide-y" style={{ borderColor: 'var(--border)' }}>
           {contacts.map((contact) => {
-            const mayEdit = canEditContact(contact, user) && !contact.isClosed;
-            const mayClose = canCloseContact(contact, user);
+            const owned = withOwnerManager(contact, teamIds, user);
+                const mayEdit = canEditContact(owned, user) && !contact.isClosed;
+            const mayClose = canCloseContact(owned, user);
 
             return (
               <div
