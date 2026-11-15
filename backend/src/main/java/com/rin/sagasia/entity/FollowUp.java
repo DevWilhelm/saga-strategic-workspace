@@ -41,5 +41,15 @@ public class FollowUp extends BaseEntity {
 
     @Column(name = "action")
     private String action;
+
+    @Column(name = "is_done", nullable = false)
+    @Builder.Default
+    private Boolean isDone = false;
+
+    @Column(name = "done_date")
+    private LocalDate doneDate;
+
+    @Column(name = "result_note", columnDefinition = "TEXT")
+    private String resultNote;
 }
 

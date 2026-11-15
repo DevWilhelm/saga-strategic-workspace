@@ -28,6 +28,10 @@ public class Account extends BaseEntity {
     @Column(name = "business_line")
     private String businessLine;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "business_line_id")
+    private BusinessLine businessLineEntity;
+
     @Column(name = "country")
     private String country;
 
@@ -88,5 +92,9 @@ public class Account extends BaseEntity {
 
     @Column(name = "updated_date")
     private LocalDate updatedDate;
+
+    @Column(name = "stage", length = 20)
+    @Builder.Default
+    private String stage = "INTERVIEWED";
 }
 

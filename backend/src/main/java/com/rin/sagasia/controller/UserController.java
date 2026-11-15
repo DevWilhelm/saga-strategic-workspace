@@ -1,8 +1,14 @@
 package com.rin.sagasia.controller;
 
-import com.rin.sagasia.dto.*;
+import com.rin.sagasia.dto.CreateUserRequest;
+import com.rin.sagasia.dto.ResetPasswordRequest;
+import com.rin.sagasia.dto.UpdateUserRequest;
+import com.rin.sagasia.dto.UserOptionResponse;
+import com.rin.sagasia.dto.UserResponse;
+import com.rin.sagasia.dto.UserStatusUpdateRequest;
 import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.UserStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,7 +26,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.UUID;
@@ -122,7 +137,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete user", description = "Permanently deletes a CRM user by UUID.")
+    @Operation(summary = "Delete user", description = "Permanently deletes a CRM user by UUID. Cannot delete yourself or the Super Admin.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "User deleted successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized - Missing or invalid Bearer token"),
@@ -131,7 +146,11 @@ public class UserController {
     })
     public ResponseEntity<Void> deleteUser(
             @Parameter(description = "UUID of the user to delete", required = true)
-            @PathVariable UUID id) {
+            @PathVariable UUID id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        if (principal != null && id.equals(principal.getId())) {
+            throw new BusinessConflictException("You cannot delete your own account.");
+        }
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }

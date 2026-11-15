@@ -14,6 +14,7 @@ import java.util.UUID;
 public interface SubCategoryService {
     SubCategoryResponse createSubCategory(CreateSubCategoryRequest request);
     Page<SubCategoryResponse> getAllSubCategories(Pageable pageable);
+    Page<SubCategoryResponse> getAllSubCategories(String q, UUID categoryId, CommonStatus status, Pageable pageable);
     List<SubCategoryResponse> getSubCategoriesByCategory(UUID categoryId);
     List<LookupOptionResponse> getSubCategoryOptions(UUID categoryId);
     SubCategoryResponse getSubCategoryById(UUID id);

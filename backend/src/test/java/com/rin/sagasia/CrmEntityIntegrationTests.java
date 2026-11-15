@@ -199,7 +199,7 @@ class CrmEntityIntegrationTests {
                 subCategoryId,
                 Tier.TIER_1,
                 null,
-                AccountStatus.LEAD,
+                AccountStatus.ACTIVE,
                 DealSide.BUY_SIDE,
                 serviceId,
                 "REF-001",
@@ -220,7 +220,7 @@ class CrmEntityIntegrationTests {
                 .andExpect(jsonPath("$.id").exists())
                 .andExpect(jsonPath("$.name").value("Saga Strategic Corp"))
                 .andExpect(jsonPath("$.tier").value("TIER_1"))
-                .andExpect(jsonPath("$.status").value("LEAD"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.dealSide").value("BUY_SIDE"))
                 .andExpect(jsonPath("$.categoryId").value(categoryId.toString()))
                 .andExpect(jsonPath("$.serviceId").value(serviceId.toString()))
@@ -295,7 +295,7 @@ class CrmEntityIntegrationTests {
                 "alice@sagasia.com",
                 "+65 8888 9999",
                 "Growth Advisory",
-                ContactStatus.LEAD,
+                ContactStatus.ACTIVE,
                 "Setup introductory coffee",
                 null,
                 "Key contact person",
@@ -459,17 +459,40 @@ class CrmEntityIntegrationTests {
                         .header("Authorization", "Bearer " + auth))
                 .andExpect(status().isNoContent());
 
-        // Delete service
+        // Active delete should be rejected with 409
+        mockMvc.perform(delete("/api/services/" + serviceId)
+                        .header("Authorization", "Bearer " + auth))
+                .andExpect(status().isConflict());
+
+        // Deactivate service, then delete
+        mockMvc.perform(put("/api/services/" + serviceId)
+                        .header("Authorization", "Bearer " + auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateServiceRequest("Advisory", "Desc", CommonStatus.INACTIVE))))
+                .andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/services/" + serviceId)
                         .header("Authorization", "Bearer " + auth))
                 .andExpect(status().isNoContent());
 
-        // Delete subCategory
+        // Deactivate subCategory, then delete
+        mockMvc.perform(put("/api/sub-categories/" + subCategoryId)
+                        .header("Authorization", "Bearer " + auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateSubCategoryRequest("Software", categoryId, "Desc", CommonStatus.INACTIVE))))
+                .andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/sub-categories/" + subCategoryId)
                         .header("Authorization", "Bearer " + auth))
                 .andExpect(status().isNoContent());
 
-        // Delete category
+        // Deactivate category, then delete
+        mockMvc.perform(put("/api/categories/" + categoryId)
+                        .header("Authorization", "Bearer " + auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateCategoryRequest("Technology", "Desc", CommonStatus.INACTIVE))))
+                .andExpect(status().isOk());
+
         mockMvc.perform(delete("/api/categories/" + categoryId)
                         .header("Authorization", "Bearer " + auth))
                 .andExpect(status().isNoContent());

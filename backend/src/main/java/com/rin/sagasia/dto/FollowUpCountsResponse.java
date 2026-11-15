@@ -8,6 +8,11 @@ public record FollowUpCountsResponse(
         long today,
         long week,
         long upcoming,
+        long done,
         long all
-) {}
+) {
+    public FollowUpCountsResponse(long overdue, long today, long week, long upcoming, long all) {
+        this(overdue, today, week, upcoming, 0L, all);
+    }
+}
 

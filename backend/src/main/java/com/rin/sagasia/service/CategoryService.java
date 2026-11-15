@@ -14,6 +14,7 @@ import java.util.UUID;
 public interface CategoryService {
     CategoryResponse createCategory(CreateCategoryRequest request);
     Page<CategoryResponse> getAllCategories(Pageable pageable);
+    Page<CategoryResponse> getAllCategories(String q, CommonStatus status, Pageable pageable);
     List<CategoryResponse> getAllCategories();
     List<LookupOptionResponse> getCategoryOptions();
     CategoryResponse getCategoryById(UUID id);

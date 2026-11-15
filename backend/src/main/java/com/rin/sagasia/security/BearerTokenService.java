@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
@@ -115,7 +116,10 @@ public class BearerTokenService {
         String signature = parts[1];
 
         String expectedSignature = sign(encodedPayload);
-        if (!expectedSignature.equals(signature)) {
+        // Use constant-time comparison to prevent timing-oracle attacks on the HMAC
+        if (!MessageDigest.isEqual(
+                expectedSignature.getBytes(StandardCharsets.UTF_8),
+                signature.getBytes(StandardCharsets.UTF_8))) {
             throw new BadCredentialsException("Invalid token signature");
         }
 

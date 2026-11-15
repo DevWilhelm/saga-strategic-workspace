@@ -7,16 +7,22 @@ import com.rin.sagasia.dto.UpdateSubCategoryRequest;
 import com.rin.sagasia.entity.Category;
 import com.rin.sagasia.entity.SubCategory;
 import com.rin.sagasia.enums.CommonStatus;
+import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
+import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.CategoryRepository;
 import com.rin.sagasia.repository.SubCategoryRepository;
 import com.rin.sagasia.service.SubCategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,6 +32,7 @@ public class SubCategoryServiceImpl implements SubCategoryService {
 
     private final SubCategoryRepository subCategoryRepository;
     private final CategoryRepository categoryRepository;
+    private final AccountRepository accountRepository;
 
     @Override
     @Transactional
@@ -51,7 +58,56 @@ public class SubCategoryServiceImpl implements SubCategoryService {
     @Override
     @Transactional(readOnly = true)
     public Page<SubCategoryResponse> getAllSubCategories(Pageable pageable) {
-        return subCategoryRepository.findAll(pageable).map(this::toSubCategoryResponse);
+        return getAllSubCategories(null, null, null, pageable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<SubCategoryResponse> getAllSubCategories(String q, UUID categoryId, CommonStatus status, Pageable pageable) {
+        List<SubCategory> all = (categoryId != null)
+                ? subCategoryRepository.findByCategoryId(categoryId)
+                : subCategoryRepository.findAll();
+
+        String query = (q != null && !q.isBlank()) ? q.trim().toLowerCase() : null;
+
+        List<SubCategory> filtered = all.stream()
+                .filter(sc -> {
+                    if (status != null && sc.getStatus() != status) return false;
+                    if (query != null) {
+                        boolean matchName = sc.getName() != null && sc.getName().toLowerCase().contains(query);
+                        boolean matchDesc = sc.getDescription() != null && sc.getDescription().toLowerCase().contains(query);
+                        boolean matchCat = sc.getCategory() != null && sc.getCategory().getName() != null && sc.getCategory().getName().toLowerCase().contains(query);
+                        if (!matchName && !matchDesc && !matchCat) return false;
+                    }
+                    return true;
+                })
+                .toList();
+
+        List<SubCategory> sorted = new ArrayList<>(filtered);
+        if (pageable.getSort().isSorted()) {
+            Sort.Order order = pageable.getSort().iterator().next();
+            Comparator<SubCategory> comp = switch (order.getProperty().toLowerCase()) {
+                case "createdat", "createddate" -> Comparator.comparing(SubCategory::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updatedat", "updateddate" -> Comparator.comparing(SubCategory::getUpdatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "status" -> Comparator.comparing(sc -> sc.getStatus() != null ? sc.getStatus().name() : "", String.CASE_INSENSITIVE_ORDER);
+                case "categoryname", "category" -> Comparator.comparing(sc -> (sc.getCategory() != null && sc.getCategory().getName() != null) ? sc.getCategory().getName() : "", String.CASE_INSENSITIVE_ORDER);
+                default -> Comparator.comparing(sc -> sc.getName() != null ? sc.getName() : "", String.CASE_INSENSITIVE_ORDER);
+            };
+            if (order.isDescending()) {
+                comp = comp.reversed();
+            }
+            sorted.sort(comp);
+        } else {
+            sorted.sort(Comparator.comparing(sc -> sc.getName() != null ? sc.getName() : "", String.CASE_INSENSITIVE_ORDER));
+        }
+
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), sorted.size());
+        List<SubCategoryResponse> pageContent = (start <= end && start < sorted.size())
+                ? sorted.subList(start, end).stream().map(this::toSubCategoryResponse).toList()
+                : List.of();
+
+        return new PageImpl<>(pageContent, pageable, sorted.size());
     }
 
     @Override
@@ -115,6 +171,15 @@ public class SubCategoryServiceImpl implements SubCategoryService {
     public void deleteSubCategory(UUID id) {
         SubCategory subCategory = subCategoryRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("SubCategory not found with id: " + id));
+        // Guard: must be inactive before deleting
+        if (subCategory.getStatus() == CommonStatus.ACTIVE) {
+            throw new BusinessConflictException("id", subCategory.getName() + " is currently active. Deactivate it before deleting.");
+        }
+        // Guard: cannot delete while accounts still reference this sub-category
+        long accountCount = accountRepository.countBySubCategoryId(id);
+        if (accountCount > 0) {
+            throw new BusinessConflictException("id", subCategory.getName() + " is still used by " + accountCount + " account(s). Remove all references first.");
+        }
         subCategoryRepository.delete(subCategory);
     }
 

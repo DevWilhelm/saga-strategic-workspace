@@ -14,6 +14,7 @@ import java.util.UUID;
 public interface ServiceEntityService {
     ServiceResponse createService(CreateServiceRequest request);
     Page<ServiceResponse> getAllServices(Pageable pageable);
+    Page<ServiceResponse> getAllServices(String q, CommonStatus status, Pageable pageable);
     List<ServiceResponse> getAllServices();
     List<LookupOptionResponse> getServiceOptions();
     ServiceResponse getServiceById(UUID id);

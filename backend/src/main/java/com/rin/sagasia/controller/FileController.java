@@ -23,7 +23,15 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.net.URLEncoder;
@@ -51,8 +59,10 @@ public class FileController {
     public ResponseEntity<FileResponse> uploadFile(
             @Parameter(description = "File to upload", required = true)
             @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "accountId", required = false) UUID accountId,
+            @RequestParam(value = "contactId", required = false) UUID contactId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        FileResponse response = fileService.uploadFile(file, principal);
+        FileResponse response = fileService.uploadFile(file, accountId, contactId, principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -67,25 +77,37 @@ public class FileController {
     public ResponseEntity<List<FileResponse>> uploadMultipleFiles(
             @Parameter(description = "List of files to upload", required = true)
             @RequestParam("files") List<MultipartFile> files,
+            @RequestParam(value = "accountId", required = false) UUID accountId,
+            @RequestParam(value = "contactId", required = false) UUID contactId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        List<FileResponse> responses = fileService.uploadMultipleFiles(files, principal);
+        List<FileResponse> responses = fileService.uploadMultipleFiles(files, accountId, contactId, principal);
         return ResponseEntity.status(HttpStatus.CREATED).body(responses);
     }
 
     @GetMapping
     @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "List all uploaded files", description = "Retrieve a paginated list of uploaded files with uploader details. Supports search by file name or uploader.")
+    @Operation(summary = "List all uploaded files", description = "Retrieve a paginated list of uploaded files with uploader details and filters.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Files retrieved successfully"),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     public ResponseEntity<Page<FileResponse>> getAllFiles(
-            @Parameter(description = "Search keyword for file name or uploader name/email")
+            @Parameter(description = "Search keyword for file name, account, contact or uploader name/email")
             @RequestParam(required = false) String q,
             @Parameter(description = "Filter by uploader user UUID")
             @RequestParam(required = false) UUID userId,
+            @Parameter(description = "Filter by associated account UUID")
+            @RequestParam(required = false) UUID accountId,
+            @Parameter(description = "Filter by association status (true = linked to account, false = unlinked)")
+            @RequestParam(required = false) Boolean linked,
+            @Parameter(description = "Filter by minimum file size in bytes")
+            @RequestParam(required = false) Long minSize,
+            @Parameter(description = "Filter by maximum file size in bytes")
+            @RequestParam(required = false) Long maxSize,
+            @Parameter(description = "Filter by modification date (YYYY-MM-DD)")
+            @RequestParam(required = false) String modifiedFrom,
             @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(fileService.getAllFiles(q, userId, pageable));
+        return ResponseEntity.ok(fileService.getAllFiles(q, userId, accountId, linked, minSize, maxSize, modifiedFrom, pageable));
     }
 
     @GetMapping("/my")
@@ -114,6 +136,7 @@ public class FileController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + entity.getFileName() + "\"; filename*=UTF-8''" + encodedFileName)
+                .header("X-Content-Type-Options", "nosniff")
                 .body(resource);
     }
 
@@ -126,10 +149,17 @@ public class FileController {
         String encodedFileName = URLEncoder.encode(entity.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
         String contentType = entity.getContentType() != null ? entity.getContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + entity.getFileName() + "\"; filename*=UTF-8''" + encodedFileName)
-                .body(resource);
+                .header("X-Content-Type-Options", "nosniff");
+
+        String lowerContent = contentType.toLowerCase(java.util.Locale.ROOT);
+        if (lowerContent.contains("html") || lowerContent.contains("svg") || lowerContent.contains("xml")) {
+            builder.header("Content-Security-Policy", "default-src 'none'; sandbox");
+        }
+
+        return builder.body(resource);
     }
 
     @PatchMapping("/{id}")
