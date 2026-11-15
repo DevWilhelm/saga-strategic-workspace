@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -6,6 +6,9 @@ import { FileListPage } from '../pages/FileListPage';
 import { handlers } from '../../../mocks/handlers';
 import { apiClient } from '../../../api/client';
 import { createMswAdapter } from '../../../test/mswAdapter';
+
+const { downloadBlob } = vi.hoisted(() => ({ downloadBlob: vi.fn() }));
+vi.mock('../../import-export/utils/downloadHelper', () => ({ downloadBlob }));
 
 const originalAdapter = apiClient.defaults.adapter;
 
@@ -180,6 +183,57 @@ describe('FileListPage', () => {
       expect(
         screen.getByText('File "Contract_2026.pdf" uploaded and assigned successfully.')
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('view and download (the API needs the sign-in token, so no plain links)', () => {
+    const fakeTab = () => ({ opener: {} as unknown, location: { href: '' }, close: vi.fn() });
+    let createObjectURL: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      downloadBlob.mockClear();
+      createObjectURL = vi.fn(() => 'blob:preview');
+      Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('downloads the file through the API', async () => {
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'Download Invoice-Dec-23.doc' }));
+
+      await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+      const [blob, name] = downloadBlob.mock.calls[0];
+      expect(blob).toBeInstanceOf(Blob);
+      expect(name).toBe('Invoice-Dec-23.doc');
+    });
+
+    it('previews an image in a new tab from a blob URL', async () => {
+      const tab = fakeTab();
+      const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'View Screenshot 23.jpg' }));
+
+      await waitFor(() => expect(tab.location.href).toBe('blob:preview'));
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      expect(tab.opener).toBeNull();
+      expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/jpeg');
+      expect(downloadBlob).not.toHaveBeenCalled();
+    });
+
+    it('downloads instead of previewing types the browser could not show safely', async () => {
+      const open = vi.spyOn(window, 'open');
+      const user = userEvent.setup();
+      renderPage();
+      await user.click(await screen.findByRole('button', { name: 'View React Component.zip' }));
+
+      await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+      expect(downloadBlob.mock.calls[0][1]).toBe('React Component.zip');
+      expect(open).not.toHaveBeenCalled();
     });
   });
 });

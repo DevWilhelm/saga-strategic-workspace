@@ -205,6 +205,21 @@ export const fileHandlers = [
     return HttpResponse.json(createdList, { status: 201 });
   }),
 
+  // GET /api/files/:id/view and /download. Mock files have no stored bytes, so this returns a
+  // short text placeholder with the file's own type.
+  http.get('*/api/files/:id/:disposition', async ({ params }) => {
+    await delay(100);
+    const disposition = params.disposition as string;
+    if (disposition !== 'view' && disposition !== 'download') return undefined;
+    const file = files.find((f) => f.id === params.id);
+    if (!file) {
+      return new HttpResponse(null, { status: 404 });
+    }
+    return new HttpResponse(`Mock contents of ${file.fileName}`, {
+      headers: { 'Content-Type': file.contentType || 'application/octet-stream' },
+    });
+  }),
+
   // PATCH /api/files/:id
   http.patch('*/api/files/:id', async ({ params, request }) => {
     await delay(100);

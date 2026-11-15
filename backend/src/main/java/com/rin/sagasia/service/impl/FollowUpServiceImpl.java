@@ -16,6 +16,7 @@ import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.UserRepository;
+import com.rin.sagasia.security.OwnershipPolicy;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.FollowUpService;
 import lombok.RequiredArgsConstructor;
@@ -42,12 +43,13 @@ public class FollowUpServiceImpl implements FollowUpService {
 
     @Override
     @Transactional
-    public FollowUpResponse createFollowUp(CreateFollowUpRequest request) {
+    public FollowUpResponse createFollowUp(CreateFollowUpRequest request, UserPrincipal principal) {
         if (request.contactId() == null) {
             throw new IllegalArgumentException("Contact ID is mandatory");
         }
         Contact contact = contactRepository.findById(request.contactId())
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + request.contactId()));
+        requireManage(principal, contact, "You can only add follow-ups to contacts you or your team own.");
 
         FollowUp followUp = FollowUp.builder()
                 .contact(contact)
@@ -61,13 +63,10 @@ public class FollowUpServiceImpl implements FollowUpService {
                 .resultNote(null)
                 .build();
 
-        if (request.ownerId() != null) {
-            User owner = userRepository.findById(request.ownerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + request.ownerId()));
-            followUp.setOwner(owner);
-        } else if (contact.getOwner() != null) {
-            followUp.setOwner(contact.getOwner());
-        }
+        // The follow-up belongs to the contact's owner unless someone allowed to reassign picks another.
+        User owner = request.ownerId() != null ? findOwner(request.ownerId()) : contact.getOwner();
+        requireAssign(principal, contact, owner);
+        followUp.setOwner(owner);
 
         FollowUp saved = followUpRepository.save(followUp);
         return toFollowUpResponse(saved);
@@ -157,29 +156,16 @@ public class FollowUpServiceImpl implements FollowUpService {
 
     @Override
     @Transactional
-    public FollowUpResponse updateFollowUp(UUID id, UpdateFollowUpRequest request) {
-        return updateFollowUp(id, request, null);
-    }
-
-    @Override
-    @Transactional
     public FollowUpResponse updateFollowUp(UUID id, UpdateFollowUpRequest request, UserPrincipal principal) {
         FollowUp followUp = followUpRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("FollowUp not found with id: " + id));
 
-        // Members can only update their own follow-ups; Admins can update any
-        if (principal != null) {
-            boolean isAdmin = principal.getAuthorities().stream()
-                    .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"));
-            boolean isOwner = followUp.getOwner() != null && followUp.getOwner().getId().equals(principal.getId());
-            if (!isAdmin && !isOwner) {
-                throw new org.springframework.security.access.AccessDeniedException("You can only edit follow-ups you own.");
-            }
-        }
+        requireManage(principal, followUp, "You can only edit follow-ups on contacts you or your team own.");
 
         if (request.contactId() != null && !request.contactId().equals(followUp.getContact().getId())) {
             Contact contact = contactRepository.findById(request.contactId())
                     .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + request.contactId()));
+            requireManage(principal, contact, "You can only move follow-ups to contacts you or your team own.");
             followUp.setContact(contact);
         }
 
@@ -200,8 +186,10 @@ public class FollowUpServiceImpl implements FollowUpService {
         }
 
         if (request.ownerId() != null) {
-            User owner = userRepository.findById(request.ownerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + request.ownerId()));
+            User owner = findOwner(request.ownerId());
+            if (followUp.getOwner() == null || !owner.getId().equals(followUp.getOwner().getId())) {
+                requireAssign(principal, followUp.getContact(), owner);
+            }
             followUp.setOwner(owner);
         }
 
@@ -214,6 +202,7 @@ public class FollowUpServiceImpl implements FollowUpService {
     public FollowUpResponse markFollowUpDone(UUID id, MarkFollowUpDoneRequest request, UserPrincipal principal) {
         FollowUp followUp = followUpRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("FollowUp not found with id: " + id));
+        requireManage(principal, followUp, "You can only complete follow-ups on contacts you or your team own.");
 
         followUp.setIsDone(true);
         followUp.setDoneDate(LocalDate.now());
@@ -231,8 +220,11 @@ public class FollowUpServiceImpl implements FollowUpService {
             if (nextOwner == null) {
                 nextOwner = followUp.getOwner();
             }
-            if (nextOwner == null && principal != null) {
+            if (nextOwner == null) {
                 nextOwner = userRepository.findById(principal.getId()).orElse(null);
+            }
+            if (followUp.getOwner() == null || nextOwner == null || !nextOwner.getId().equals(followUp.getOwner().getId())) {
+                requireAssign(principal, followUp.getContact(), nextOwner);
             }
 
             FollowUp nextFollowUp = FollowUp.builder()
@@ -256,9 +248,10 @@ public class FollowUpServiceImpl implements FollowUpService {
 
     @Override
     @Transactional
-    public FollowUpResponse logContact(UUID id, LogContactRequest request) {
+    public FollowUpResponse logContact(UUID id, LogContactRequest request, UserPrincipal principal) {
         FollowUp followUp = followUpRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("FollowUp not found with id: " + id));
+        requireManage(principal, followUp, "You can only log contact on follow-ups you or your team own.");
 
         LocalDate today = LocalDate.now();
         if (request.contactedDate().isAfter(today)) {
@@ -280,36 +273,36 @@ public class FollowUpServiceImpl implements FollowUpService {
     public void deleteFollowUp(UUID id, UserPrincipal principal) {
         FollowUp followUp = followUpRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("FollowUp not found with id: " + id));
-        // Permission check: matches frontend permissions.ts
-        if (principal != null) {
-            UUID ownerId = followUp.getOwner() != null ? followUp.getOwner().getId() : null;
-            if (ownerId != null) {
-                switch (principal.getRole()) {
-                    case MEMBER -> {
-                        if (!principal.getId().equals(ownerId)) {
-                            throw new AccessDeniedException("You can only delete your own follow-ups.");
-                        }
-                    }
-                    case ADMIN -> {
-                        UUID ownerManagerId = (followUp.getOwner() != null && followUp.getOwner().getManagerId() != null)
-                                ? followUp.getOwner().getManagerId() : null;
-                        boolean isSelf = principal.getId().equals(ownerId);
-                        boolean isManager = principal.getId().equals(ownerManagerId);
-                        if (!isSelf && !isManager) {
-                            throw new AccessDeniedException("You can only delete follow-ups for yourself or your direct reports.");
-                        }
-                    }
-                    default -> { /* SUPER_ADMIN: unrestricted */ }
-                }
-            } else if (principal.getRole() == Role.MEMBER) {
-                UUID contactOwnerId = (followUp.getContact() != null && followUp.getContact().getOwner() != null)
-                        ? followUp.getContact().getOwner().getId() : null;
-                if (!principal.getId().equals(contactOwnerId)) {
-                    throw new AccessDeniedException("You can only delete your own follow-ups.");
-                }
-            }
-        }
+        requireManage(principal, followUp, "You can only delete follow-ups on contacts you or your team own.");
         followUpRepository.delete(followUp);
+    }
+
+    // Follow-ups follow their contact: whoever may manage the contact may manage its follow-ups
+    // (followup.manage in lib/permissions.ts). A contact with no owner falls back to the follow-up's owner.
+
+    private static User managingOwner(Contact contact, FollowUp followUp) {
+        if (contact != null && contact.getOwner() != null) return contact.getOwner();
+        return followUp != null ? followUp.getOwner() : null;
+    }
+
+    private void requireManage(UserPrincipal principal, FollowUp followUp, String message) {
+        OwnershipPolicy.require(OwnershipPolicy.canManage(principal, managingOwner(followUp.getContact(), followUp)), message);
+    }
+
+    private void requireManage(UserPrincipal principal, Contact contact, String message) {
+        OwnershipPolicy.require(OwnershipPolicy.canManage(principal, managingOwner(contact, null)), message);
+    }
+
+    /** Giving a follow-up to the contact's owner is always fine; anyone else follows the owner rules. */
+    private void requireAssign(UserPrincipal principal, Contact contact, User owner) {
+        User contactOwner = contact != null ? contact.getOwner() : null;
+        OwnershipPolicy.require(OwnershipPolicy.canAssignOwner(principal, contactOwner, owner),
+                "You can't give this follow-up to that owner.");
+    }
+
+    private User findOwner(UUID ownerId) {
+        return userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + ownerId));
     }
 
     /** SUM() over no rows is NULL. */

@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, EXPORT_TIMEOUT_MS } from './client';
 import type {
   FileAsset,
   FileListParams,
@@ -95,6 +95,16 @@ export const filesApi = {
   // 7. Delete file
   deleteFile: async (id: string): Promise<void> => {
     await apiClient.delete(`/files/${id}`);
+  },
+
+  // 8. GET /api/files/:id/view | /download. Both need the sign-in token, so a plain link
+  // can't open them; the file comes back as a Blob instead.
+  getFileBlob: async (id: string, disposition: 'view' | 'download'): Promise<Blob> => {
+    const response = await apiClient.get<Blob>(`/files/${id}/${disposition}`, {
+      responseType: 'blob',
+      timeout: EXPORT_TIMEOUT_MS,
+    });
+    return response.data;
   },
 };
 

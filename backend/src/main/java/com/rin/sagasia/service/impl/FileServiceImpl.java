@@ -7,7 +7,6 @@ import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FileEntity;
 import com.rin.sagasia.entity.User;
-import com.rin.sagasia.exception.BusinessConflictException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ContactRepository;
@@ -23,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -262,7 +262,7 @@ public class FileServiceImpl implements FileService {
 
     private void checkFileModifyPermission(FileEntity entity, UserPrincipal principal, String action) {
         if (principal == null) {
-            throw new BusinessConflictException("Authentication required to " + action + " file");
+            throw new AccessDeniedException("Sign in to " + action + " files.");
         }
 
         boolean isSuperAdmin = principal.getAuthorities().stream()
@@ -272,7 +272,7 @@ public class FileServiceImpl implements FileService {
         boolean isOwner = entity.getUser() != null && entity.getUser().getId().equals(principal.getId());
 
         if (!isSuperAdmin && !isAdmin && !isOwner) {
-            throw new BusinessConflictException("You can only " + action + " files you uploaded.");
+            throw new AccessDeniedException("You can only " + action + " files you uploaded.");
         }
     }
 

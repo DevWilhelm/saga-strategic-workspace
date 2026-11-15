@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface AccountService {
-    AccountResponse createAccount(CreateAccountRequest request);
+    AccountResponse createAccount(CreateAccountRequest request, UserPrincipal principal);
     Page<AccountResponse> getAllAccounts(Pageable pageable);
     Page<AccountResponse> getAllAccounts(
             String q,
@@ -44,11 +44,8 @@ public interface AccountService {
     List<AccountNoteResponse> getAccountNotes(UUID accountId);
     AccountNoteResponse addAccountNote(UUID accountId, String text, UserPrincipal principal);
     List<AccountDealResponse> getAccountDeals(UUID accountId);
-    AccountResponse updateAccount(UUID id, UpdateAccountRequest request);
+    AccountResponse updateAccount(UUID id, UpdateAccountRequest request, UserPrincipal principal);
     void deleteAccount(UUID id, UserPrincipal principal);
-    default void deleteAccount(UUID id) {
-        deleteAccount(id, null);
-    }
     AccountImportResponse importAccounts(AccountImportPayload payload, UserPrincipal principal);
     AccountImportResponse importAccountsFile(MultipartFile file, String mode, String duplicatePolicy, UserPrincipal principal);
     byte[] exportAccounts(

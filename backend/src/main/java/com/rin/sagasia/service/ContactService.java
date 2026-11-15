@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ContactService {
-    ContactResponse createContact(CreateContactRequest request);
+    ContactResponse createContact(CreateContactRequest request, UserPrincipal principal);
     Page<ContactResponse> getAllContacts(Pageable pageable);
     Page<ContactResponse> getAllContacts(
             String q,
@@ -39,11 +39,8 @@ public interface ContactService {
     List<ContactResponse> getContactsByOwner(UUID ownerId);
     List<ContactOptionResponse> getContactOptions();
     ContactResponse getContactById(UUID id);
-    ContactResponse updateContact(UUID id, UpdateContactRequest request);
+    ContactResponse updateContact(UUID id, UpdateContactRequest request, UserPrincipal principal);
     void deleteContact(UUID id, UserPrincipal principal);
-    default void deleteContact(UUID id) {
-        deleteContact(id, null);
-    }
     ContactImportResponse importContacts(ContactImportPayload payload, UserPrincipal principal);
     ContactImportResponse importContactsFile(MultipartFile file, String mode, String duplicatePolicy, UserPrincipal principal);
     byte[] exportContacts(

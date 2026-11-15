@@ -69,8 +69,9 @@ public class ContactController {
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
-    public ResponseEntity<ContactResponse> createContact(@Valid @RequestBody CreateContactRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(contactService.createContact(request));
+    public ResponseEntity<ContactResponse> createContact(@Valid @RequestBody CreateContactRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(contactService.createContact(request, principal));
     }
 
     @GetMapping
@@ -209,8 +210,9 @@ public class ContactController {
     public ResponseEntity<ContactResponse> updateContact(
             @Parameter(description = "Contact UUID", required = true)
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateContactRequest request) {
-        return ResponseEntity.ok(contactService.updateContact(id, request));
+            @Valid @RequestBody UpdateContactRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(contactService.updateContact(id, request, principal));
     }
 
     @DeleteMapping("/{id}")
@@ -254,11 +256,11 @@ public class ContactController {
     public ResponseEntity<FollowUpResponse> createContactFollowUp(
             @Parameter(description = "Contact UUID", required = true)
             @PathVariable UUID contactId,
-            @Valid @RequestBody CreateFollowUpRequest request) {
-        CreateFollowUpRequest effectiveRequest = (request.contactId() != null)
-                ? request
-                : request.withContactId(contactId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(followUpService.createFollowUp(effectiveRequest));
+            @Valid @RequestBody CreateFollowUpRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        // The contact in the path wins, so the permission check is on the contact the URL names.
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(followUpService.createFollowUp(request.withContactId(contactId), principal));
     }
 }
 

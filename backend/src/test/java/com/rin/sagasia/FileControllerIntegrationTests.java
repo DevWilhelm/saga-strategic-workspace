@@ -154,7 +154,8 @@ class FileControllerIntegrationTests {
     @Test
     @Order(6)
     void downloadFile_returnsAttachmentBytes() throws Exception {
-        mockMvc.perform(get("/api/files/" + uploadedFileId + "/download"))
+        mockMvc.perform(get("/api/files/" + uploadedFileId + "/download")
+                        .header("Authorization", "Bearer " + getAdminToken()))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("attachment")))
                 .andExpect(content().bytes("Sample PDF content for testing".getBytes()));
@@ -163,7 +164,8 @@ class FileControllerIntegrationTests {
     @Test
     @Order(7)
     void viewFile_returnsInlineBytes() throws Exception {
-        mockMvc.perform(get("/api/files/" + uploadedFileId + "/view"))
+        mockMvc.perform(get("/api/files/" + uploadedFileId + "/view")
+                        .header("Authorization", "Bearer " + getAdminToken()))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("inline")))
                 .andExpect(content().bytes("Sample PDF content for testing".getBytes()));

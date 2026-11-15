@@ -50,6 +50,7 @@ import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.repository.ServiceRepository;
 import com.rin.sagasia.repository.SubCategoryRepository;
 import com.rin.sagasia.repository.UserRepository;
+import com.rin.sagasia.security.OwnershipPolicy;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AccountService;
 import com.rin.sagasia.util.ExcelHelper;
@@ -93,7 +94,8 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public AccountResponse createAccount(CreateAccountRequest request) {
+    public AccountResponse createAccount(CreateAccountRequest request, UserPrincipal principal) {
+        User actor = requireActor(principal);
         Account account = Account.builder()
                 .name(request.name().trim())
                 .businessLine(request.businessLine())
@@ -106,8 +108,11 @@ public class AccountServiceImpl implements AccountService {
                 .contactMapping(request.contactMapping())
                 .fundInfo(request.fundInfo())
                 .note(request.note())
-                .createdDate(request.createdDate() != null ? request.createdDate() : LocalDate.now())
-                .updatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now())
+                // Audit fields always come from the signed-in user; the request's values are ignored.
+                .createdByUser(actor)
+                .createdDate(LocalDate.now())
+                .updatedByUser(actor)
+                .updatedDate(LocalDate.now())
                 .build();
 
         applyBusinessLine(account, request.businessLineId(), request.businessLine(), request.dealSide());
@@ -131,23 +136,12 @@ public class AccountServiceImpl implements AccountService {
             account.setService(service);
         }
 
-        if (request.ownerId() != null) {
-            User owner = userRepository.findById(request.ownerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + request.ownerId()));
-            account.setOwner(owner);
-        }
-
-        if (request.createdBy() != null) {
-            User createdByUser = userRepository.findById(request.createdBy())
-                    .orElseThrow(() -> new ResourceNotFoundException("CreatedBy (User) not found with id: " + request.createdBy()));
-            account.setCreatedByUser(createdByUser);
-        }
-
-        if (request.updatedBy() != null) {
-            User updatedByUser = userRepository.findById(request.updatedBy())
-                    .orElseThrow(() -> new ResourceNotFoundException("UpdatedBy (User) not found with id: " + request.updatedBy()));
-            account.setUpdatedByUser(updatedByUser);
-        }
+        // Members own what they create; Admins may give it to themselves or their team.
+        User owner = request.ownerId() != null ? findOwner(request.ownerId())
+                : (principal.getRole() == Role.MEMBER ? actor : null);
+        OwnershipPolicy.require(OwnershipPolicy.canAssignOwner(principal, null, owner),
+                "You can't give an account to that owner.");
+        account.setOwner(owner);
 
         Account saved = accountRepository.save(account);
         return toAccountResponse(saved);
@@ -370,9 +364,15 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public AccountResponse updateAccount(UUID id, UpdateAccountRequest request) {
+    public AccountResponse updateAccount(UUID id, UpdateAccountRequest request, UserPrincipal principal) {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found with id: " + id));
+        User actor = requireActor(principal);
+        OwnershipPolicy.require(OwnershipPolicy.canEditAccount(principal, account.getOwner()),
+                "You can only edit accounts you own.");
+        User newOwner = request.ownerId() != null ? findOwner(request.ownerId()) : null;
+        OwnershipPolicy.require(OwnershipPolicy.canAssignOwner(principal, account.getOwner(), newOwner),
+                "You can't give this account to that owner.");
 
         account.setName(request.name().trim());
         account.setBusinessLine(request.businessLine());
@@ -387,7 +387,8 @@ public class AccountServiceImpl implements AccountService {
         account.setContactMapping(request.contactMapping());
         account.setFundInfo(request.fundInfo());
         account.setNote(request.note());
-        account.setUpdatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now());
+        account.setUpdatedDate(LocalDate.now());
+        account.setUpdatedByUser(actor);
 
         applyBusinessLine(account, request.businessLineId(), request.businessLine(), request.dealSide());
         applyStage(account, request.stage());
@@ -416,19 +417,7 @@ public class AccountServiceImpl implements AccountService {
             account.setService(null);
         }
 
-        if (request.ownerId() != null) {
-            User owner = userRepository.findById(request.ownerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + request.ownerId()));
-            account.setOwner(owner);
-        } else {
-            account.setOwner(null);
-        }
-
-        if (request.updatedBy() != null) {
-            User updatedByUser = userRepository.findById(request.updatedBy())
-                    .orElseThrow(() -> new ResourceNotFoundException("UpdatedBy (User) not found with id: " + request.updatedBy()));
-            account.setUpdatedByUser(updatedByUser);
-        }
+        account.setOwner(newOwner);
 
         Account updated = accountRepository.save(account);
         return toAccountResponse(updated);
@@ -440,16 +429,8 @@ public class AccountServiceImpl implements AccountService {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found with id: " + id));
 
-        // Permission check: only associated owner, admin, or systemadmin (super admin) can delete
-        if (principal != null) {
-            boolean isSuperAdmin = principal.getRole() == Role.SUPER_ADMIN;
-            boolean isAdmin = principal.getRole() == Role.ADMIN;
-            boolean isOwner = account.getOwner() != null && principal.getId().equals(account.getOwner().getId());
-
-            if (!isSuperAdmin && !isAdmin && !isOwner) {
-                throw new AccessDeniedException("You do not have permission to delete this account. Only its associated owner, an admin, or a system admin can delete it.");
-            }
-        }
+        OwnershipPolicy.require(OwnershipPolicy.canDeleteAccount(principal),
+                "Only Admins can delete accounts.");
 
         // Guard: block if account still has contacts
         long contactCount = contactRepository.countByCompanyId(id);
@@ -469,10 +450,17 @@ public class AccountServiceImpl implements AccountService {
         accountRepository.delete(account);
     }
 
-    @Override
-    @Transactional
-    public void deleteAccount(UUID id) {
-        deleteAccount(id, null);
+    private User requireActor(UserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Sign in to change accounts.");
+        }
+        return userRepository.findById(principal.getId())
+                .orElseThrow(() -> new AccessDeniedException("Your account no longer exists."));
+    }
+
+    private User findOwner(UUID ownerId) {
+        return userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + ownerId));
     }
 
     private AccountResponse toAccountResponse(Account account) {
@@ -728,6 +716,7 @@ public class AccountServiceImpl implements AccountService {
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toSet());
         Set<String> seenBatchNames = new HashSet<>();
+        Map<UUID, User> importOwners = new HashMap<>();
 
         List<AccountImportRowResult> results = new ArrayList<>();
         int created = 0;
@@ -757,11 +746,15 @@ public class AccountServiceImpl implements AccountService {
             }
 
             UUID effectiveOwnerId = row.ownerId();
-            if (principal != null && principal.getRole() == Role.MEMBER) {
-                if (effectiveOwnerId != null && !effectiveOwnerId.equals(principal.getId())) {
-                    errors.add(new FieldValidationError("ownerId", "Only an admin can assign other owners"));
-                } else {
-                    effectiveOwnerId = principal.getId();
+            if (effectiveOwnerId == null && principal != null && principal.getRole() == Role.MEMBER) {
+                effectiveOwnerId = principal.getId();
+            }
+            if (effectiveOwnerId != null && principal != null) {
+                User rowOwner = importOwners.computeIfAbsent(effectiveOwnerId, k -> userRepository.findById(k).orElse(null));
+                if (rowOwner != null && !OwnershipPolicy.canAssignOwner(principal, null, rowOwner)) {
+                    errors.add(new FieldValidationError("ownerId", principal.getRole() == Role.MEMBER
+                            ? "Only an admin can assign other owners"
+                            : "Admins can only assign themselves or their own team"));
                 }
             }
 
@@ -811,7 +804,7 @@ public class AccountServiceImpl implements AccountService {
                         LocalDate.now()
                 );
                 try {
-                    AccountResponse createdAcc = createAccount(req);
+                    AccountResponse createdAcc = createAccount(req, principal);
                     created++;
                     results.add(new AccountImportRowResult(rowNum, "CREATED", createdAcc.id(), List.of()));
                 } catch (Exception ex) {

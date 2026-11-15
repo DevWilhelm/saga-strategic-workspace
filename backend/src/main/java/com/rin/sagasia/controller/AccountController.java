@@ -93,8 +93,9 @@ public class AccountController {
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden")
     })
-    public ResponseEntity<AccountResponse> createAccount(@Valid @RequestBody CreateAccountRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(accountService.createAccount(request));
+    public ResponseEntity<AccountResponse> createAccount(@Valid @RequestBody CreateAccountRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(accountService.createAccount(request, principal));
     }
 
     @GetMapping
@@ -222,8 +223,9 @@ public class AccountController {
     public ResponseEntity<AccountResponse> updateAccount(
             @Parameter(description = "Account UUID", required = true)
             @PathVariable UUID id,
-            @Valid @RequestBody UpdateAccountRequest request) {
-        return ResponseEntity.ok(accountService.updateAccount(id, request));
+            @Valid @RequestBody UpdateAccountRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(accountService.updateAccount(id, request, principal));
     }
 
     @DeleteMapping("/{id}")

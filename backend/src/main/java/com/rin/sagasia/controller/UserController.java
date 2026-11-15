@@ -90,8 +90,9 @@ public class UserController {
             @RequestParam(required = false) UserStatus status,
             @RequestParam(required = false) UUID managerId,
             @Parameter(description = "Pagination parameters (e.g. page=0, size=20, sort=createdAt,desc)")
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(userService.getAllUsers(q, role, status, managerId, pageable));
+            @PageableDefault(size = 20) Pageable pageable,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(userService.getAllUsers(q, role, status, managerId, pageable, principal));
     }
 
     @GetMapping("/{id}")

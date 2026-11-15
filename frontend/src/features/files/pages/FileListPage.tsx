@@ -41,10 +41,16 @@ import {
   type FileFilterValues,
 } from '../utils/fileFilters';
 import { getApiErrorInfo } from '../../../api/errors';
+import { filesApi } from '../../../api/filesApi';
+import { downloadBlob } from '../../import-export/utils/downloadHelper';
 import { toPageMeta } from '../../../types/common';
 import type { FileAsset } from '../../../types/file';
 
 const PAGE_SIZE = 10;
+
+// Types the browser can show without running script. A blob: URL runs in this app's origin and
+// loses the server's sandbox header, so anything else (HTML, SVG, XML...) is downloaded instead.
+const SAFE_INLINE_TYPE = /^(application\/pdf|image\/(png|jpe?g|gif|webp|bmp)|text\/plain)$/i;
 
 const filterSelectClass =
   'w-full cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--background)] py-2 pl-3 pr-8 text-sm text-[var(--text)] outline-hidden transition focus:border-[var(--link)] focus:ring-1 focus:ring-[var(--link)]';
@@ -155,6 +161,40 @@ export const FileListPage: React.FC = () => {
     const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  const handleDownload = async (f: FileAsset) => {
+    setPageError(null);
+    try {
+      downloadBlob(await filesApi.getFileBlob(f.id, 'download'), f.fileName);
+    } catch (err) {
+      setPageError(getApiErrorInfo(err).message);
+    }
+  };
+
+  const handleView = async (f: FileAsset) => {
+    const type = (f.contentType || '').split(';')[0].trim().toLowerCase();
+    if (!SAFE_INLINE_TYPE.test(type)) {
+      await handleDownload(f);
+      return;
+    }
+    setPageError(null);
+    // Open the tab now, while the click still counts as a user action, or pop-up blockers stop it.
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const blob = await filesApi.getFileBlob(f.id, 'view');
+      const url = URL.createObjectURL(new Blob([blob], { type }));
+      if (tab) {
+        tab.location.href = url;
+      } else {
+        downloadBlob(blob, f.fileName);
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      tab?.close();
+      setPageError(getApiErrorInfo(err).message);
+    }
+  };
 
   const handleFilesSelected = (files: File[]) => {
     if (!files || files.length === 0) return;
@@ -337,29 +377,28 @@ export const FileListPage: React.FC = () => {
       render: (f) => (
         <div className="flex justify-end gap-1.5 whitespace-nowrap">
           {/* View inline */}
-          <a
-            href={f.fileUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={() => void handleView(f)}
             aria-label={`View ${f.fileName}`}
             title="Preview / View file"
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--link)] transition hover:bg-[var(--table-header-bg)] cursor-pointer"
           >
             <Eye className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">View</span>
-          </a>
+          </button>
 
           {/* Download attachment */}
-          <a
-            href={f.downloadUrl}
-            download={f.fileName}
+          <button
+            type="button"
+            onClick={() => void handleDownload(f)}
             aria-label={`Download ${f.fileName}`}
             title="Download file"
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition hover:bg-[var(--table-header-bg)] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Download</span>
-          </a>
+          </button>
 
           {/* Rename */}
           <button

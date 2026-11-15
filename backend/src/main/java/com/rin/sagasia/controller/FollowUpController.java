@@ -55,8 +55,9 @@ public class FollowUpController {
             @ApiResponse(responseCode = "403", description = "Forbidden"),
             @ApiResponse(responseCode = "404", description = "Contact not found")
     })
-    public ResponseEntity<FollowUpResponse> createFollowUp(@Valid @RequestBody CreateFollowUpRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(followUpService.createFollowUp(request));
+    public ResponseEntity<FollowUpResponse> createFollowUp(@Valid @RequestBody CreateFollowUpRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(followUpService.createFollowUp(request, principal));
     }
 
     @GetMapping
@@ -100,7 +101,7 @@ public class FollowUpController {
             @PathVariable UUID id,
             @Valid @RequestBody LogContactRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(followUpService.logContact(id, request));
+        return ResponseEntity.ok(followUpService.logContact(id, request, principal));
     }
 
     @GetMapping("/by-contact/{contactId}")

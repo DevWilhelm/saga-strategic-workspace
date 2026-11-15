@@ -904,10 +904,10 @@ class FrontendIntegrationEndpointsTests {
                         .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isForbidden());
 
-        // Member A (associated owner) deletes their account -> 204 No Content
+        // Member A owns it but Members can't delete accounts (account.delete is Admin only) -> 403
         mockMvc.perform(delete("/api/accounts/" + accIdA)
                         .header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isForbidden());
 
         // 2. Admin can delete an account owned by Member B
         CreateAccountRequest accReqB = new CreateAccountRequest(
@@ -989,10 +989,10 @@ class FrontendIntegrationEndpointsTests {
                         .header("Authorization", "Bearer " + tokenB))
                 .andExpect(status().isForbidden());
 
-        // Member A (associated owner) deletes own contact -> 204 No Content
+        // Member A owns it but Members can't delete contacts (contact.delete) -> 403
         mockMvc.perform(delete("/api/contacts/" + contactIdA)
                         .header("Authorization", "Bearer " + tokenA))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isForbidden());
 
         // Contact owned by Member B
         CreateContactRequest contactReqB = new CreateContactRequest(
@@ -1008,6 +1008,9 @@ class FrontendIntegrationEndpointsTests {
 
         // Admin can delete it -> 204 No Content
         mockMvc.perform(delete("/api/contacts/" + contactIdB)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/contacts/" + contactIdA)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
 

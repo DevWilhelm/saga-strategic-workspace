@@ -1,17 +1,24 @@
+<!--
+  Variable names only. Never put real values in this file: it is committed.
+  Local values go in backend/.env (git-ignored); deployed values go in the host's secret store.
+  DB_PASSWORD, APP_SECURITY_TOKEN_SECRET and APP_SECURITY_SEED_ADMIN_PASSWORD have no built-in
+  defaults: the backend will not start without them.
+-->
+
 # Database
 DB_HOST=127.0.0.1
 DB_PORT=5432
 DB_NAME=sagasia_crm
 DB_USERNAME=root
-DB_PASSWORD=root
+DB_PASSWORD=<your local database password>
 
 # Security
-APP_SECURITY_TOKEN_SECRET=10a5e93db6f4b6bee1f58e4867aeeb332479834b6211a1aa86852dda795c122121908292a17e88e47e6031a19ab3af20
+APP_SECURITY_TOKEN_SECRET=<random string, at least 32 characters>
 APP_SECURITY_TOKEN_EXPIRATION_MINUTES=120
 
 # Admin Seed
 APP_SECURITY_SEED_ADMIN_EMAIL=admin@sagasia.com
-APP_SECURITY_SEED_ADMIN_PASSWORD=Admin@123
+APP_SECURITY_SEED_ADMIN_PASSWORD=<strong password for the first Super Admin>
 
 # CORS
 APP_CORS_ALLOWED_ORIGIN=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5173/

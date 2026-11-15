@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface FollowUpService {
-    FollowUpResponse createFollowUp(CreateFollowUpRequest request);
+    FollowUpResponse createFollowUp(CreateFollowUpRequest request, UserPrincipal principal);
     Page<FollowUpResponse> getAllFollowUps(Pageable pageable);
     Page<FollowUpResponse> getAllFollowUps(String q, String state, String ownerId, Pageable pageable, UserPrincipal principal);
     Page<FollowUpResponse> getAllFollowUps(String q, String state, String ownerId, UUID contactId, Pageable pageable, UserPrincipal principal);
@@ -22,9 +22,8 @@ public interface FollowUpService {
     List<FollowUpResponse> getFollowUpsByOwner(UUID ownerId);
     FollowUpCountsResponse getFollowUpCounts(String ownerId, UserPrincipal principal);
     FollowUpResponse getFollowUpById(UUID id);
-    FollowUpResponse updateFollowUp(UUID id, UpdateFollowUpRequest request);
     FollowUpResponse updateFollowUp(UUID id, UpdateFollowUpRequest request, UserPrincipal principal);
-    FollowUpResponse logContact(UUID id, LogContactRequest request);
+    FollowUpResponse logContact(UUID id, LogContactRequest request, UserPrincipal principal);
     FollowUpResponse markFollowUpDone(UUID id, MarkFollowUpDoneRequest request, UserPrincipal principal);
     void deleteFollowUp(UUID id, UserPrincipal principal);
 }

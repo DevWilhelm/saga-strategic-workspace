@@ -16,7 +16,7 @@ import java.util.UUID;
 public interface UserService {
     UserResponse createUser(CreateUserRequest request, UserPrincipal actor);
     Page<UserResponse> getAllUsers(Pageable pageable);
-    Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Pageable pageable);
+    Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Pageable pageable, UserPrincipal actor);
     List<UserResponse> getAllUsers();
     List<UserOptionResponse> getUserOptions();
     UserResponse getUserById(UUID id);

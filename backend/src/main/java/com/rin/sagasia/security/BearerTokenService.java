@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 
+import jakarta.annotation.PostConstruct;
+
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +28,18 @@ public class BearerTokenService {
     private final ObjectMapper objectMapper;
     private final CustomUserDetailsService customUserDetailsService;
     private final UserRepository userRepository;
+
+    /** HMAC-SHA256 keys shorter than this are easy to brute-force. */
+    static final int MIN_SECRET_LENGTH = 32;
+
+    @PostConstruct
+    void requireStrongSecret() {
+        String secret = appProperties.getSecurity().getToken().getSecret();
+        if (secret == null || secret.isBlank() || secret.length() < MIN_SECRET_LENGTH) {
+            throw new IllegalStateException("APP_SECURITY_TOKEN_SECRET must be set to a random value of at least "
+                    + MIN_SECRET_LENGTH + " characters.");
+        }
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record TokenPayload(String sub, String email, String role, String type, long exp) {}

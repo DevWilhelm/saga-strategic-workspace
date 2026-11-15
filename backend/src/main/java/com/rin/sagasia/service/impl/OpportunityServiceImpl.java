@@ -38,6 +38,7 @@ import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.repository.OpportunityStageHistoryRepository;
 import com.rin.sagasia.repository.ServiceRepository;
 import com.rin.sagasia.repository.UserRepository;
+import com.rin.sagasia.security.OwnershipPolicy;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.OpportunityService;
 import lombok.RequiredArgsConstructor;
@@ -289,7 +290,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         User currentUser = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if (!canManageOwner(contact.getOwner(), currentUser)) {
+        if (!OwnershipPolicy.canManage(principal, contact.getOwner())) {
             throw new AccessDeniedException("You can only add deals for contacts you manage.");
         }
 
@@ -297,8 +298,8 @@ public class OpportunityServiceImpl implements OpportunityService {
         if (request.ownerId() != null) {
             User requestedOwner = userRepository.findById(request.ownerId())
                     .orElseThrow(() -> new ResourceNotFoundException("Owner not found with id: " + request.ownerId()));
-            if (!requestedOwner.getId().equals(contact.getOwner().getId()) && !isAdmin(currentUser)) {
-                throw new AccessDeniedException("Only Admins can give a deal to someone else.");
+            if (!OwnershipPolicy.canAssignOwner(principal, contact.getOwner(), requestedOwner)) {
+                throw new AccessDeniedException("You can only give a deal to yourself or your own team.");
             }
             owner = requestedOwner;
         }
@@ -461,7 +462,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         User currentUser = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if (!canManageOwner(opp.getOwner(), currentUser)) {
+        if (!OwnershipPolicy.canManage(principal, opp.getOwner())) {
             throw new AccessDeniedException("You can only edit deals you manage.");
         }
 
@@ -518,11 +519,11 @@ public class OpportunityServiceImpl implements OpportunityService {
         if (request.probability() != null) opp.setProbability(request.probability());
 
         if (request.ownerId() != null && !request.ownerId().equals(opp.getOwner().getId())) {
-            if (!isAdmin(currentUser)) {
-                throw new AccessDeniedException("Only Admins can give a deal to someone else.");
-            }
             User newOwner = userRepository.findById(request.ownerId())
                     .orElseThrow(() -> new ResourceNotFoundException("Owner not found with id: " + request.ownerId()));
+            if (!OwnershipPolicy.canAssignOwner(principal, opp.getOwner(), newOwner)) {
+                throw new AccessDeniedException("You can only give a deal to yourself or your own team.");
+            }
             opp.setOwner(newOwner);
         }
 
@@ -546,7 +547,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         User currentUser = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if (!canManageOwner(opp.getOwner(), currentUser)) {
+        if (!OwnershipPolicy.canManage(principal, opp.getOwner())) {
             throw new AccessDeniedException("You can only move deals you manage.");
         }
 
@@ -677,7 +678,7 @@ public class OpportunityServiceImpl implements OpportunityService {
         User currentUser = userRepository.findById(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        if (!canManageOwner(opp.getOwner(), currentUser)) {
+        if (!OwnershipPolicy.canManage(principal, opp.getOwner())) {
             throw new AccessDeniedException("You can only delete deals you manage.");
         }
 
@@ -924,13 +925,6 @@ public class OpportunityServiceImpl implements OpportunityService {
                 opp.getUpdatedByUser() != null ? opp.getUpdatedByUser().getName() : null,
                 opp.getUpdatedDate()
         );
-    }
-
-    private boolean canManageOwner(User owner, User user) {
-        if (user.getRole() == Role.ADMIN || user.getRole() == Role.SUPER_ADMIN) {
-            return true;
-        }
-        return owner != null && owner.getId().equals(user.getId());
     }
 
     private boolean isAdmin(User user) {

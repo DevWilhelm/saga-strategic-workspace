@@ -81,9 +81,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Pageable pageable) {
+    public Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Pageable pageable, UserPrincipal actor) {
         List<User> all = userRepository.findAll();
+        // Admins see themselves and their own team; only Super Admins see everyone.
+        boolean teamOnly = actor != null && actor.getRole() == Role.ADMIN;
         List<User> filtered = all.stream()
+                .filter(u -> !teamOnly || actor.getId().equals(u.getId()) || actor.getId().equals(u.getManagerId()))
                 .filter(u -> {
                     if (role != null && u.getRole() != role) return false;
                     if (status != null && u.getStatus() != status) return false;

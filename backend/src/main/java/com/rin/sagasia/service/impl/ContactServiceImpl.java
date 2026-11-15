@@ -27,6 +27,7 @@ import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FileRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.UserRepository;
+import com.rin.sagasia.security.OwnershipPolicy;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.ContactService;
 import com.rin.sagasia.util.ExcelHelper;
@@ -64,7 +65,8 @@ public class ContactServiceImpl implements ContactService {
 
     @Override
     @Transactional
-    public ContactResponse createContact(CreateContactRequest request) {
+    public ContactResponse createContact(CreateContactRequest request, UserPrincipal principal) {
+        User actor = requireActor(principal);
         Contact contact = Contact.builder()
                 .name(request.name().trim())
                 .targetRole(request.targetRole())
@@ -82,8 +84,11 @@ public class ContactServiceImpl implements ContactService {
                 .relationshipStatus(request.relationshipStatus() != null ? request.relationshipStatus() : RelationshipStatus.WARM)
                 .isClosed(request.isClosed() != null ? request.isClosed() : false)
                 .remark(request.remark())
-                .createdDate(request.createdDate() != null ? request.createdDate() : LocalDate.now())
-                .updatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now())
+                // Audit fields always come from the signed-in user; the request's values are ignored.
+                .createdByUser(actor)
+                .createdDate(LocalDate.now())
+                .updatedByUser(actor)
+                .updatedDate(LocalDate.now())
                 .build();
 
         if (request.companyId() != null) {
@@ -92,23 +97,12 @@ public class ContactServiceImpl implements ContactService {
             contact.setCompany(company);
         }
 
-        if (request.ownerId() != null) {
-            User owner = userRepository.findById(request.ownerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + request.ownerId()));
-            contact.setOwner(owner);
-        }
-
-        if (request.createdBy() != null) {
-            User createdBy = userRepository.findById(request.createdBy())
-                    .orElseThrow(() -> new ResourceNotFoundException("CreatedBy (User) not found with id: " + request.createdBy()));
-            contact.setCreatedByUser(createdBy);
-        }
-
-        if (request.updatedBy() != null) {
-            User updatedBy = userRepository.findById(request.updatedBy())
-                    .orElseThrow(() -> new ResourceNotFoundException("UpdatedBy (User) not found with id: " + request.updatedBy()));
-            contact.setUpdatedByUser(updatedBy);
-        }
+        // Members own what they create; Admins may give it to themselves or their team.
+        User owner = request.ownerId() != null ? findOwner(request.ownerId())
+                : (principal.getRole() == Role.MEMBER ? actor : null);
+        OwnershipPolicy.require(OwnershipPolicy.canAssignOwner(principal, null, owner),
+                "You can't give a contact to that owner.");
+        contact.setOwner(owner);
 
         Contact saved = contactRepository.save(contact);
         return toContactResponse(saved);
@@ -220,9 +214,15 @@ public class ContactServiceImpl implements ContactService {
 
     @Override
     @Transactional
-    public ContactResponse updateContact(UUID id, UpdateContactRequest request) {
+    public ContactResponse updateContact(UUID id, UpdateContactRequest request, UserPrincipal principal) {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + id));
+        User actor = requireActor(principal);
+        OwnershipPolicy.require(OwnershipPolicy.canManage(principal, contact.getOwner()),
+                "You can only edit contacts you or your team own.");
+        User newOwner = request.ownerId() != null ? findOwner(request.ownerId()) : null;
+        OwnershipPolicy.require(OwnershipPolicy.canAssignOwner(principal, contact.getOwner(), newOwner),
+                "You can't give this contact to that owner.");
 
         contact.setName(request.name().trim());
         contact.setTargetRole(request.targetRole());
@@ -246,7 +246,8 @@ public class ContactServiceImpl implements ContactService {
             contact.setIsClosed(request.isClosed());
         }
         contact.setRemark(request.remark());
-        contact.setUpdatedDate(request.updatedDate() != null ? request.updatedDate() : LocalDate.now());
+        contact.setUpdatedDate(LocalDate.now());
+        contact.setUpdatedByUser(actor);
 
         if (request.companyId() != null) {
             Account company = accountRepository.findById(request.companyId())
@@ -256,19 +257,7 @@ public class ContactServiceImpl implements ContactService {
             contact.setCompany(null);
         }
 
-        if (request.ownerId() != null) {
-            User owner = userRepository.findById(request.ownerId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + request.ownerId()));
-            contact.setOwner(owner);
-        } else {
-            contact.setOwner(null);
-        }
-
-        if (request.updatedBy() != null) {
-            User updatedBy = userRepository.findById(request.updatedBy())
-                    .orElseThrow(() -> new ResourceNotFoundException("UpdatedBy (User) not found with id: " + request.updatedBy()));
-            contact.setUpdatedByUser(updatedBy);
-        }
+        contact.setOwner(newOwner);
 
         Contact updated = contactRepository.save(contact);
         return toContactResponse(updated);
@@ -280,16 +269,10 @@ public class ContactServiceImpl implements ContactService {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + id));
 
-        // Permission check: only associated owner, admin, or systemadmin (super admin) can delete
-        if (principal != null) {
-            boolean isSuperAdmin = principal.getRole() == Role.SUPER_ADMIN;
-            boolean isAdmin = principal.getRole() == Role.ADMIN;
-            boolean isOwner = contact.getOwner() != null && principal.getId().equals(contact.getOwner().getId());
-
-            if (!isSuperAdmin && !isAdmin && !isOwner) {
-                throw new AccessDeniedException("You do not have permission to delete this contact. Only its associated owner, an admin, or a system admin can delete it.");
-            }
-        }
+        OwnershipPolicy.require(OwnershipPolicy.canDeleteContact(principal, contact.getOwner()),
+                principal != null && principal.getRole() == Role.MEMBER
+                        ? "Members can't delete contacts."
+                        : "Admins can only delete their own or their team's contacts.");
 
         // Guard: block if contact has open (undone) follow-ups
         long openFollowUps = followUpRepository.countByContactIdAndIsDoneFalse(id);
@@ -304,10 +287,17 @@ public class ContactServiceImpl implements ContactService {
         contactRepository.delete(contact);
     }
 
-    @Override
-    @Transactional
-    public void deleteContact(UUID id) {
-        deleteContact(id, null);
+    private User requireActor(UserPrincipal principal) {
+        if (principal == null) {
+            throw new AccessDeniedException("Sign in to change contacts.");
+        }
+        return userRepository.findById(principal.getId())
+                .orElseThrow(() -> new AccessDeniedException("Your account no longer exists."));
+    }
+
+    private User findOwner(UUID ownerId) {
+        return userRepository.findById(ownerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + ownerId));
     }
 
     private ContactResponse toContactResponse(Contact contact) {
@@ -400,6 +390,7 @@ public class ContactServiceImpl implements ContactService {
 
         Set<String> seenBatchEmails = new HashSet<>();
         Set<String> seenBatchNameAndCompany = new HashSet<>();
+        Map<UUID, User> importOwners = new HashMap<>();
 
         List<ContactImportError> errors = new ArrayList<>();
         int createdCount = 0;
@@ -417,13 +408,17 @@ public class ContactServiceImpl implements ContactService {
             }
 
             UUID effectiveOwnerId = row.ownerId();
-            if (principal != null && principal.getRole() == Role.MEMBER) {
-                if (effectiveOwnerId != null && !effectiveOwnerId.equals(principal.getId())) {
+            if (effectiveOwnerId == null && principal != null && principal.getRole() == Role.MEMBER) {
+                effectiveOwnerId = principal.getId();
+            }
+            if (effectiveOwnerId != null && principal != null) {
+                User rowOwner = importOwners.computeIfAbsent(effectiveOwnerId, k -> userRepository.findById(k).orElse(null));
+                if (rowOwner != null && !OwnershipPolicy.canAssignOwner(principal, null, rowOwner)) {
                     failedCount++;
-                    errors.add(new ContactImportError(rowNum, "ownerId", "Only an admin can assign other owners", null));
+                    errors.add(new ContactImportError(rowNum, "ownerId", principal.getRole() == Role.MEMBER
+                            ? "Only an admin can assign other owners"
+                            : "Admins can only assign themselves or their own team", null));
                     continue;
-                } else {
-                    effectiveOwnerId = principal.getId();
                 }
             }
 
@@ -478,7 +473,7 @@ public class ContactServiceImpl implements ContactService {
                         LocalDate.now()
                 );
                 try {
-                    createContact(req);
+                    createContact(req, principal);
                     createdCount++;
                 } catch (Exception ex) {
                     failedCount++;
