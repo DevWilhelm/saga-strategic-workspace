@@ -30,7 +30,7 @@ export const getDashboardAccounts = (): Account[] =>
     name: a.name,
     country: a.country ?? '',
     tier: a.tier,
-    deal_side: a.dealSide ?? '',
+    deal_side: a.dealSide ?? null,
     owner_id: a.ownerId,
     owner_name: mockStore.users.find((u) => u.id === a.ownerId)?.name,
     category: mockStore.businessLines.find((b) => b.id === a.businessLineId)?.name ?? '',
@@ -91,20 +91,22 @@ export function computeDashboardMetrics(
 ): { kpis: DashboardKpis; funnel: FunnelStage[] } {
   const totalAccounts = accounts.length;
   const peopleNamed = contacts.length;
-  // A meeting is a contact who has been interviewed.
-  const meetings = contacts.filter((c) => c.stage === 'INTERVIEWED').length;
+  // Same rules as the backend: a meeting is a HOT contact, contacted means a follow-up
+  // has a logged contact date, and interviewed is the contact's stage.
+  const meetings = contacts.filter((c) => c.relationship_status === 'HOT').length;
+  const contactIds = new Set(contacts.map((c) => c.id));
+  const contactedIds = new Set(
+    mockStore.followUps.filter((f) => contactIds.has(f.contactId) && f.lastContactedDate).map((f) => f.contactId)
+  );
+  const contacted = contactedIds.size;
+  const interviewed = contacts.filter((c) => c.stage === 'INTERVIEWED').length;
 
-  // The CRM doesn't record Connected or Messaged yet, so these two are estimates
-  // between all contacts and meetings. Only To contact and Meetings are real counts.
   const toContact = peopleNamed;
-  const messaged = Math.max(meetings, Math.round(toContact * 0.44));
-  const connected = Math.max(messaged, Math.round(toContact * 0.72));
-
   const percentage = (count: number) => (toContact > 0 ? Math.round((count / toContact) * 100) : 0);
   const funnel: FunnelStage[] = [
-    { stage: 'TO_CONTACT', label: 'To contact', count: toContact, percentage: 100 },
-    { stage: 'CONNECTED', label: 'Connected', count: connected, percentage: percentage(connected) },
-    { stage: 'MESSAGED', label: 'Messaged', count: messaged, percentage: percentage(messaged) },
+    { stage: 'TO_CONTACT', label: 'To contact', count: toContact, percentage: toContact > 0 ? 100 : 0 },
+    { stage: 'CONTACTED', label: 'Contacted', count: contacted, percentage: percentage(contacted) },
+    { stage: 'INTERVIEWED', label: 'Interviewed', count: interviewed, percentage: percentage(interviewed) },
     { stage: 'MEETINGS', label: 'Meetings', count: meetings, percentage: percentage(meetings) },
   ];
 

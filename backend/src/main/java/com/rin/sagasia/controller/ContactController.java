@@ -1,5 +1,6 @@
 package com.rin.sagasia.controller;
 
+import com.rin.sagasia.dto.ContactClosedRequest;
 import com.rin.sagasia.dto.ContactImportPayload;
 import com.rin.sagasia.dto.ContactImportResponse;
 import com.rin.sagasia.dto.ContactLookupsResponse;
@@ -213,6 +214,23 @@ public class ContactController {
             @Valid @RequestBody UpdateContactRequest request,
             @AuthenticationPrincipal UserPrincipal principal) {
         return ResponseEntity.ok(contactService.updateContact(id, request, principal));
+    }
+
+    @PatchMapping("/{id}/closed")
+    @Operation(summary = "Close or reopen contact", description = "Sets whether a contact is closed. Same permission as editing the contact.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Contact closed or reopened"),
+            @ApiResponse(responseCode = "400", description = "Validation failed"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden"),
+            @ApiResponse(responseCode = "404", description = "Contact not found")
+    })
+    public ResponseEntity<ContactResponse> setContactClosed(
+            @Parameter(description = "Contact UUID", required = true)
+            @PathVariable UUID id,
+            @Valid @RequestBody ContactClosedRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return ResponseEntity.ok(contactService.setContactClosed(id, request.isClosed(), principal));
     }
 
     @DeleteMapping("/{id}")

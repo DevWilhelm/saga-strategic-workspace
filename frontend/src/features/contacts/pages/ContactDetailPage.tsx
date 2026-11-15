@@ -73,7 +73,7 @@ export const ContactDetailPage: React.FC = () => {
   const createFollowUpMutation = useCreateFollowUp(id);
 
   // Admins act on their own contacts and their team's, so every check needs the owner's manager too.
-  // The backend doesn't send ownerManagerId yet, so it's worked out from the Admin's team.
+  // The backend sends ownerManagerId; the Admin's team list is a fallback for older responses.
   const { teamIds } = useMyTeam();
   const ownership = contact
     ? withOwnerManager({ ownerId: contact.ownerId, ownerManagerId: contact.ownerManagerId }, teamIds, user)

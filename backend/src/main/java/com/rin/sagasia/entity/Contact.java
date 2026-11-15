@@ -111,6 +111,16 @@ public class Contact extends BaseEntity {
     @Builder.Default
     private String stage = "INTERVIEWED";
 
+    // Where the contact is based; may differ from the company's country, so it is stored per contact.
+    @Column(name = "country", length = 100)
+    private String country;
+
+    @Column(name = "department", length = 150)
+    private String department;
+
+    @Column(name = "interview_date")
+    private LocalDate interviewDate;
+
     public String getEffectivePhone() {
         return phone != null && !phone.isBlank() ? phone : (phoneNo != null ? phoneNo : "");
     }

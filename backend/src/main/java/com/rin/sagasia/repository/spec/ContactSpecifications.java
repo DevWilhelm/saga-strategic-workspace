@@ -63,12 +63,14 @@ public final class ContactSpecifications {
                 where.add(equalsIgnoreCase(cb, root.get("stage"), f.stage()));
             }
             if (hasText(f.country())) {
-                // A contact's country is its company's country.
-                where.add(equalsIgnoreCase(cb, company.get("country"), f.country()));
+                // The contact's own country, or its company's when the contact has none.
+                where.add(equalsIgnoreCase(cb,
+                        cb.coalesce(root.<String>get("country"), company.<String>get("country")), f.country()));
             }
             if (hasText(f.department())) {
                 String pattern = containsPattern(f.department());
                 where.add(cb.or(
+                        containsIgnoreCase(cb, root.get("department"), pattern),
                         containsIgnoreCase(cb, root.get("targetRole"), pattern),
                         containsIgnoreCase(cb, root.get("personaCategory"), pattern),
                         containsIgnoreCase(cb, root.get("roleKeyword"), pattern)));

@@ -20,6 +20,7 @@ public interface FileRepository extends JpaRepository<FileEntity, UUID>, JpaSpec
     Page<FileEntity> findByFileNameContainingIgnoreCaseOrderByCreatedAtDesc(String fileName, Pageable pageable);
 
     List<FileEntity> findByUserIdOrderByCreatedAtDesc(UUID userId);
+    long countByUserId(UUID userId);
 
     Page<FileEntity> findByUserIdOrderByCreatedAtDesc(UUID userId, Pageable pageable);
 

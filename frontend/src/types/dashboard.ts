@@ -8,7 +8,7 @@ export interface Account {
   name: string;
   country: string;
   tier: AccountTier;
-  deal_side: DealSide;
+  deal_side: DealSide | null; // null when the account has no deal side
   owner_id: string;
   owner_name?: string;
   category: string;
@@ -67,7 +67,7 @@ export interface DashboardKpis {
 }
 
 export interface FunnelStage {
-  stage: 'TO_CONTACT' | 'CONNECTED' | 'MESSAGED' | 'MEETINGS' | string;
+  stage: 'TO_CONTACT' | 'CONTACTED' | 'INTERVIEWED' | 'MEETINGS' | string;
   label: string;
   count: number;
   percentage: number;

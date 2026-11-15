@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -29,16 +30,17 @@ public class AuthController {
     @Operation(
             summary = "User login",
             description = "Authenticate using either a **name** or **email address** together with a password. " +
-                    "The `identifier` field accepts both — if it contains `@` it is treated as an email, otherwise it is matched against the user's name. " +
+                    "The `identifier` field accepts both — if it contains `@` it is treated as an email (any letter case), otherwise it is matched against the user's name or username, which must belong to exactly one user. " +
                     "Returns an HMAC-SHA256 signed access token and refresh token on success."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Successfully authenticated"),
             @ApiResponse(responseCode = "400", description = "Validation failed — identifier or password is blank"),
-            @ApiResponse(responseCode = "401", description = "Invalid credentials (name/email not found or wrong password)")
+            @ApiResponse(responseCode = "401", description = "Invalid credentials (name/email not found or wrong password)"),
+            @ApiResponse(responseCode = "429", description = "Too many failed attempts for this account or IP; see Retry-After")
     })
-    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return ResponseEntity.ok(authService.login(request, http.getRemoteAddr()));
     }
 
     @PostMapping("/refresh")

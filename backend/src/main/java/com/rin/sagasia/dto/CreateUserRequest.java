@@ -38,7 +38,7 @@ public record CreateUserRequest(
 
         @Schema(description = "User password (minimum 6 characters)", example = "SecretPass123")
         @NotBlank(message = "Password is required")
-        @Size(min = 6, message = "Password must be at least 6 characters")
+        @Size(min = 8, message = "Password must be at least 8 characters")
         String password,
 
         @Schema(description = "User role", example = "ADMIN", defaultValue = "ADMIN")

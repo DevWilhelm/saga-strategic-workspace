@@ -92,7 +92,9 @@ export const RecentAccountsTable: React.FC<RecentAccountsTableProps> = ({ classN
                             style={{ backgroundColor: dotColor }}
                           />
                           <span className="truncate">
-                            {account.category} &bull; {account.deal_side === 'BUY_SIDE' ? 'Buy-Side' : 'Sell-Side'}
+                            {account.category}
+                            {account.deal_side === 'BUY_SIDE' && <> &bull; Buy-Side</>}
+                            {account.deal_side === 'SELL_SIDE' && <> &bull; Sell-Side</>}
                           </span>
                         </div>
                       </div>

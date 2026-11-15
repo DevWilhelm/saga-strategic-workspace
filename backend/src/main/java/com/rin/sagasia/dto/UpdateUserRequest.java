@@ -33,7 +33,7 @@ public record UpdateUserRequest(
         String phoneNo,
 
         @Schema(description = "Optional new password (leave blank to keep current)", example = "NewSecret123", nullable = true)
-        @Size(min = 6, message = "Password must be at least 6 characters if provided")
+        @Size(min = 8, message = "Password must be at least 8 characters if provided")
         String password,
 
         @Schema(description = "User role", example = "ADMIN")

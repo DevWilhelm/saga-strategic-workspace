@@ -102,7 +102,31 @@ public record ContactResponse(
         Instant updatedAt,
 
         @Schema(description = "Earliest upcoming follow-up date", example = "2026-04-15")
-        LocalDate nextFollowUpDate
+        LocalDate nextFollowUpDate,
+
+        @Schema(description = "Outreach stage", example = "PRELIMINARY")
+        String stage,
+
+        @Schema(description = "Country where the contact is based", example = "Thailand")
+        String country,
+
+        @Schema(description = "Division or department")
+        String department,
+
+        @Schema(description = "Interview date", example = "2026-10-24")
+        LocalDate interviewDate,
+
+        @Schema(description = "Owner's user code")
+        String ownerCode,
+
+        @Schema(description = "The owner's manager (their Admin), used for team permissions")
+        UUID ownerManagerId,
+
+        @Schema(description = "Number of follow-ups on this contact, done or open", example = "3")
+        Long followUpCount,
+
+        @Schema(description = "Most recent logged contact date across the contact's follow-ups", example = "2026-04-01")
+        LocalDate lastContactedDate
 ) {
     public ContactResponse(
             UUID id,
@@ -139,6 +163,6 @@ public record ContactResponse(
                 linkedinSearchName, linkedinProfileUrl, email, phoneNo, phoneNo, targetAngle,
                 status, nextStep, ownerId, ownerName, note, relationshipStatus, isClosed, remark,
                 createdBy, createdByName, createdDate, updatedBy, updatedByName, updatedDate,
-                createdAt, updatedAt, null);
+                createdAt, updatedAt, null, null, null, null, null, null, null, null, null);
     }
 }

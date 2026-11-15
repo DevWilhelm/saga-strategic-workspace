@@ -62,19 +62,29 @@ public class DashboardServiceImpl implements DashboardService {
         List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
         List<Contact> contacts = filterContacts(accounts, tier);
 
+        // Every step is counted from saved data:
+        // contacted = a follow-up has a logged contact date; interviewed = contact stage; meetings = HOT.
+        Set<UUID> contactedIds = filterFollowUps(contacts).stream()
+                .filter(f -> f.getContact() != null && f.getLastContactedDate() != null)
+                .map(f -> f.getContact().getId())
+                .collect(Collectors.toSet());
         long toContact = contacts.size();
-        long connected = Math.min(toContact, Math.round(toContact * 0.72));
-        long messaged = Math.min(connected, Math.round(toContact * 0.44));
+        long contacted = contacts.stream().filter(c -> contactedIds.contains(c.getId())).count();
+        long interviewed = contacts.stream().filter(c -> "INTERVIEWED".equalsIgnoreCase(c.getStage())).count();
         long meetings = contacts.stream()
                 .filter(c -> c.getRelationshipStatus() == RelationshipStatus.HOT)
                 .count();
 
         return List.of(
-                new FunnelStageResponse("TO_CONTACT", "To contact", toContact, 100),
-                new FunnelStageResponse("CONNECTED", "Connected", connected, toContact > 0 ? (int) Math.round((double) connected / toContact * 100) : 0),
-                new FunnelStageResponse("MESSAGED", "Messaged", messaged, toContact > 0 ? (int) Math.round((double) messaged / toContact * 100) : 0),
-                new FunnelStageResponse("MEETINGS", "Meetings", meetings, toContact > 0 ? (int) Math.round((double) meetings / toContact * 100) : 0)
+                new FunnelStageResponse("TO_CONTACT", "To contact", toContact, toContact > 0 ? 100 : 0),
+                new FunnelStageResponse("CONTACTED", "Contacted", contacted, percentOf(contacted, toContact)),
+                new FunnelStageResponse("INTERVIEWED", "Interviewed", interviewed, percentOf(interviewed, toContact)),
+                new FunnelStageResponse("MEETINGS", "Meetings", meetings, percentOf(meetings, toContact))
         );
+    }
+
+    private static int percentOf(long count, long total) {
+        return total > 0 ? (int) Math.round((double) count / total * 100) : 0;
     }
 
     @Override
@@ -252,7 +262,7 @@ public class DashboardServiceImpl implements DashboardService {
                             a.getName(),
                             a.getCountry() != null ? a.getCountry() : "",
                             a.getTier() != null ? a.getTier().name() : "TIER_2",
-                            a.getDealSide() != null ? a.getDealSide().name() : "BUY_SIDE",
+                            a.getDealSide() != null ? a.getDealSide().name() : null,
                             a.getOwner() != null ? a.getOwner().getId().toString() : "",
                             a.getOwner() != null ? a.getOwner().getName() : "Unassigned",
                             categoryStr,
@@ -321,10 +331,14 @@ public class DashboardServiceImpl implements DashboardService {
         for (Contact c : contacts) {
             List<FollowUp> cFollowUps = contactFollowUpsMap.get(c.getId());
             if (cFollowUps == null || cFollowUps.isEmpty()) {
-                long daysSince = (c.getCreatedDate() != null)
-                        ? Math.max(32, ChronoUnit.DAYS.between(c.getCreatedDate(), today))
-                        : 35;
-                LocalDate lastContactDate = (c.getCreatedDate() != null) ? c.getCreatedDate() : today.minusDays(daysSince);
+                // Never contacted: count the real days since the contact was added.
+                LocalDate added = c.getCreatedDate() != null ? c.getCreatedDate()
+                        : (c.getCreatedAt() != null ? LocalDate.ofInstant(c.getCreatedAt(), java.time.ZoneId.systemDefault()) : null);
+                if (added == null) {
+                    continue;
+                }
+                long daysSince = Math.max(0, ChronoUnit.DAYS.between(added, today));
+                LocalDate lastContactDate = added;
 
                 staleList.add(new StaleContactResponse(
                         c.getId().toString(),

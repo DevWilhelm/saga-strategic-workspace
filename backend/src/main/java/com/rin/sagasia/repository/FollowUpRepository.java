@@ -24,6 +24,15 @@ public interface FollowUpRepository extends JpaRepository<FollowUp, UUID>, JpaSp
     @Query("select f.contact.id, min(f.dueDate) from FollowUp f where f.contact.id in :contactIds and (f.isDone = false or f.isDone is null) and f.dueDate is not null group by f.contact.id")
     List<Object[]> findNextDueDateByContactIds(@Param("contactIds") Collection<UUID> contactIds);
 
+    // One row per contact for a page of contacts:
+    // [contactId, next open due date, follow-up count, latest logged contact date].
+    @Query("select f.contact.id, "
+            + "min(case when (f.isDone = false or f.isDone is null) then f.dueDate end), "
+            + "count(f), "
+            + "max(f.lastContactedDate) "
+            + "from FollowUp f where f.contact.id in :contactIds group by f.contact.id")
+    List<Object[]> summarizeByContactIds(@Param("contactIds") Collection<UUID> contactIds);
+
     // Badge counts in one query: [done, overdue, today, week, upcoming(dated), openTotal].
     @Query("select "
             + "sum(case when f.isDone = true then 1 else 0 end), "
@@ -53,5 +62,7 @@ public interface FollowUpRepository extends JpaRepository<FollowUp, UUID>, JpaSp
     Page<FollowUp> findByOwnerId(UUID ownerId, Pageable pageable);
     List<FollowUp> findByContactCompanyIdOrderByDueDateAsc(UUID companyId);
     long countByContactIdAndIsDoneFalse(UUID contactId);
+    long countByContactId(UUID contactId);
+    long countByOwnerId(UUID ownerId);
 }
 

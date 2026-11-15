@@ -186,8 +186,8 @@ class DashboardControllerIntegrationTests {
                 .andExpect(jsonPath("$", hasSize(4)))
                 .andExpect(jsonPath("$[0].stage", is("TO_CONTACT")))
                 .andExpect(jsonPath("$[0].count", is(2)))
-                .andExpect(jsonPath("$[1].stage", is("CONNECTED")))
-                .andExpect(jsonPath("$[2].stage", is("MESSAGED")))
+                .andExpect(jsonPath("$[1].stage", is("CONTACTED")))
+                .andExpect(jsonPath("$[2].stage", is("INTERVIEWED")))
                 .andExpect(jsonPath("$[3].stage", is("MEETINGS")))
                 .andExpect(jsonPath("$[3].count", is(1)));
     }

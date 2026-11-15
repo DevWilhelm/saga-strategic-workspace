@@ -5,6 +5,8 @@ import com.rin.sagasia.enums.RelationshipStatus;
 import com.rin.sagasia.enums.Tier;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.UUID;
@@ -73,8 +75,50 @@ public record UpdateContactRequest(
         UUID updatedBy,
 
         @Schema(description = "Updated date", example = "2026-10-24")
-        LocalDate updatedDate
+        LocalDate updatedDate,
+
+        @Schema(description = "Outreach stage; left unchanged when omitted", example = "INTERVIEWED", allowableValues = {"PRELIMINARY", "INTERVIEWED"})
+        @Pattern(regexp = "(?i)PRELIMINARY|INTERVIEWED", message = "Stage must be PRELIMINARY or INTERVIEWED")
+        String stage,
+
+        @Schema(description = "Country where the contact is based", example = "Thailand")
+        @Size(max = 100, message = "Country must be 100 characters or fewer")
+        String country,
+
+        @Schema(description = "Division or department", example = "Corporate Strategy & M&A")
+        @Size(max = 150, message = "Department must be 150 characters or fewer")
+        String department,
+
+        @Schema(description = "Interview date", example = "2026-10-24")
+        LocalDate interviewDate
 ) {
+    /** The shape before stage, country, department and interview date were stored. */
+    public UpdateContactRequest(
+            String name,
+            UUID companyId,
+            String targetRole,
+            String personaCategory,
+            String roleKeyword,
+            Tier tier,
+            String linkedinSearchName,
+            String linkedinProfileUrl,
+            String email,
+            String phone,
+            String phoneNo,
+            String targetAngle,
+            ContactStatus status,
+            String nextStep,
+            UUID ownerId,
+            String note,
+            RelationshipStatus relationshipStatus,
+            Boolean isClosed,
+            String remark,
+            UUID updatedBy,
+            LocalDate updatedDate
+    ) {
+        this(name, companyId, targetRole, personaCategory, roleKeyword, tier, linkedinSearchName, linkedinProfileUrl, email, phone, phoneNo, targetAngle, status, nextStep, ownerId, note, relationshipStatus, isClosed, remark, updatedBy, updatedDate, null, null, null, null);
+    }
+
     public UpdateContactRequest(
             String name,
             UUID companyId,
@@ -97,7 +141,7 @@ public record UpdateContactRequest(
             UUID updatedBy,
             LocalDate updatedDate
     ) {
-        this(name, companyId, targetRole, personaCategory, roleKeyword, tier, linkedinSearchName, linkedinProfileUrl, email, phoneNo, phoneNo, targetAngle, status, nextStep, ownerId, note, relationshipStatus, isClosed, remark, updatedBy, updatedDate);
+        this(name, companyId, targetRole, personaCategory, roleKeyword, tier, linkedinSearchName, linkedinProfileUrl, email, phoneNo, phoneNo, targetAngle, status, nextStep, ownerId, note, relationshipStatus, isClosed, remark, updatedBy, updatedDate, null, null, null, null);
     }
 
     public String getEffectivePhone() {

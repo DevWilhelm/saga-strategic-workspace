@@ -6,7 +6,7 @@ import jakarta.validation.constraints.Size;
 
 public record ResetPasswordRequest(
         @NotBlank(message = "newPassword is required")
-        @Size(min = 6, message = "Password must be at least 6 characters")
+        @Size(min = 8, message = "Password must be at least 8 characters")
         @Schema(description = "New password for user", example = "Password@123")
         String newPassword
 ) {}

@@ -26,6 +26,7 @@ import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FileRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
+import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.OwnershipPolicy;
 import com.rin.sagasia.security.UserPrincipal;
@@ -62,6 +63,7 @@ public class ContactServiceImpl implements ContactService {
     private final UserRepository userRepository;
     private final FollowUpRepository followUpRepository;
     private final FileRepository fileRepository;
+    private final OpportunityRepository opportunityRepository;
 
     @Override
     @Transactional
@@ -84,12 +86,19 @@ public class ContactServiceImpl implements ContactService {
                 .relationshipStatus(request.relationshipStatus() != null ? request.relationshipStatus() : RelationshipStatus.WARM)
                 .isClosed(request.isClosed() != null ? request.isClosed() : false)
                 .remark(request.remark())
+                .country(trimToNull(request.country()))
+                .department(trimToNull(request.department()))
+                .interviewDate(request.interviewDate())
                 // Audit fields always come from the signed-in user; the request's values are ignored.
                 .createdByUser(actor)
                 .createdDate(LocalDate.now())
                 .updatedByUser(actor)
                 .updatedDate(LocalDate.now())
                 .build();
+        String stage = normalizeStage(request.stage());
+        if (stage != null) {
+            contact.setStage(stage);
+        }
 
         if (request.companyId() != null) {
             Account company = accountRepository.findById(request.companyId())
@@ -246,6 +255,13 @@ public class ContactServiceImpl implements ContactService {
             contact.setIsClosed(request.isClosed());
         }
         contact.setRemark(request.remark());
+        String stage = normalizeStage(request.stage());
+        if (stage != null) {
+            contact.setStage(stage);
+        }
+        contact.setCountry(trimToNull(request.country()));
+        contact.setDepartment(trimToNull(request.department()));
+        contact.setInterviewDate(request.interviewDate());
         contact.setUpdatedDate(LocalDate.now());
         contact.setUpdatedByUser(actor);
 
@@ -265,6 +281,20 @@ public class ContactServiceImpl implements ContactService {
 
     @Override
     @Transactional
+    public ContactResponse setContactClosed(UUID id, boolean closed, UserPrincipal principal) {
+        Contact contact = contactRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + id));
+        User actor = requireActor(principal);
+        OwnershipPolicy.require(OwnershipPolicy.canManage(principal, contact.getOwner()),
+                "You can only close or reopen contacts you or your team own.");
+        contact.setIsClosed(closed);
+        contact.setUpdatedByUser(actor);
+        contact.setUpdatedDate(LocalDate.now());
+        return toContactResponse(contactRepository.save(contact));
+    }
+
+    @Override
+    @Transactional
     public void deleteContact(UUID id, UserPrincipal principal) {
         Contact contact = contactRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Contact not found with id: " + id));
@@ -274,10 +304,21 @@ public class ContactServiceImpl implements ContactService {
                         ? "Members can't delete contacts."
                         : "Admins can only delete their own or their team's contacts.");
 
-        // Guard: block if contact has open (undone) follow-ups
+        // Explicit checks, so the user sees what blocks the delete instead of a database error.
+        long deals = opportunityRepository.countByContactId(id);
+        if (deals > 0) {
+            throw new BusinessConflictException("id", contact.getName() + " is on " + plural(deals, "deal")
+                    + ". Move or delete those deals first, or close the contact instead.");
+        }
         long openFollowUps = followUpRepository.countByContactIdAndIsDoneFalse(id);
         if (openFollowUps > 0) {
-            throw new BusinessConflictException("id", contact.getName() + " has open follow-ups. Complete or delete them first.");
+            throw new BusinessConflictException("id", contact.getName() + " has " + plural(openFollowUps, "open follow-up")
+                    + ". Complete or delete them first.");
+        }
+        long pastFollowUps = followUpRepository.countByContactId(id);
+        if (pastFollowUps > 0) {
+            throw new BusinessConflictException("id", contact.getName() + " has " + plural(pastFollowUps, "completed follow-up")
+                    + " in their history. Close the contact instead, so the history is kept.");
         }
         List<FileEntity> linkedFiles = fileRepository.findByContactId(id);
         for (FileEntity f : linkedFiles) {
@@ -300,6 +341,42 @@ public class ContactServiceImpl implements ContactService {
                 .orElseThrow(() -> new ResourceNotFoundException("Owner (User) not found with id: " + ownerId));
     }
 
+    /** PRELIMINARY or INTERVIEWED in upper case, null when not given; anything else is a field error. */
+    private static String normalizeStage(String stage) {
+        if (stage == null || stage.isBlank()) {
+            return null;
+        }
+        String upper = stage.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!upper.equals("PRELIMINARY") && !upper.equals("INTERVIEWED")) {
+            throw new FieldValidationException("stage", "Stage must be PRELIMINARY or INTERVIEWED");
+        }
+        return upper;
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String plural(long count, String noun) {
+        return count + " " + noun + (count == 1 ? "" : "s");
+    }
+
+    /** A contact's own country, or its company's when it has none. */
+    private static String countryOf(Contact c) {
+        if (c.getCountry() != null && !c.getCountry().isBlank()) {
+            return c.getCountry();
+        }
+        return c.getCompany() != null && c.getCompany().getCountry() != null ? c.getCompany().getCountry() : "";
+    }
+
+    private static String departmentOf(Contact c) {
+        return c.getDepartment() != null ? c.getDepartment() : "";
+    }
+
+    private record FollowUpSummary(LocalDate nextDue, long count, LocalDate lastContacted) {
+        static final FollowUpSummary NONE = new FollowUpSummary(null, 0, null);
+    }
+
     private ContactResponse toContactResponse(Contact contact) {
         return toContactResponses(List.of(contact)).get(0);
     }
@@ -309,8 +386,13 @@ public class ContactServiceImpl implements ContactService {
         if (contacts.isEmpty()) {
             return List.of();
         }
-        Map<UUID, LocalDate> nextDue = nextDueDates(contacts.stream().map(Contact::getId).toList());
-        return contacts.stream().map(c -> toContactResponse(c, nextDue.get(c.getId()))).toList();
+        Map<UUID, FollowUpSummary> summaries = new HashMap<>();
+        for (Object[] row : followUpRepository.summarizeByContactIds(contacts.stream().map(Contact::getId).toList())) {
+            summaries.put((UUID) row[0], new FollowUpSummary((LocalDate) row[1], ((Number) row[2]).longValue(), (LocalDate) row[3]));
+        }
+        return contacts.stream()
+                .map(c -> toContactResponse(c, summaries.getOrDefault(c.getId(), FollowUpSummary.NONE)))
+                .toList();
     }
 
     /** contactId -> earliest due date among that contact's open follow-ups. */
@@ -325,7 +407,8 @@ public class ContactServiceImpl implements ContactService {
         return result;
     }
 
-    private ContactResponse toContactResponse(Contact contact, LocalDate nextFollowUpDate) {
+    private ContactResponse toContactResponse(Contact contact, FollowUpSummary followUps) {
+        User owner = contact.getOwner();
 
         return new ContactResponse(
                 contact.getId(),
@@ -358,7 +441,15 @@ public class ContactServiceImpl implements ContactService {
                 contact.getUpdatedDate(),
                 contact.getCreatedAt(),
                 contact.getUpdatedAt(),
-                nextFollowUpDate
+                followUps.nextDue(),
+                contact.getStage(),
+                contact.getCountry(),
+                contact.getDepartment(),
+                contact.getInterviewDate(),
+                owner != null ? owner.getCode() : null,
+                owner != null ? owner.getManagerId() : null,
+                followUps.count(),
+                followUps.lastContacted()
         );
     }
 
@@ -448,30 +539,7 @@ public class ContactServiceImpl implements ContactService {
             seenBatchNameAndCompany.add(nameAndComp);
 
             if (isCommit) {
-                CreateContactRequest req = new CreateContactRequest(
-                        row.name().trim(),
-                        row.companyId(),
-                        row.targetRole(),
-                        row.personaCategory(),
-                        row.roleKeyword(),
-                        row.tier() != null ? row.tier() : Tier.TIER_2,
-                        row.linkedinSearchName(),
-                        row.linkedinProfileUrl(),
-                        row.email(),
-                        row.getEffectivePhone(),
-                        row.targetAngle(),
-                        row.status() != null ? row.status() : ContactStatus.ACTIVE,
-                        row.nextStep(),
-                        effectiveOwnerId,
-                        row.note(),
-                        row.relationshipStatus() != null ? row.relationshipStatus() : RelationshipStatus.WARM,
-                        row.isClosed() != null ? row.isClosed() : false,
-                        row.remark(),
-                        principal != null ? principal.getId() : null,
-                        LocalDate.now(),
-                        principal != null ? principal.getId() : null,
-                        LocalDate.now()
-                );
+                CreateContactRequest req = row.withOwnerId(effectiveOwnerId);
                 try {
                     createContact(req, principal);
                     createdCount++;
@@ -552,8 +620,8 @@ public class ContactServiceImpl implements ContactService {
                 sb.append(escapeCsv(c.getName())).append(",");
                 sb.append(escapeCsv(c.getCompany() != null ? c.getCompany().getName() : "")).append(",");
                 sb.append(escapeCsv(c.getStage())).append(",");
-                sb.append(escapeCsv(c.getCompany() != null ? c.getCompany().getCountry() : "")).append(",");
-                sb.append(escapeCsv(c.getPersonaCategory() != null ? c.getPersonaCategory() : (c.getTargetRole() != null ? c.getTargetRole() : ""))).append(",");
+                sb.append(escapeCsv(countryOf(c))).append(",");
+                sb.append(escapeCsv(departmentOf(c))).append(",");
                 sb.append(escapeCsv(c.getTargetRole())).append(",");
                 sb.append(escapeCsv(c.getPersonaCategory())).append(",");
                 sb.append(escapeCsv(c.getRoleKeyword())).append(",");
@@ -590,8 +658,8 @@ public class ContactServiceImpl implements ContactService {
                     c.getName() != null ? c.getName() : "",
                     c.getCompany() != null && c.getCompany().getName() != null ? c.getCompany().getName() : "",
                     c.getStage() != null ? c.getStage() : "",
-                    c.getCompany() != null && c.getCompany().getCountry() != null ? c.getCompany().getCountry() : "",
-                    c.getPersonaCategory() != null ? c.getPersonaCategory() : (c.getTargetRole() != null ? c.getTargetRole() : ""),
+                    countryOf(c),
+                    departmentOf(c),
                     c.getTargetRole() != null ? c.getTargetRole() : "",
                     c.getPersonaCategory() != null ? c.getPersonaCategory() : "",
                     c.getRoleKeyword() != null ? c.getRoleKeyword() : "",
@@ -685,6 +753,7 @@ public class ContactServiceImpl implements ContactService {
             String closedStr = getFieldVal(row, colIndexMap, "closed", "isclosed", "archived");
             String note = getFieldVal(row, colIndexMap, "note", "notes", "profilenote");
             String remark = getFieldVal(row, colIndexMap, "remark", "remarks", "internalremarks");
+            String interviewDateStr = getFieldVal(row, colIndexMap, "interviewdate", "dateinterviewed", "interviewed");
 
             UUID companyId = compName != null ? companyMap.get(compName.toLowerCase()) : null;
             UUID ownerId = ownerStr != null ? userMap.get(ownerStr.toLowerCase()) : null;
@@ -693,6 +762,7 @@ public class ContactServiceImpl implements ContactService {
             ContactStatus status = parseContactStatus(statusStr);
             RelationshipStatus relationshipStatus = parseRelationshipStatus(relStatusStr);
             Boolean isClosed = parseBoolean(closedStr);
+            LocalDate interviewDate = parseDate(interviewDateStr);
 
             contacts.add(new CreateContactRequest(
                     name,
@@ -705,6 +775,7 @@ public class ContactServiceImpl implements ContactService {
                     linkedinProfileUrl,
                     email,
                     phoneNo,
+                    phoneNo,
                     targetAngle,
                     status,
                     nextStep,
@@ -716,7 +787,11 @@ public class ContactServiceImpl implements ContactService {
                     principal != null ? principal.getId() : null,
                     LocalDate.now(),
                     principal != null ? principal.getId() : null,
-                    LocalDate.now()
+                    LocalDate.now(),
+                    stage,
+                    country,
+                    department,
+                    interviewDate
             ));
         }
 
@@ -759,6 +834,22 @@ public class ContactServiceImpl implements ContactService {
         if (lower.contains("hot")) return RelationshipStatus.HOT;
         if (lower.contains("cold")) return RelationshipStatus.COLD;
         return RelationshipStatus.WARM;
+    }
+
+    /** ISO dates (2026-10-24) or day/month/year (24/10/2026); anything else is left empty. */
+    private static LocalDate parseDate(String s) {
+        if (s == null || s.isBlank()) return null;
+        String v = s.trim();
+        try {
+            return LocalDate.parse(v.length() > 10 ? v.substring(0, 10) : v);
+        } catch (java.time.format.DateTimeParseException ignored) {
+            // fall through
+        }
+        try {
+            return LocalDate.parse(v, java.time.format.DateTimeFormatter.ofPattern("d/M/uuuu"));
+        } catch (java.time.format.DateTimeParseException ignored) {
+            return null;
+        }
     }
 
     private static Boolean parseBoolean(String s) {

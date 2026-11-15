@@ -34,6 +34,16 @@ public class AppProperties {
     public static class Security {
         private final Token token = new Token();
         private final Seed seed = new Seed();
+        private final Login login = new Login();
+    }
+
+    /** Failed-login throttling: after this many failures in the window, further attempts get 429. */
+    @Getter
+    @Setter
+    public static class Login {
+        private int maxFailuresPerAccount = 5;
+        private int maxFailuresPerIp = 50;
+        private long windowMinutes = 15;
     }
 
     @Getter

@@ -9,6 +9,7 @@ import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.UserStatus;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.BearerTokenService;
+import com.rin.sagasia.security.LoginAttemptService;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AuthService;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -27,11 +29,26 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final BearerTokenService bearerTokenService;
     private final UserRepository userRepository;
+    private final LoginAttemptService loginAttemptService;
 
     @Override
     public LoginResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.identifier(), request.password()));
+        return login(request, null);
+    }
+
+    @Override
+    public LoginResponse login(LoginRequest request, String clientIp) {
+        String identifier = request.identifier() != null ? request.identifier().trim() : "";
+        loginAttemptService.checkAllowed(identifier, clientIp);
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(identifier, request.password()));
+        } catch (AuthenticationException ex) {
+            loginAttemptService.recordFailure(identifier, clientIp);
+            throw ex;
+        }
+        loginAttemptService.recordSuccess(identifier);
 
         UserPrincipal userPrincipal = (UserPrincipal) authentication.getPrincipal();
         String accessToken = bearerTokenService.generateAccessToken(userPrincipal);

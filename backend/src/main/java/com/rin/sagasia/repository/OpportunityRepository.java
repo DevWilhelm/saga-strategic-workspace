@@ -23,6 +23,8 @@ public interface OpportunityRepository extends JpaRepository<Opportunity, UUID>,
     List<Opportunity> findByAccountIdOrderByExpectedCloseDateAsc(UUID accountId);
     long countByAccountId(UUID accountId);
     List<Opportunity> findByContactId(UUID contactId);
+    long countByContactId(UUID contactId);
+    long countByOwnerId(UUID ownerId);
     boolean existsByAccountIdAndBusinessLineIdAndStageIn(UUID accountId, UUID businessLineId, Collection<OpportunityStage> stages);
     boolean existsByAccountIdAndServiceIdAndStageIn(UUID accountId, UUID serviceId, Collection<OpportunityStage> stages);
     boolean existsByAccountIdAndPipelineAndStageIn(UUID accountId, PipelineKind pipeline, Collection<OpportunityStage> stages);

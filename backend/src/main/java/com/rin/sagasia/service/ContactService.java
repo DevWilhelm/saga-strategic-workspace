@@ -41,6 +41,7 @@ public interface ContactService {
     ContactResponse getContactById(UUID id);
     ContactResponse updateContact(UUID id, UpdateContactRequest request, UserPrincipal principal);
     void deleteContact(UUID id, UserPrincipal principal);
+    ContactResponse setContactClosed(UUID id, boolean closed, UserPrincipal principal);
     ContactImportResponse importContacts(ContactImportPayload payload, UserPrincipal principal);
     ContactImportResponse importContactsFile(MultipartFile file, String mode, String duplicatePolicy, UserPrincipal principal);
     byte[] exportContacts(

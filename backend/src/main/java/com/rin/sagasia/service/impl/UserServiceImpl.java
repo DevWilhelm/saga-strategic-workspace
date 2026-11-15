@@ -8,13 +8,18 @@ import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.Role;
 import com.rin.sagasia.enums.UserStatus;
 import com.rin.sagasia.exception.BusinessConflictException;
+import com.rin.sagasia.exception.FieldValidationException;
 import com.rin.sagasia.exception.ResourceNotFoundException;
 import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.ContactRepository;
+import com.rin.sagasia.repository.FileRepository;
+import com.rin.sagasia.repository.FollowUpRepository;
+import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.repository.UserRepository;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -34,13 +40,17 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final AccountRepository accountRepository;
     private final ContactRepository contactRepository;
+    private final OpportunityRepository opportunityRepository;
+    private final FollowUpRepository followUpRepository;
+    private final FileRepository fileRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
     public UserResponse createUser(CreateUserRequest request, UserPrincipal actor) {
-        if (userRepository.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Email already in use: " + request.email());
+        // Emails are unique whatever their letter case, since sign-in ignores case.
+        if (userRepository.existsByEmailIgnoreCase(request.email().trim())) {
+            throw new FieldValidationException("email", "Email already in use: " + request.email().trim());
         }
 
         // New users are Members unless a Super Admin says otherwise.
@@ -209,8 +219,8 @@ public class UserServiceImpl implements UserService {
         }
         if (request.email() != null && !request.email().isBlank()) {
             String newEmail = request.email().trim();
-            if (!newEmail.equalsIgnoreCase(user.getEmail()) && userRepository.existsByEmail(newEmail)) {
-                throw new BusinessConflictException("Email already in use: " + newEmail);
+            if (userRepository.existsByEmailIgnoreCaseAndIdNot(newEmail, user.getId())) {
+                throw new FieldValidationException("email", "Email already in use: " + newEmail);
             }
             user.setEmail(newEmail);
         }
@@ -256,7 +266,37 @@ public class UserServiceImpl implements UserService {
             throw new BusinessConflictException("The Super Admin account cannot be deleted.");
         }
         assertCanManage(actor, user);
-        userRepository.delete(user);
+
+        // Explicit checks, so the reason is shown instead of a database error.
+        List<String> blockers = new ArrayList<>();
+        addBlocker(blockers, accountRepository.countByOwnerId(id), "account");
+        addBlocker(blockers, contactRepository.countByOwnerId(id), "contact");
+        addBlocker(blockers, opportunityRepository.countByOwnerId(id), "deal");
+        addBlocker(blockers, followUpRepository.countByOwnerId(id), "follow-up");
+        addBlocker(blockers, fileRepository.countByUserId(id), "uploaded file");
+        if (!blockers.isEmpty()) {
+            throw new BusinessConflictException("id", user.getName() + " still owns " + String.join(", ", blockers)
+                    + ". Reassign them first, or deactivate the user instead.");
+        }
+        long team = userRepository.countByManagerId(id);
+        if (team > 0) {
+            throw new BusinessConflictException("id", user.getName() + " manages " + team + " team member"
+                    + (team == 1 ? "" : "s") + ". Move them to another Admin first, or deactivate the user instead.");
+        }
+        try {
+            userRepository.delete(user);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            // Still referenced as the author of records (created by, updated by, stage history).
+            throw new BusinessConflictException("id", user.getName()
+                    + " is recorded as the author of existing records, so the account can't be deleted. Deactivate the user instead.");
+        }
+    }
+
+    private static void addBlocker(List<String> blockers, long count, String noun) {
+        if (count > 0) {
+            blockers.add(count + " " + noun + (count == 1 ? "" : "s"));
+        }
     }
 
     // ---- Who may manage whom (mirrors the frontend's UserTable and UserForm rules) ----
