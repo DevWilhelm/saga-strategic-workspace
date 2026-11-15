@@ -64,6 +64,7 @@ export interface Contact {
   updatedByName?: string;
   updatedDate: string; // YYYY-MM-DD
   nextFollowUpDate: string | null; // Computed: earliest upcoming follow-up due date
+  nextFollowUpAction?: string | null; // Computed: planned action of that follow-up
   lastContactedDate?: string | null;
   followUpCount?: number;
 }

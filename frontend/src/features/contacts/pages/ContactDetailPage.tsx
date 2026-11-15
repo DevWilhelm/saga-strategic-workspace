@@ -547,7 +547,8 @@ export const ContactDetailPage: React.FC = () => {
                 )}
               </div>
               <p style={{ color: 'var(--text)' }} className="text-sm font-medium mt-1">
-                {contact.nextStep || 'Review strategic outreach status.'}
+                {/* The open follow-up's action goes with its due date; the contact's own next step is the fallback. */}
+                {contact.nextFollowUpAction || contact.nextStep || 'Review strategic outreach status.'}
               </p>
             </div>
           </div>

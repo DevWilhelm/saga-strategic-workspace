@@ -24,6 +24,10 @@ public interface FollowUpRepository extends JpaRepository<FollowUp, UUID>, JpaSp
     @Query("select f.contact.id, min(f.dueDate) from FollowUp f where f.contact.id in :contactIds and (f.isDone = false or f.isDone is null) and f.dueDate is not null group by f.contact.id")
     List<Object[]> findNextDueDateByContactIds(@Param("contactIds") Collection<UUID> contactIds);
 
+    // Open, dated follow-ups for a page of contacts, soonest first; the first one per contact is its next action.
+    @Query("select f from FollowUp f where f.contact.id in :contactIds and (f.isDone = false or f.isDone is null) and f.dueDate is not null order by f.dueDate asc, f.createdAt asc")
+    List<FollowUp> findOpenDatedByContactIds(@Param("contactIds") Collection<UUID> contactIds);
+
     // One row per contact for a page of contacts:
     // [contactId, next open due date, follow-up count, latest logged contact date].
     @Query("select f.contact.id, "

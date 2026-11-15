@@ -126,7 +126,10 @@ public record ContactResponse(
         Long followUpCount,
 
         @Schema(description = "Most recent logged contact date across the contact's follow-ups", example = "2026-04-01")
-        LocalDate lastContactedDate
+        LocalDate lastContactedDate,
+
+        @Schema(description = "Planned action of the next open follow-up (the one due on nextFollowUpDate)", example = "Send pricing sheet")
+        String nextFollowUpAction
 ) {
     public ContactResponse(
             UUID id,
@@ -163,6 +166,6 @@ public record ContactResponse(
                 linkedinSearchName, linkedinProfileUrl, email, phoneNo, phoneNo, targetAngle,
                 status, nextStep, ownerId, ownerName, note, relationshipStatus, isClosed, remark,
                 createdBy, createdByName, createdDate, updatedBy, updatedByName, updatedDate,
-                createdAt, updatedAt, null, null, null, null, null, null, null, null, null);
+                createdAt, updatedAt, null, null, null, null, null, null, null, null, null, null);
     }
 }

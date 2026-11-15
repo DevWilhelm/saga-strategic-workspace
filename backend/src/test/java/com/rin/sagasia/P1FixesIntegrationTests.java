@@ -148,12 +148,15 @@ class P1FixesIntegrationTests {
                 .dueDate(LocalDate.now().plusDays(3)).lastContactedDate(LocalDate.now().minusDays(2)).isDone(false).build());
         followUpRepository.save(FollowUp.builder().contact(contact).owner(userRef(memberId)).action("Email")
                 .dueDate(LocalDate.now().minusDays(10)).lastContactedDate(LocalDate.now().minusDays(9)).isDone(true).build());
+        followUpRepository.save(FollowUp.builder().contact(contact).owner(userRef(memberId)).action("Visit")
+                .dueDate(LocalDate.now().plusDays(7)).isDone(false).build());
 
         JsonNode got = json(send("GET", "/api/contacts/" + contact.getId(), member, null).andExpect(status().isOk()));
-        assertThat(got.get("followUpCount").asLong()).isEqualTo(2);
+        assertThat(got.get("followUpCount").asLong()).isEqualTo(3);
         assertThat(got.get("lastContactedDate").asText()).isEqualTo(LocalDate.now().minusDays(2).toString());
-        // Only open follow-ups count for the next date.
+        // Only open follow-ups count for the next date, and the next action is that same follow-up's.
         assertThat(got.get("nextFollowUpDate").asText()).isEqualTo(LocalDate.now().plusDays(3).toString());
+        assertThat(got.get("nextFollowUpAction").asText()).isEqualTo("Call");
     }
 
     // ---------- close / reopen ----------

@@ -126,7 +126,9 @@ class AuthControllerIntegrationTests {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                // A readable message, not Spring's "Bad credentials".
+                .andExpect(jsonPath("$.message").value("Incorrect email, username or password."));
     }
 
     @Test

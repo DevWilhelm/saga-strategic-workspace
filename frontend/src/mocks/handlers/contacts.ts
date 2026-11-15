@@ -309,6 +309,8 @@ export const contactHandlers = [
       ownerCode: contact.ownerCode || matchedOwner?.code || '—',
       ownerManagerId: contact.ownerManagerId || matchedOwner?.managerId || null,
       nextFollowUpDate: calculateNextFollowUpDate(relatedFollowUps) ?? contact.nextFollowUpDate,
+      // Open follow-ups are sorted first, soonest due first, as the backend picks them.
+      nextFollowUpAction: relatedFollowUps.find((f) => !f.isDone)?.action ?? null,
       followUpCount: relatedFollowUps.filter((f) => !f.isDone).length,
       followUps: relatedFollowUps,
     };

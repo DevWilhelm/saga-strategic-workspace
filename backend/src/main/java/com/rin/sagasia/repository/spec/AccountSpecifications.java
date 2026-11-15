@@ -106,7 +106,9 @@ public final class AccountSpecifications {
                         containsIgnoreCase(cb, root.get("fundInfo"), pattern),
                         containsIgnoreCase(cb, root.get("note"), pattern),
                         containsIgnoreCase(cb, root.get("sourceRef"), pattern),
-                        containsIgnoreCase(cb, root.get("contactMapping").as(String.class), pattern)));
+                        // contact_mapping is a bigint: as() is only a Java type hint and leaves lower(bigint)
+                        // in the SQL, which PostgreSQL rejects. cast() emits a real SQL cast to text.
+                        containsIgnoreCase(cb, root.<Long>get("contactMapping").cast(String.class), pattern)));
             }
 
             if (!isCountQuery(query)) {

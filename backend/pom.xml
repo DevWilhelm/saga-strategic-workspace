@@ -112,11 +112,12 @@
 			</exclusions>
 		</dependency>
 
-		<!-- .env file support -->
+		<!-- .env file support. spring-dotenv 4.x registers itself the Spring Boot 3 way, which Boot 4
+		     ignores, so backend/.env was never read; springboot4-dotenv is the Boot 4 build. -->
 		<dependency>
 			<groupId>me.paulschwarz</groupId>
-			<artifactId>spring-dotenv</artifactId>
-			<version>4.0.0</version>
+			<artifactId>springboot4-dotenv</artifactId>
+			<version>5.1.0</version>
 		</dependency>
 
 		<!-- Lombok -->

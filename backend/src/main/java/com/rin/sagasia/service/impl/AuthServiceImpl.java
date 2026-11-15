@@ -46,7 +46,10 @@ public class AuthServiceImpl implements AuthService {
                     new UsernamePasswordAuthenticationToken(identifier, request.password()));
         } catch (AuthenticationException ex) {
             loginAttemptService.recordFailure(identifier, clientIp);
-            throw ex;
+            // One message for every failure: Spring's own ("Bad credentials", "User is disabled") reads
+            // poorly on the sign-in page, and "disabled" would reveal that an account exists
+            // before the password is checked.
+            throw new BadCredentialsException("Incorrect email, username or password.", ex);
         }
         loginAttemptService.recordSuccess(identifier);
 

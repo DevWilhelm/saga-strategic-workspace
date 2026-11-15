@@ -373,8 +373,8 @@ public class ContactServiceImpl implements ContactService {
         return c.getDepartment() != null ? c.getDepartment() : "";
     }
 
-    private record FollowUpSummary(LocalDate nextDue, long count, LocalDate lastContacted) {
-        static final FollowUpSummary NONE = new FollowUpSummary(null, 0, null);
+    private record FollowUpSummary(LocalDate nextDue, long count, LocalDate lastContacted, String nextAction) {
+        static final FollowUpSummary NONE = new FollowUpSummary(null, 0, null, null);
     }
 
     private ContactResponse toContactResponse(Contact contact) {
@@ -386,9 +386,17 @@ public class ContactServiceImpl implements ContactService {
         if (contacts.isEmpty()) {
             return List.of();
         }
+        List<UUID> ids = contacts.stream().map(Contact::getId).toList();
+        // The next open follow-up's action, so the "next action" text matches the next due date.
+        Map<UUID, String> nextActions = new HashMap<>();
+        for (FollowUp f : followUpRepository.findOpenDatedByContactIds(ids)) {
+            nextActions.putIfAbsent(f.getContact().getId(), f.getAction());
+        }
         Map<UUID, FollowUpSummary> summaries = new HashMap<>();
-        for (Object[] row : followUpRepository.summarizeByContactIds(contacts.stream().map(Contact::getId).toList())) {
-            summaries.put((UUID) row[0], new FollowUpSummary((LocalDate) row[1], ((Number) row[2]).longValue(), (LocalDate) row[3]));
+        for (Object[] row : followUpRepository.summarizeByContactIds(ids)) {
+            UUID contactId = (UUID) row[0];
+            summaries.put(contactId, new FollowUpSummary((LocalDate) row[1], ((Number) row[2]).longValue(),
+                    (LocalDate) row[3], nextActions.get(contactId)));
         }
         return contacts.stream()
                 .map(c -> toContactResponse(c, summaries.getOrDefault(c.getId(), FollowUpSummary.NONE)))
@@ -449,7 +457,8 @@ public class ContactServiceImpl implements ContactService {
                 owner != null ? owner.getCode() : null,
                 owner != null ? owner.getManagerId() : null,
                 followUps.count(),
-                followUps.lastContacted()
+                followUps.lastContacted(),
+                followUps.nextAction()
         );
     }
 
