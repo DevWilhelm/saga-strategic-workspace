@@ -7,6 +7,7 @@ import com.rin.sagasia.entity.Account;
 import com.rin.sagasia.entity.BusinessLine;
 import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FollowUp;
+import com.rin.sagasia.entity.Opportunity;
 import com.rin.sagasia.entity.User;
 import com.rin.sagasia.enums.AccountStatus;
 import com.rin.sagasia.enums.ContactStatus;
@@ -15,7 +16,10 @@ import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.BusinessLineRepository;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
+import com.rin.sagasia.repository.OpportunityRepository;
+import com.rin.sagasia.repository.OpportunityStageHistoryRepository;
 import com.rin.sagasia.repository.UserRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +61,8 @@ class P1FixesIntegrationTests {
     @Autowired private WebApplicationContext context;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
+    @Autowired private OpportunityRepository opportunityRepository;
+    @Autowired private OpportunityStageHistoryRepository stageHistoryRepository;
     @Autowired private AccountRepository accountRepository;
     @Autowired private ContactRepository contactRepository;
     @Autowired private FollowUpRepository followUpRepository;
@@ -79,6 +85,19 @@ class P1FixesIntegrationTests {
         admin = login("p1-adm-" + tag + "@example.com", PASSWORD);
         member = login("p1-mem-" + tag + "@example.com", PASSWORD);
         otherMember = login("p1-oth-" + tag + "@example.com", PASSWORD);
+    }
+
+
+    /** Deals reference contacts, and other test classes wipe all contacts, so remove the deals made here. */
+    @AfterEach
+    void removeDealsCreatedHere() {
+        for (UUID owner : java.util.Arrays.asList(adminId, memberId, otherMemberId)) {
+            if (owner == null) continue;
+            for (Opportunity deal : opportunityRepository.findByOwnerId(owner)) {
+                stageHistoryRepository.deleteAll(stageHistoryRepository.findByOpportunityIdOrderByChangedDateDesc(deal.getId()));
+                opportunityRepository.delete(deal);
+            }
+        }
     }
 
     // ---------- contact fields ----------
