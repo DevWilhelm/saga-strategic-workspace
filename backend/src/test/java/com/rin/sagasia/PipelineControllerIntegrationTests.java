@@ -155,7 +155,7 @@ class PipelineControllerIntegrationTests {
         testAccount = accountRepository.save(Account.builder()
                 .name("Siam Care")
                 .country("Thailand")
-                .businessLine("Healthcare")
+                .businessLine("Financial / M&A")
                 .category(testCategory)
                 .owner(adminUser)
                 .status(AccountStatus.ACTIVE)

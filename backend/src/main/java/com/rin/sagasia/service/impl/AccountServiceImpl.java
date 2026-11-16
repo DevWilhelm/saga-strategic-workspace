@@ -194,9 +194,11 @@ public class AccountServiceImpl implements AccountService {
                 .toList();
         if (businessLines.isEmpty()) {
             businessLines = List.of(
-                    "Healthcare",
-                    "Financial Advisory",
-                    "Networking & Partnerships"
+                    "Strategy & Growth",
+                    "Financial / M&A",
+                    "Digital Transformation",
+                    "Operational Transformation",
+                    "Customized Services"
             );
         }
 

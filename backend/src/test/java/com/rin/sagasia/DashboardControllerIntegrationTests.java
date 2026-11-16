@@ -33,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @DirtiesContext
 class DashboardControllerIntegrationTests {
 
+    private static final String INACTIVE_SERVICE = "Retired Test Service";
+
     @Autowired
     private WebApplicationContext webApplicationContext;
 
@@ -107,13 +109,21 @@ class DashboardControllerIntegrationTests {
                 .description("Hospital groups")
                 .status(CommonStatus.ACTIVE)
                 .build());
-        BusinessLine healthcare = businessLineRepository.findByNameIgnoreCase("Healthcare").orElseThrow();
+        BusinessLine financialMa = businessLineRepository.findByNameIgnoreCase("Financial / M&A").orElseThrow();
+        // Every seeded service is active; add an inactive one to check it is left out.
+        if (businessLineRepository.findByNameIgnoreCase(INACTIVE_SERVICE).isEmpty()) {
+            businessLineRepository.save(BusinessLine.builder()
+                    .name(INACTIVE_SERVICE)
+                    .status(CommonStatus.INACTIVE)
+                    .hasDealSide(false)
+                    .build());
+        }
 
         testAccount = accountRepository.save(Account.builder()
                 .name("Kyoto Biopharma")
                 .country("Japan")
-                .businessLine("Healthcare")
-                .businessLineEntity(healthcare)
+                .businessLine("Financial / M&A")
+                .businessLineEntity(financialMa)
                 .category(testCategory)
                 .tier(Tier.TIER_1)
                 .dealSide(DealSide.BUY_SIDE)
@@ -248,10 +258,10 @@ class DashboardControllerIntegrationTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.businessLines[0]", is("All services")))
-                .andExpect(jsonPath("$.businessLines", hasItem("Healthcare")))
+                .andExpect(jsonPath("$.businessLines", hasItem("Financial / M&A")))
                 // Categories are not services; inactive services are left out.
                 .andExpect(jsonPath("$.businessLines", not(hasItem("Regional Hospital Group"))))
-                .andExpect(jsonPath("$.businessLines", not(hasItem("Infrastructure & Real Assets"))))
+                .andExpect(jsonPath("$.businessLines", not(hasItem(INACTIVE_SERVICE))))
                 .andExpect(jsonPath("$.countries", hasItem("Japan")))
                 .andExpect(jsonPath("$.tiers", hasSize(3)))
                 .andExpect(jsonPath("$.dealSides", hasSize(2)));
@@ -273,15 +283,15 @@ class DashboardControllerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
                 // One bar per active service, counted by service; categories never appear.
-                .andExpect(jsonPath("$[?(@.category == 'Healthcare')].count", contains(1)))
-                .andExpect(jsonPath("$[?(@.category == 'Financial Advisory')].count", contains(0)))
+                .andExpect(jsonPath("$[?(@.category == 'Financial / M&A')].count", contains(1)))
+                .andExpect(jsonPath("$[?(@.category == 'Strategy & Growth')].count", contains(0)))
                 .andExpect(jsonPath("$[?(@.category == 'Regional Hospital Group')]", empty()))
-                .andExpect(jsonPath("$[?(@.category == 'Infrastructure & Real Assets')]", empty()));
+                .andExpect(jsonPath("$[?(@.category == '" + INACTIVE_SERVICE + "')]", empty()));
     }
 
     @Test
     void testServiceFilterMatchesTheServiceNotTheCategory() throws Exception {
-        mockMvc.perform(get("/api/dashboard/kpis").param("businessLine", "Healthcare")
+        mockMvc.perform(get("/api/dashboard/kpis").param("businessLine", "Financial / M&A")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalAccounts", is(1)));

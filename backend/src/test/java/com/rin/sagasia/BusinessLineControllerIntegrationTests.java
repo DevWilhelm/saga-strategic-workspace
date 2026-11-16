@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -124,19 +125,22 @@ class BusinessLineControllerIntegrationTests {
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(10));
 
-        // Search q=Health
+        // Search q=Digital
         mockMvc.perform(get("/api/business-lines")
                         .header("Authorization", adminToken)
-                        .param("q", "Health"))
+                        .param("q", "Digital"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].name", is("Healthcare")));
+                .andExpect(jsonPath("$.content[*].name", hasItem("Digital Transformation")))
+                .andExpect(jsonPath("$.content[*].name", not(hasItem("Strategy & Growth"))));
 
-        // Filter status=INACTIVE
+        // Filter status=INACTIVE (every seeded service is active, so add an inactive one)
+        inactiveService();
         mockMvc.perform(get("/api/business-lines")
                         .header("Authorization", adminToken)
                         .param("status", "INACTIVE"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content[0].name", is("Infrastructure & Real Assets")));
+                .andExpect(jsonPath("$.content[*].name", hasItem(INACTIVE_SERVICE)))
+                .andExpect(jsonPath("$.content", everyItem(hasEntry("status", "INACTIVE"))));
 
         // Filter hasDealSide=true
         mockMvc.perform(get("/api/business-lines")
@@ -155,24 +159,43 @@ class BusinessLineControllerIntegrationTests {
 
     @Test
     void shouldAllowMemberToGetActiveOptions() throws Exception {
+        inactiveService();
         mockMvc.perform(get("/api/business-lines/options")
                         .header("Authorization", memberToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
-                .andExpect(jsonPath("$", hasItem(hasEntry("name", "Healthcare"))))
-                .andExpect(jsonPath("$", not(hasItem(hasEntry("name", "Infrastructure & Real Assets")))));
+                .andExpect(jsonPath("$", hasItem(hasEntry("name", "Strategy & Growth"))))
+                .andExpect(jsonPath("$", not(hasItem(hasEntry("name", INACTIVE_SERVICE)))));
+    }
+
+    @Test
+    void shouldSeedTheClientServices() {
+        // The client's services, as on sagasiaconsulting.com/services.
+        for (String name : List.of("Strategy & Growth", "Financial / M&A", "Digital Transformation",
+                "Operational Transformation", "Customized Services")) {
+            BusinessLine service = businessLineRepository.findByNameIgnoreCase(name)
+                    .orElseThrow(() -> new AssertionError("Service not seeded: " + name));
+            assertEquals(CommonStatus.ACTIVE, service.getStatus(), name);
+        }
+        // Financial / M&A is the one service on the FA pipeline, and it has a deal side.
+        BusinessLine fa = businessLineRepository.findByNameIgnoreCase("Financial / M&A").orElseThrow();
+        assertEquals(Boolean.TRUE, fa.getHasDealSide());
+        assertEquals(List.of(fa.getId()), businessLineRepository.findAll().stream()
+                .filter(b -> Boolean.TRUE.equals(b.getUsesFaPipeline()))
+                .map(BusinessLine::getId)
+                .toList());
     }
 
     @Test
     void shouldGetBusinessLineById() throws Exception {
-        BusinessLine healthcare = businessLineRepository.findByNameIgnoreCase("Healthcare")
+        BusinessLine financialMa = businessLineRepository.findByNameIgnoreCase("Financial / M&A")
                 .orElseThrow();
 
-        mockMvc.perform(get("/api/business-lines/" + healthcare.getId())
+        mockMvc.perform(get("/api/business-lines/" + financialMa.getId())
                         .header("Authorization", adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(healthcare.getId().toString()))
-                .andExpect(jsonPath("$.name").value("Healthcare"))
+                .andExpect(jsonPath("$.id").value(financialMa.getId().toString()))
+                .andExpect(jsonPath("$.name").value("Financial / M&A"))
                 .andExpect(jsonPath("$.hasDealSide").value(true))
                 .andExpect(jsonPath("$.accountCount").isNumber());
     }
@@ -208,7 +231,7 @@ class BusinessLineControllerIntegrationTests {
     @Test
     void shouldRejectDuplicateBusinessLineNameWith409() throws Exception {
         CreateBusinessLineRequest request = new CreateBusinessLineRequest(
-                "HEALTHCARE", // case-insensitive duplicate
+                "STRATEGY & GROWTH", // case-insensitive duplicate of a seeded service
                 "Duplicate description",
                 CommonStatus.ACTIVE,
                 false
@@ -332,10 +355,10 @@ class BusinessLineControllerIntegrationTests {
 
     @Test
     void shouldEnforceDealSideRuleOnAccountCreation() throws Exception {
-        // Healthcare has hasDealSide == true -> dealSide is required
+        // Financial / M&A has hasDealSide == true -> dealSide is required
         CreateAccountRequest missingDealSideReq = new CreateAccountRequest(
-                "Health Account Invalid",
-                "Healthcare",
+                "Deal Account Invalid",
+                "Financial / M&A",
                 "Thailand",
                 null,
                 null,
@@ -363,10 +386,10 @@ class BusinessLineControllerIntegrationTests {
                 .andExpect(jsonPath("$.errors[0].field").value("dealSide"))
                 .andExpect(jsonPath("$.errors[0].message", containsString("Deal side is required")));
 
-        // Financial Advisory has hasDealSide == false -> dealSide must be null
+        // Strategy & Growth has hasDealSide == false -> dealSide must be null
         CreateAccountRequest prohibitedDealSideReq = new CreateAccountRequest(
-                "Finance Account Invalid",
-                "Financial Advisory",
+                "Strategy Account Invalid",
+                "Strategy & Growth",
                 "Thailand",
                 null,
                 null,
@@ -393,5 +416,19 @@ class BusinessLineControllerIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[0].field").value("dealSide"))
                 .andExpect(jsonPath("$.errors[0].message", containsString("Deal side is not allowed")));
+    }
+
+    private static final String INACTIVE_SERVICE = "Archived Test Service";
+
+    /** Every seeded service is active; the status tests need an inactive one. */
+    private void inactiveService() {
+        if (businessLineRepository.findByNameIgnoreCase(INACTIVE_SERVICE).isEmpty()) {
+            businessLineRepository.save(BusinessLine.builder()
+                    .name(INACTIVE_SERVICE)
+                    .description("A retired service, for the status filter tests.")
+                    .status(CommonStatus.INACTIVE)
+                    .hasDealSide(false)
+                    .build());
+        }
     }
 }

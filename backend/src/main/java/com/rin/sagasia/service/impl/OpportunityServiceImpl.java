@@ -324,7 +324,6 @@ public class OpportunityServiceImpl implements OpportunityService {
 
             businessLine = businessLineRepository.findByUsesFaPipelineTrue()
                     .or(() -> businessLineRepository.findByNameIgnoreCase("Financial / M&A"))
-                    .or(() -> businessLineRepository.findByNameIgnoreCase("Financial Advisory"))
                     .orElseGet(() -> businessLineRepository.findAll().stream().findFirst().orElse(null));
 
             if (!Boolean.TRUE.equals(request.allowDuplicate())) {

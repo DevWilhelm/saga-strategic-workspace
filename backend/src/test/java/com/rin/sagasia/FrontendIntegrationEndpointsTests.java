@@ -149,7 +149,7 @@ class FrontendIntegrationEndpointsTests {
         // Create an account to test sub-resources
         CreateAccountRequest accountRequest = new CreateAccountRequest(
                 "Test Account Lookups Corp",
-                "Healthcare",
+                "Financial / M&A",
                 "Thailand",
                 "https://test.example.com",
                 null,
@@ -331,7 +331,7 @@ class FrontendIntegrationEndpointsTests {
         // Create account without explicit status -> should default to ACTIVE
         CreateAccountRequest accountReq = new CreateAccountRequest(
                 "Frontend Entity Align Corp",
-                "Healthcare",
+                "Financial / M&A",
                 "Singapore",
                 "https://aligncorp.com",
                 null,

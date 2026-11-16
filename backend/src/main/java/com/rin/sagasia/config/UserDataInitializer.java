@@ -57,20 +57,14 @@ public class UserDataInitializer implements CommandLineRunner {
         }
 
         if (businessLineRepository.count() == 0) {
+            // The client's services, as on sagasiaconsulting.com/services (shown as "Services" in the UI).
+            // Only an empty table is seeded: existing databases keep their own list.
             List<BusinessLine> defaultLines = List.of(
                     BusinessLine.builder()
-                            .name("Healthcare")
-                            .description("Healthcare sector, pharmaceutical institutions, clinical providers, and medical technology mandates.")
+                            .name("Strategy & Growth")
+                            .description("Growth strategy, opportunity prioritisation and market planning.")
                             .status(CommonStatus.ACTIVE)
-                            .hasDealSide(true)
-                            .createdByUser(admin)
-                            .updatedByUser(admin)
-                            .build(),
-                    BusinessLine.builder()
-                            .name("Private Equity & Funds")
-                            .description("Private equity firms, venture capital sponsors, LP networks, and special situation investment funds.")
-                            .status(CommonStatus.ACTIVE)
-                            .hasDealSide(true)
+                            .hasDealSide(false)
                             .createdByUser(admin)
                             .updatedByUser(admin)
                             .build(),
@@ -84,40 +78,32 @@ public class UserDataInitializer implements CommandLineRunner {
                             .updatedByUser(admin)
                             .build(),
                     BusinessLine.builder()
-                            .name("Financial Advisory")
-                            .description("Corporate finance, debt capital advisory, transaction structuring, and institutional valuation.")
+                            .name("Digital Transformation")
+                            .description("Digital business models, operations and customer experience.")
                             .status(CommonStatus.ACTIVE)
                             .hasDealSide(false)
                             .createdByUser(admin)
                             .updatedByUser(admin)
                             .build(),
                     BusinessLine.builder()
-                            .name("Networking & Partnerships")
-                            .description("Cross-border syndicate groups, enterprise channel ecosystems, and bilateral business councils.")
+                            .name("Operational Transformation")
+                            .description("Efficient, resilient and scalable operations.")
                             .status(CommonStatus.ACTIVE)
                             .hasDealSide(false)
                             .createdByUser(admin)
                             .updatedByUser(admin)
                             .build(),
                     BusinessLine.builder()
-                            .name("Technology & Digital")
-                            .description("Enterprise software, digital transformation platforms, and technological infrastructure.")
+                            .name("Customized Services")
+                            .description("Competitive, regulatory and market intelligence for high-stakes situations.")
                             .status(CommonStatus.ACTIVE)
-                            .hasDealSide(false)
-                            .createdByUser(admin)
-                            .updatedByUser(admin)
-                            .build(),
-                    BusinessLine.builder()
-                            .name("Infrastructure & Real Assets")
-                            .description("Energy transition, transport corridors, logistics hubs, and core infrastructure development.")
-                            .status(CommonStatus.INACTIVE)
                             .hasDealSide(false)
                             .createdByUser(admin)
                             .updatedByUser(admin)
                             .build()
             );
             businessLineRepository.saveAll(defaultLines);
-            log.info("Default master business lines seeded (count: {})", defaultLines.size());
+            log.info("Default services seeded (count: {})", defaultLines.size());
         } else if (businessLineRepository.findByUsesFaPipelineTrue().isEmpty()) {
             final User creator = admin;
             businessLineRepository.findByNameIgnoreCase("Financial / M&A").ifPresentOrElse(
