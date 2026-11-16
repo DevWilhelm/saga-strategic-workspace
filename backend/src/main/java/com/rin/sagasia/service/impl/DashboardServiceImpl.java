@@ -2,16 +2,17 @@ package com.rin.sagasia.service.impl;
 
 import com.rin.sagasia.dto.dashboard.*;
 import com.rin.sagasia.entity.Account;
-import com.rin.sagasia.entity.Category;
+import com.rin.sagasia.entity.BusinessLine;
 import com.rin.sagasia.entity.Contact;
 import com.rin.sagasia.entity.FollowUp;
 import com.rin.sagasia.entity.User;
+import com.rin.sagasia.enums.CommonStatus;
 import com.rin.sagasia.enums.DealSide;
 import com.rin.sagasia.enums.RelationshipStatus;
 import com.rin.sagasia.enums.Tier;
 import com.rin.sagasia.enums.UserStatus;
 import com.rin.sagasia.repository.AccountRepository;
-import com.rin.sagasia.repository.CategoryRepository;
+import com.rin.sagasia.repository.BusinessLineRepository;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.UserRepository;
@@ -33,7 +34,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final ContactRepository contactRepository;
     private final FollowUpRepository followUpRepository;
     private final UserRepository userRepository;
-    private final CategoryRepository categoryRepository;
+    private final BusinessLineRepository businessLineRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -275,20 +276,10 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public DashboardFilterOptionsResponse getFilterOptions() {
+        // The Service filter: the active services (business lines), never categories.
         Set<String> businessLinesSet = new LinkedHashSet<>();
-        businessLinesSet.add("All lines");
-
-        categoryRepository.findAll().stream()
-                .map(Category::getName)
-                .filter(Objects::nonNull)
-                .sorted()
-                .forEach(businessLinesSet::add);
-
-        accountRepository.findAll().stream()
-                .map(Account::getBusinessLine)
-                .filter(b -> b != null && !b.isBlank())
-                .sorted()
-                .forEach(businessLinesSet::add);
+        businessLinesSet.add(ALL_SERVICES);
+        activeServiceNames().forEach(businessLinesSet::add);
 
         List<OwnerOptionResponse> owners = userRepository.findAll().stream()
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE)
@@ -384,19 +375,19 @@ public class DashboardServiceImpl implements DashboardService {
     public List<CategoryDistributionResponse> getAccountsByCategory(String businessLine, String ownerId, String tier, String dealSide, String country) {
         List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
 
-        Map<String, Long> countMap = new HashMap<>();
-        // Pre-populate with all known categories
-        categoryRepository.findAll().forEach(cat -> countMap.put(cat.getName(), 0L));
+        // "Accounts by Service": one bar per active service, zero included. The response keeps its
+        // "category" field name because the frontend reads it, but each value is a service name.
+        Map<String, Long> countMap = new LinkedHashMap<>();
+        activeServiceNames().forEach(name -> countMap.put(name, 0L));
 
         for (Account a : accounts) {
-            String catName = (a.getCategory() != null)
-                    ? a.getCategory().getName()
-                    : (a.getBusinessLine() != null ? a.getBusinessLine() : "Other");
-            countMap.put(catName, countMap.getOrDefault(catName, 0L) + 1L);
+            String service = serviceName(a);
+            if (service != null && countMap.containsKey(service)) {
+                countMap.merge(service, 1L, Long::sum);
+            }
         }
 
         return countMap.entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
                 .map(e -> new CategoryDistributionResponse(e.getKey(), e.getValue()))
                 .collect(Collectors.toList());
     }
@@ -446,13 +437,39 @@ public class DashboardServiceImpl implements DashboardService {
                 .collect(Collectors.toList());
     }
 
+    /** The Service filter's "everything" value; "ALL" and the old "All lines" still mean the same. */
+    static final String ALL_SERVICES = "All services";
+
+    private static boolean isServiceFilter(String businessLine) {
+        return businessLine != null && !businessLine.isBlank()
+                && !"ALL".equalsIgnoreCase(businessLine.trim())
+                && !ALL_SERVICES.equalsIgnoreCase(businessLine.trim())
+                && !"All lines".equalsIgnoreCase(businessLine.trim());
+    }
+
+    /** An account's service: its business line, or the legacy name column for rows saved before the link. */
+    private static String serviceName(Account a) {
+        if (a.getBusinessLineEntity() != null && a.getBusinessLineEntity().getName() != null) {
+            return a.getBusinessLineEntity().getName();
+        }
+        return a.getBusinessLine() != null && !a.getBusinessLine().isBlank() ? a.getBusinessLine() : null;
+    }
+
+    /** Active services by name, the same list and order as the Services page. */
+    private List<String> activeServiceNames() {
+        return businessLineRepository.findByStatusOrderByNameAsc(CommonStatus.ACTIVE).stream()
+                .map(BusinessLine::getName)
+                .filter(Objects::nonNull)
+                .toList();
+    }
+
     private List<Account> filterAccounts(String businessLine, String ownerId, String tier, String dealSide, String country) {
         return accountRepository.findAll().stream()
                 .filter(a -> {
-                    if (businessLine != null && !businessLine.isBlank() && !"ALL".equalsIgnoreCase(businessLine) && !"All lines".equalsIgnoreCase(businessLine)) {
-                        boolean matchCategory = a.getCategory() != null && a.getCategory().getName().equalsIgnoreCase(businessLine);
-                        boolean matchBusinessLine = a.getBusinessLine() != null && a.getBusinessLine().equalsIgnoreCase(businessLine);
-                        if (!matchCategory && !matchBusinessLine) return false;
+                    if (isServiceFilter(businessLine)) {
+                        // Service only: a category with the same name as a service must not match.
+                        String service = serviceName(a);
+                        if (service == null || !service.equalsIgnoreCase(businessLine.trim())) return false;
                     }
                     if (ownerId != null && !ownerId.isBlank() && !"ALL".equalsIgnoreCase(ownerId)) {
                         if (a.getOwner() == null || !a.getOwner().getId().toString().equalsIgnoreCase(ownerId)) {

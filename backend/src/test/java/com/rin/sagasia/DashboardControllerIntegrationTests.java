@@ -59,6 +59,9 @@ class DashboardControllerIntegrationTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private BusinessLineRepository businessLineRepository;
+
     private String token;
     private User testUser;
     private Category testCategory;
@@ -97,16 +100,20 @@ class DashboardControllerIntegrationTests {
         token = objectMapper.readTree(loginResult.getResponse().getContentAsString())
                 .get("accessToken").asText();
 
+        // The category's name differs from the service's on purpose: the dashboard's Service filter
+        // and "Accounts by Service" chart must use the service (business line), never the category.
         testCategory = categoryRepository.save(Category.builder()
-                .name("Healthcare")
-                .description("Healthcare sector")
+                .name("Regional Hospital Group")
+                .description("Hospital groups")
                 .status(CommonStatus.ACTIVE)
                 .build());
+        BusinessLine healthcare = businessLineRepository.findByNameIgnoreCase("Healthcare").orElseThrow();
 
         testAccount = accountRepository.save(Account.builder()
                 .name("Kyoto Biopharma")
                 .country("Japan")
                 .businessLine("Healthcare")
+                .businessLineEntity(healthcare)
                 .category(testCategory)
                 .tier(Tier.TIER_1)
                 .dealSide(DealSide.BUY_SIDE)
@@ -232,7 +239,7 @@ class DashboardControllerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].name", is("Kyoto Biopharma")))
-                .andExpect(jsonPath("$[0].category", is("Healthcare")));
+                .andExpect(jsonPath("$[0].category", is("Regional Hospital Group")));
     }
 
     @Test
@@ -240,7 +247,11 @@ class DashboardControllerIntegrationTests {
         mockMvc.perform(get("/api/dashboard/filter-options")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.businessLines[0]", is("All services")))
                 .andExpect(jsonPath("$.businessLines", hasItem("Healthcare")))
+                // Categories are not services; inactive services are left out.
+                .andExpect(jsonPath("$.businessLines", not(hasItem("Regional Hospital Group"))))
+                .andExpect(jsonPath("$.businessLines", not(hasItem("Infrastructure & Real Assets"))))
                 .andExpect(jsonPath("$.countries", hasItem("Japan")))
                 .andExpect(jsonPath("$.tiers", hasSize(3)))
                 .andExpect(jsonPath("$.dealSides", hasSize(2)));
@@ -261,8 +272,27 @@ class DashboardControllerIntegrationTests {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(greaterThanOrEqualTo(1))))
-                .andExpect(jsonPath("$[0].category", is("Healthcare")))
-                .andExpect(jsonPath("$[0].count", is(1)));
+                // One bar per active service, counted by service; categories never appear.
+                .andExpect(jsonPath("$[?(@.category == 'Healthcare')].count", contains(1)))
+                .andExpect(jsonPath("$[?(@.category == 'Financial Advisory')].count", contains(0)))
+                .andExpect(jsonPath("$[?(@.category == 'Regional Hospital Group')]", empty()))
+                .andExpect(jsonPath("$[?(@.category == 'Infrastructure & Real Assets')]", empty()));
+    }
+
+    @Test
+    void testServiceFilterMatchesTheServiceNotTheCategory() throws Exception {
+        mockMvc.perform(get("/api/dashboard/kpis").param("businessLine", "Healthcare")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(1)));
+        mockMvc.perform(get("/api/dashboard/kpis").param("businessLine", "Regional Hospital Group")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(0)));
+        mockMvc.perform(get("/api/dashboard/kpis").param("businessLine", "All services")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(1)));
     }
 
     @Test
