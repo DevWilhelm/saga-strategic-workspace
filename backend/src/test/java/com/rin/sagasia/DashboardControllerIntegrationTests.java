@@ -306,6 +306,37 @@ class DashboardControllerIntegrationTests {
     }
 
     @Test
+    void testFilterValuesMatchTheFormatsTheOldInMemoryFilterAccepted() throws Exception {
+        // The account is Financial / M&A, Japan, TIER_1, BUY_SIDE. The filters run in SQL now.
+        String[][] matching = {
+                {"tier", "TIER_1"}, {"tier", "Tier 1"}, {"tier", "ALL"},
+                {"dealSide", "BUY_SIDE"}, {"dealSide", "Buy-Side"}, {"dealSide", "buy side"},
+                {"country", "japan"}, {"businessLine", "financial / m&a"},
+        };
+        for (String[] p : matching) {
+            mockMvc.perform(get("/api/dashboard/kpis").param(p[0], p[1])
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalAccounts", is(1)));
+        }
+        String[][] notMatching = {
+                {"tier", "TIER_2"}, {"tier", "TIER_9"}, {"dealSide", "Sell-Side"},
+                {"country", "Thailand"}, {"ownerId", "not-a-uuid"},
+                {"ownerId", java.util.UUID.randomUUID().toString()},
+        };
+        for (String[] p : notMatching) {
+            mockMvc.perform(get("/api/dashboard/kpis").param(p[0], p[1])
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.totalAccounts", is(0)));
+        }
+        mockMvc.perform(get("/api/dashboard/kpis").param("ownerId", testUser.getId().toString())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalAccounts", is(1)));
+    }
+
+    @Test
     void testGetAccountsPerOwner() throws Exception {
         mockMvc.perform(get("/api/dashboard/accounts-per-owner")
                         .header("Authorization", "Bearer " + token))

@@ -1,30 +1,34 @@
-import React from 'react';
+import React, { lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { DashboardLayout } from './components/layout/DashboardLayout';
-import { AccountListPage } from './features/accounts/pages/AccountListPage';
-import { AccountDetailPage } from './features/accounts/pages/AccountDetailPage';
-import { AccountFormPage } from './features/accounts/pages/AccountFormPage';
-import { BusinessLineListPage } from './features/business-lines/pages/BusinessLineListPage';
 import { PermissionRoute } from './components/common/PermissionRoute';
-import { UserListPage } from './features/users/pages/UserListPage';
-import { UserFormPage } from './features/users/pages/UserFormPage';
-import { ProfilePage } from './features/users/pages/ProfilePage';
-import { ContactListPage } from './features/contacts/pages/ContactListPage';
-import { ContactDetailPage } from './features/contacts/pages/ContactDetailPage';
-import { ContactFormPage } from './features/contacts/pages/ContactFormPage';
-import { NotFoundPage } from './pages/NotFoundPage';
 import { LoginPage } from './features/auth/pages/LoginPage';
-import { DashboardPage } from './features/dashboard/pages/DashboardPage';
 import { FilterProvider } from './features/dashboard/context/FilterContext';
 import { ProtectedRoute } from './features/auth/components/ProtectedRoute';
-import { CategoryListPage } from './features/categories/pages/CategoryListPage';
-import { SubCategoryListPage } from './features/sub-categories/pages/SubCategoryListPage';
-import { ServiceListPage } from './features/services/pages/ServiceListPage';
-import { FollowUpListPage } from './features/follow-ups/pages/FollowUpListPage';
-import { PipelinePage } from './features/pipeline/pages/PipelinePage';
-import { FileListPage } from './features/files/pages/FileListPage';
+
+// Each page is its own chunk, downloaded when first opened, so the first load doesn't carry
+// every page (and libraries such as the chart and spreadsheet code). The login page stays in the
+// main bundle. DashboardLayout shows a placeholder while a page chunk loads.
+const AccountListPage = lazy(() => import('./features/accounts/pages/AccountListPage').then((m) => ({ default: m.AccountListPage })));
+const AccountDetailPage = lazy(() => import('./features/accounts/pages/AccountDetailPage').then((m) => ({ default: m.AccountDetailPage })));
+const AccountFormPage = lazy(() => import('./features/accounts/pages/AccountFormPage').then((m) => ({ default: m.AccountFormPage })));
+const BusinessLineListPage = lazy(() => import('./features/business-lines/pages/BusinessLineListPage').then((m) => ({ default: m.BusinessLineListPage })));
+const UserListPage = lazy(() => import('./features/users/pages/UserListPage').then((m) => ({ default: m.UserListPage })));
+const UserFormPage = lazy(() => import('./features/users/pages/UserFormPage').then((m) => ({ default: m.UserFormPage })));
+const ProfilePage = lazy(() => import('./features/users/pages/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const ContactListPage = lazy(() => import('./features/contacts/pages/ContactListPage').then((m) => ({ default: m.ContactListPage })));
+const ContactDetailPage = lazy(() => import('./features/contacts/pages/ContactDetailPage').then((m) => ({ default: m.ContactDetailPage })));
+const ContactFormPage = lazy(() => import('./features/contacts/pages/ContactFormPage').then((m) => ({ default: m.ContactFormPage })));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
+const DashboardPage = lazy(() => import('./features/dashboard/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const CategoryListPage = lazy(() => import('./features/categories/pages/CategoryListPage').then((m) => ({ default: m.CategoryListPage })));
+const SubCategoryListPage = lazy(() => import('./features/sub-categories/pages/SubCategoryListPage').then((m) => ({ default: m.SubCategoryListPage })));
+const ServiceListPage = lazy(() => import('./features/services/pages/ServiceListPage').then((m) => ({ default: m.ServiceListPage })));
+const FollowUpListPage = lazy(() => import('./features/follow-ups/pages/FollowUpListPage').then((m) => ({ default: m.FollowUpListPage })));
+const PipelinePage = lazy(() => import('./features/pipeline/pages/PipelinePage').then((m) => ({ default: m.PipelinePage })));
+const FileListPage = lazy(() => import('./features/files/pages/FileListPage').then((m) => ({ default: m.FileListPage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -39,5 +39,8 @@ public interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpec
     @Modifying
     @Query("UPDATE Account a SET a.dealSide = NULL WHERE (a.businessLineEntity.id = :id OR (a.businessLineEntity IS NULL AND LOWER(a.businessLine) = LOWER(:name))) AND a.dealSide IS NOT NULL")
     void clearDealSideForBusinessLine(@Param("id") UUID id, @Param("name") String name);
-}
 
+    /** The dashboard's Country filter options, without loading the accounts. */
+    @Query("SELECT DISTINCT a.country FROM Account a WHERE a.country IS NOT NULL")
+    List<String> findDistinctCountries();
+}

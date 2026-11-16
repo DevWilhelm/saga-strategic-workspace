@@ -16,8 +16,11 @@ import com.rin.sagasia.repository.BusinessLineRepository;
 import com.rin.sagasia.repository.ContactRepository;
 import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.UserRepository;
+import com.rin.sagasia.repository.spec.DashboardSpecifications;
 import com.rin.sagasia.service.DashboardService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,11 +42,10 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public DashboardKpisResponse getKpis(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
-        List<FollowUp> followUps = filterFollowUps(contacts);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
+        List<FollowUp> followUps = filterFollowUps(businessLine, ownerId, tier, dealSide, country);
 
-        long totalAccounts = accounts.size();
+        long totalAccounts = accountRepository.count(DashboardSpecifications.accounts(toFilter(businessLine, ownerId, tier, dealSide, country)));
         long peopleNamed = contacts.size();
         long meetings = contacts.stream()
                 .filter(c -> c.getRelationshipStatus() == RelationshipStatus.HOT)
@@ -60,12 +62,11 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<FunnelStageResponse> getOutreachFunnel(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
 
         // Every step is counted from saved data:
         // contacted = a follow-up has a logged contact date; interviewed = contact stage; meetings = HOT.
-        Set<UUID> contactedIds = filterFollowUps(contacts).stream()
+        Set<UUID> contactedIds = filterFollowUps(businessLine, ownerId, tier, dealSide, country).stream()
                 .filter(f -> f.getContact() != null && f.getLastContactedDate() != null)
                 .map(f -> f.getContact().getId())
                 .collect(Collectors.toSet());
@@ -91,9 +92,8 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<DashboardFollowUpResponse> getFollowUps(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
-        List<FollowUp> followUps = filterFollowUps(contacts);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
+        List<FollowUp> followUps = filterFollowUps(businessLine, ownerId, tier, dealSide, country);
         LocalDate today = LocalDate.now();
 
         return followUps.stream()
@@ -136,7 +136,7 @@ public class DashboardServiceImpl implements DashboardService {
     @Transactional(readOnly = true)
     public DashboardChartsResponse getCharts(String businessLine, String ownerId, String tier, String dealSide, String country) {
         List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
 
         long hotCount = contacts.stream().filter(c -> c.getRelationshipStatus() == RelationshipStatus.HOT).count();
         long warmCount = contacts.stream().filter(c -> c.getRelationshipStatus() == RelationshipStatus.WARM).count();
@@ -172,9 +172,8 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<PriorityContactResponse> getPriorityContacts(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
-        List<FollowUp> allFollowUps = filterFollowUps(contacts);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
+        List<FollowUp> allFollowUps = filterFollowUps(businessLine, ownerId, tier, dealSide, country);
         LocalDate today = LocalDate.now();
 
         // Map contact to most urgent follow-up
@@ -236,19 +235,12 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<RecentAccountResponse> getRecentAccounts(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
+        // The 8 most recently updated, sorted and limited in SQL (updated_at is never null).
+        List<Account> accounts = accountRepository.findAll(
+                DashboardSpecifications.accounts(toFilter(businessLine, ownerId, tier, dealSide, country)),
+                PageRequest.of(0, 8, Sort.by(Sort.Direction.DESC, "updatedAt").and(Sort.by("id")))).getContent();
 
         return accounts.stream()
-                .sorted((a, b) -> {
-                    if (a.getUpdatedAt() != null && b.getUpdatedAt() != null) {
-                        return b.getUpdatedAt().compareTo(a.getUpdatedAt());
-                    }
-                    if (a.getUpdatedDate() != null && b.getUpdatedDate() != null) {
-                        return b.getUpdatedDate().compareTo(a.getUpdatedDate());
-                    }
-                    return 0;
-                })
-                .limit(8)
                 .map(a -> {
                     String categoryStr = (a.getCategory() != null)
                             ? a.getCategory().getName()
@@ -290,10 +282,8 @@ public class DashboardServiceImpl implements DashboardService {
         List<String> tiers = List.of("TIER_1", "TIER_2", "TIER_3");
         List<String> dealSides = List.of("BUY_SIDE", "SELL_SIDE");
 
-        List<String> countries = accountRepository.findAll().stream()
-                .map(Account::getCountry)
+        List<String> countries = accountRepository.findDistinctCountries().stream()
                 .filter(c -> c != null && !c.isBlank())
-                .distinct()
                 .sorted()
                 .collect(Collectors.toList());
 
@@ -309,9 +299,8 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<StaleContactResponse> getStaleContacts(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
-        List<FollowUp> allFollowUps = filterFollowUps(contacts);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
+        List<FollowUp> allFollowUps = filterFollowUps(businessLine, ownerId, tier, dealSide, country);
         LocalDate today = LocalDate.now();
 
         Map<UUID, List<FollowUp>> contactFollowUpsMap = allFollowUps.stream()
@@ -396,8 +385,8 @@ public class DashboardServiceImpl implements DashboardService {
     @Transactional(readOnly = true)
     public List<OwnerWorkloadResponse> getAccountsPerOwner(String businessLine, String ownerId, String tier, String dealSide, String country) {
         List<Account> accounts = filterAccounts(businessLine, ownerId, tier, dealSide, country);
-        List<Contact> contacts = filterContacts(accounts, tier);
-        List<FollowUp> followUps = filterFollowUps(contacts);
+        List<Contact> contacts = filterContacts(businessLine, ownerId, tier, dealSide, country);
+        List<FollowUp> followUps = filterFollowUps(businessLine, ownerId, tier, dealSide, country);
         LocalDate today = LocalDate.now();
 
         List<User> ownersInScope;
@@ -464,69 +453,66 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     private List<Account> filterAccounts(String businessLine, String ownerId, String tier, String dealSide, String country) {
-        return accountRepository.findAll().stream()
-                .filter(a -> {
-                    if (isServiceFilter(businessLine)) {
-                        // Service only: a category with the same name as a service must not match.
-                        String service = serviceName(a);
-                        if (service == null || !service.equalsIgnoreCase(businessLine.trim())) return false;
-                    }
-                    if (ownerId != null && !ownerId.isBlank() && !"ALL".equalsIgnoreCase(ownerId)) {
-                        if (a.getOwner() == null || !a.getOwner().getId().toString().equalsIgnoreCase(ownerId)) {
-                            return false;
-                        }
-                    }
-                    if (tier != null && !tier.isBlank() && !"ALL".equalsIgnoreCase(tier)) {
-                        if (a.getTier() == null) return false;
-                        String t = a.getTier().name();
-                        if (!t.equalsIgnoreCase(tier) && !t.replace("_", " ").equalsIgnoreCase(tier)) {
-                            return false;
-                        }
-                    }
-                    if (dealSide != null && !dealSide.isBlank() && !"ALL".equalsIgnoreCase(dealSide)) {
-                        if (a.getDealSide() == null) return false;
-                        String ds = a.getDealSide().name();
-                        if (!ds.equalsIgnoreCase(dealSide) && !ds.replace("_", "-").equalsIgnoreCase(dealSide) && !ds.replace("_", " ").equalsIgnoreCase(dealSide)) {
-                            return false;
-                        }
-                    }
-                    if (country != null && !country.isBlank() && !"ALL".equalsIgnoreCase(country)) {
-                        if (a.getCountry() == null || !a.getCountry().equalsIgnoreCase(country)) {
-                            return false;
-                        }
-                    }
-                    return true;
-                })
-                .collect(Collectors.toList());
+        return accountRepository.findAll(DashboardSpecifications.accounts(toFilter(businessLine, ownerId, tier, dealSide, country)));
     }
 
-    private List<Contact> filterContacts(List<Account> filteredAccounts, String tierParam) {
-        Set<UUID> allowedAccountIds = filteredAccounts.stream()
-                .map(Account::getId)
-                .collect(Collectors.toSet());
-
-        return contactRepository.findAll().stream()
-                .filter(c -> c.getCompany() != null && allowedAccountIds.contains(c.getCompany().getId()))
-                .filter(c -> {
-                    if (tierParam != null && !tierParam.isBlank() && !"ALL".equalsIgnoreCase(tierParam)) {
-                        if (c.getTier() == null) return false;
-                        String t = c.getTier().name();
-                        return t.equalsIgnoreCase(tierParam) || t.replace("_", " ").equalsIgnoreCase(tierParam);
-                    }
-                    return true;
-                })
-                .collect(Collectors.toList());
+    private List<Contact> filterContacts(String businessLine, String ownerId, String tier, String dealSide, String country) {
+        return contactRepository.findAll(DashboardSpecifications.contacts(toFilter(businessLine, ownerId, tier, dealSide, country)));
     }
 
-    private List<FollowUp> filterFollowUps(List<Contact> filteredContacts) {
-        Set<UUID> allowedContactIds = filteredContacts.stream()
-                .map(Contact::getId)
-                .collect(Collectors.toSet());
+    private List<FollowUp> filterFollowUps(String businessLine, String ownerId, String tier, String dealSide, String country) {
+        return followUpRepository.findAll(DashboardSpecifications.openFollowUps(toFilter(businessLine, ownerId, tier, dealSide, country)));
+    }
 
-        return followUpRepository.findAll().stream()
-                .filter(f -> f.getContact() != null && allowedContactIds.contains(f.getContact().getId()))
-                .filter(f -> !Boolean.TRUE.equals(f.getIsDone()))
-                .collect(Collectors.toList());
+    /**
+     * Parses the query parameters the way the old in-memory filters compared them: blank or "ALL"
+     * means no filter; tiers match "TIER_1" or "Tier 1"; deal sides "BUY_SIDE", "Buy-Side" or
+     * "Buy Side". A value that can't match anything (a bad owner id, an unknown tier) matches no row.
+     */
+    static DashboardSpecifications.Filter toFilter(String businessLine, String ownerId, String tier,
+                                                   String dealSide, String country) {
+        boolean matchNothing = false;
+
+        UUID owner = null;
+        if (isSet(ownerId)) {
+            try {
+                owner = UUID.fromString(ownerId.trim());
+            } catch (IllegalArgumentException e) {
+                matchNothing = true;
+            }
+        }
+
+        Tier tierValue = null;
+        if (isSet(tier)) {
+            tierValue = parseEnum(Tier.class, tier.trim().replace(' ', '_'));
+            matchNothing |= tierValue == null;
+        }
+
+        DealSide dealSideValue = null;
+        if (isSet(dealSide)) {
+            dealSideValue = parseEnum(DealSide.class, dealSide.trim().replace('-', '_').replace(' ', '_'));
+            matchNothing |= dealSideValue == null;
+        }
+
+        return new DashboardSpecifications.Filter(
+                isServiceFilter(businessLine) ? businessLine.trim() : null,
+                owner,
+                tierValue,
+                dealSideValue,
+                isSet(country) ? country.trim() : null,
+                matchNothing);
+    }
+
+    private static boolean isSet(String value) {
+        return value != null && !value.isBlank() && !"ALL".equalsIgnoreCase(value.trim());
+    }
+
+    private static <E extends Enum<E>> E parseEnum(Class<E> type, String value) {
+        try {
+            return Enum.valueOf(type, value.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private int getFollowUpUrgencyRank(FollowUp f, LocalDate today) {

@@ -17,6 +17,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,7 +27,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -122,12 +122,11 @@ public class FileController {
         FileEntity entity = fileService.getFileEntity(id);
         Resource resource = fileService.loadFileAsResource(id);
 
-        String encodedFileName = URLEncoder.encode(entity.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
         String contentType = entity.getContentType() != null ? entity.getContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + entity.getFileName() + "\"; filename*=UTF-8''" + encodedFileName)
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition("attachment", entity.getFileName()))
                 .header("X-Content-Type-Options", "nosniff")
                 .body(resource);
     }
@@ -138,12 +137,11 @@ public class FileController {
         FileEntity entity = fileService.getFileEntity(id);
         Resource resource = fileService.loadFileAsResource(id);
 
-        String encodedFileName = URLEncoder.encode(entity.getFileName(), StandardCharsets.UTF_8).replace("+", "%20");
         String contentType = entity.getContentType() != null ? entity.getContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
 
         ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(contentType))
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + entity.getFileName() + "\"; filename*=UTF-8''" + encodedFileName)
+                .header(HttpHeaders.CONTENT_DISPOSITION, contentDisposition("inline", entity.getFileName()))
                 .header("X-Content-Type-Options", "nosniff");
 
         String lowerContent = contentType.toLowerCase(java.util.Locale.ROOT);
@@ -173,5 +171,15 @@ public class FileController {
         fileService.deleteFile(id, principal);
         return ResponseEntity.noContent().build();
     }
-}
 
+    /**
+     * Built by Spring so the name is escaped: a stored name with a quote, backslash or non-ASCII
+     * character can no longer break the header. filename* carries the UTF-8 name.
+     */
+    private static String contentDisposition(String type, String fileName) {
+        return ContentDisposition.builder(type)
+                .filename(fileName, StandardCharsets.UTF_8)
+                .build()
+                .toString();
+    }
+}

@@ -89,6 +89,9 @@ class FileControllerIntegrationTests {
                 .andExpect(jsonPath("$.userId").isNotEmpty())
                 .andExpect(jsonPath("$.uploadedBy").isNotEmpty())
                 .andExpect(jsonPath("$.uploadedByEmail").value("admin@test.com"))
+                // Was null: the timestamps are set on insert, which had not happened yet.
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty())
                 .andReturn();
 
         FileResponse response = objectMapper.readValue(result.getResponse().getContentAsString(), FileResponse.class);
@@ -158,6 +161,7 @@ class FileControllerIntegrationTests {
                         .header("Authorization", "Bearer " + getAdminToken()))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("attachment")))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, org.hamcrest.Matchers.containsString("filename=\"Research Vol 02.pdf\"")))
                 .andExpect(content().bytes("Sample PDF content for testing".getBytes()));
     }
 
@@ -215,5 +219,30 @@ class FileControllerIntegrationTests {
         mockMvc.perform(get("/api/files/" + uploadedFileId)
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Order(20)
+    void downloadFile_escapesQuotesInTheFileName() throws Exception {
+        String token = getAdminToken();
+        MockMultipartFile file = new MockMultipartFile(
+                "file", "Q3 \"final\" report.txt", MediaType.TEXT_PLAIN_VALUE, "q3".getBytes());
+        MvcResult result = mockMvc.perform(multipart("/api/files/upload")
+                        .file(file)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isCreated())
+                .andReturn();
+        UUID id = objectMapper.readValue(result.getResponse().getContentAsString(), FileResponse.class).id();
+
+        // A raw quote would end the filename early and let the rest of the name read as header parameters.
+        mockMvc.perform(get("/api/files/" + id + "/download")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        org.hamcrest.Matchers.containsString("filename=\"Q3 \\\"final\\\" report.txt\"")));
+
+        mockMvc.perform(delete("/api/files/" + id)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isNoContent());
     }
 }

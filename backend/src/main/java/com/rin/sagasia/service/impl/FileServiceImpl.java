@@ -122,7 +122,9 @@ public class FileServiceImpl implements FileService {
 
         FileEntity saved = fileRepository.save(entity);
         saved.setFileUrl("/api/files/" + saved.getId() + "/view");
-        saved = fileRepository.save(saved);
+        // Flush now: the created/updated timestamps are only set on insert, so without it the
+        // response carried createdAt = null.
+        saved = fileRepository.saveAndFlush(saved);
         log.info("File uploaded successfully: id={}, name={}, user={}", saved.getId(), saved.getFileName(), currentUser.getEmail());
         return toFileResponse(saved);
     }

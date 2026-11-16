@@ -151,10 +151,8 @@ public class ContactServiceImpl implements ContactService {
     @Override
     @Transactional(readOnly = true)
     public ContactLookupsResponse getContactLookups() {
-        List<String> countries = accountRepository.findAll().stream()
-                .map(Account::getCountry)
+        List<String> countries = accountRepository.findDistinctCountries().stream()
                 .filter(c -> c != null && !c.isBlank())
-                .distinct()
                 .sorted(String.CASE_INSENSITIVE_ORDER)
                 .toList();
         if (countries.isEmpty()) {
