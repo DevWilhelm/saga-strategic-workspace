@@ -1,6 +1,7 @@
 # Checks every push and pull request: frontend lint, typecheck, tests and build;
 # backend tests on H2, plus the Flyway migrations against a real PostgreSQL.
-# Deployment is not set up here yet: it depends on the hosting decision.
+# Also builds the backend image, so a broken Dockerfile fails here rather than on deploy.
+# Deployment itself is App Platform's (.do/app.yaml); see docs/deployment.md.
 name: CI
 
 on:
@@ -71,3 +72,11 @@ jobs:
           cache: maven
       - name: Tests
         run: ./mvnw -B -Djava.version=21 test
+
+  backend-image:
+    name: Backend image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build --tag sagasia-backend:ci backend

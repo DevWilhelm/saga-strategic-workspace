@@ -35,6 +35,12 @@ public class AppProperties {
         private final Token token = new Token();
         private final Seed seed = new Seed();
         private final Login login = new Login();
+        /**
+         * Request header that carries the real client IP when the app runs behind a proxy, such as
+         * DigitalOcean App Platform's "do-connecting-ip". Empty: use the connection's address.
+         * Only name a header the proxy sets itself, or clients can pick their own IP.
+         */
+        private String clientIpHeader;
     }
 
     /** Failed-login throttling: after this many failures in the window, further attempts get 429. */

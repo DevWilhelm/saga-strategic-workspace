@@ -4,6 +4,7 @@ import com.rin.sagasia.dto.LoginRequest;
 import com.rin.sagasia.dto.LoginResponse;
 import com.rin.sagasia.dto.RefreshTokenRequest;
 import com.rin.sagasia.dto.UserResponse;
+import com.rin.sagasia.security.ClientIpResolver;
 import com.rin.sagasia.security.UserPrincipal;
 import com.rin.sagasia.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final ClientIpResolver clientIpResolver;
 
     @PostMapping("/login")
     @Operation(
@@ -40,7 +42,7 @@ public class AuthController {
             @ApiResponse(responseCode = "429", description = "Too many failed attempts for this account or IP; see Retry-After")
     })
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return ResponseEntity.ok(authService.login(request, http.getRemoteAddr()));
+        return ResponseEntity.ok(authService.login(request, clientIpResolver.resolve(http)));
     }
 
     @PostMapping("/refresh")

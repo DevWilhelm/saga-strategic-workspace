@@ -1,0 +1,131 @@
+# DigitalOcean App Platform spec for SAGASIA CRM: one app, one domain.
+#   /api/*  -> backend (Spring Boot, built from backend/Dockerfile)
+#   /*      -> frontend (static React build)
+# Same origin, so the browser needs no CORS and the frontend calls the relative /api.
+#
+# Create:  doctl apps create --spec .do/app.yaml
+# Update:  doctl apps update <app-id> --spec .do/app.yaml
+# Full steps, including what to create first, are in docs/deployment.md.
+#
+# Values marked SET_IN_CONTROL_PANEL are secrets: set them in the app's Settings, never here.
+# The backend refuses to start while the token secret is shorter than 32 characters.
+
+name: sagasia-crm
+region: sgp
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /api
+      component:
+        name: backend
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /
+      component:
+        name: frontend
+
+services:
+  - name: backend
+    github:
+      repo: DevWilhelm/saga-strategic-crm
+      branch: main
+      deploy_on_push: true
+    source_dir: backend
+    dockerfile_path: backend/Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      http_path: /actuator/health
+      initial_delay_seconds: 40
+      period_seconds: 10
+      timeout_seconds: 5
+      failure_threshold: 6
+    envs:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      # Database: bound from the "db" component below.
+      - key: DB_HOST
+        value: ${db.HOSTNAME}
+      - key: DB_PORT
+        value: ${db.PORT}
+      - key: DB_NAME
+        value: ${db.DATABASE}
+      - key: DB_USERNAME
+        value: ${db.USERNAME}
+      - key: DB_PASSWORD
+        value: ${db.PASSWORD}
+      - key: DB_SSL_MODE
+        value: require
+      # Security
+      - key: APP_SECURITY_TOKEN_SECRET
+        type: SECRET
+        value: SET_IN_CONTROL_PANEL
+      - key: APP_SECURITY_SEED_ADMIN_EMAIL
+        value: SET_IN_CONTROL_PANEL
+      - key: APP_SECURITY_SEED_ADMIN_PASSWORD
+        type: SECRET
+        value: SET_IN_CONTROL_PANEL
+      # App Platform puts the visitor's IP in this header.
+      - key: APP_SECURITY_CLIENT_IP_HEADER
+        value: do-connecting-ip
+      - key: APP_CORS_ALLOWED_ORIGIN
+        value: ${APP_URL}
+      - key: API_DOCS_ENABLED
+        value: "false"
+      # Files: DigitalOcean Spaces (private bucket).
+      - key: APP_STORAGE_PROVIDER
+        value: s3
+      - key: S3_ENDPOINT
+        value: https://sgp1.digitaloceanspaces.com
+      - key: S3_REGION
+        value: us-east-1
+      - key: S3_BUCKET
+        value: SET_IN_CONTROL_PANEL
+      - key: S3_ACCESS_KEY
+        type: SECRET
+        value: SET_IN_CONTROL_PANEL
+      - key: S3_SECRET_KEY
+        type: SECRET
+        value: SET_IN_CONTROL_PANEL
+      - key: S3_PATH_STYLE_ACCESS
+        value: "false"
+      - key: S3_KEY_PREFIX
+        value: crm-files/
+
+static_sites:
+  - name: frontend
+    github:
+      repo: DevWilhelm/saga-strategic-crm
+      branch: main
+      deploy_on_push: true
+    source_dir: frontend
+    environment_slug: node-js
+    build_command: npm ci && npm run build
+    output_dir: dist
+    # Client-side routes (/accounts/123) are served index.html.
+    catchall_document: index.html
+    envs:
+      - key: VITE_USE_MOCK
+        value: "false"
+        scope: BUILD_TIME
+      - key: VITE_API_BASE_URL
+        value: /api
+        scope: BUILD_TIME
+
+databases:
+  # A managed PostgreSQL 16 cluster created beforehand (docs/deployment.md, step 2).
+  - name: db
+    engine: PG
+    version: "16"
+    production: true
+    cluster_name: sagasia-db
+    db_name: sagasia_crm
+    db_user: sagasia_app
