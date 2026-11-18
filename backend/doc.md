@@ -12,7 +12,7 @@ Unit and integration tests run entirely in an isolated in-memory H2 database, re
 
 | Layer | Component | Version / Description |
 |---|---|---|
-| **Language** | Java | 21 LTS |
+| **Language** | Java | 25 LTS |
 | **Framework** | Spring Boot | 4.1.1 (Spring Framework 7.x) |
 | **Security** | Spring Security | 7.x (Stateless Bearer Filter Chain) |
 | **Persistence** | Spring Data JPA / Hibernate | 7.4.x |
@@ -20,8 +20,9 @@ Unit and integration tests run entirely in an isolated in-memory H2 database, re
 | **Test Database** | H2 Database | 2.4.x (In-memory, `mem:sagasia_test`) |
 | **Documentation** | SpringDoc OpenAPI | 3.1.0 (Swagger UI & OpenAPI v3) |
 | **Boilerplate Reduction** | Project Lombok | Managed via compiler annotation processor |
-| **Environment Management** | `me.paulschwarz:spring-dotenv` | 4.0.0 (Loads `.env` into Spring Environment) |
+| **Environment Management** | `me.paulschwarz:springboot4-dotenv` | 5.1.0 (Loads `.env` into Spring Environment; real environment variables win; off in tests) |
 | **Cloud File Storage** | Azure Storage Blob SDK (`com.azure:azure-storage-blob`) | 12.28.1 (Enterprise cloud blob storage with local fallback) |
+| **S3 / Spaces Storage** | AWS SDK v2 S3 (`software.amazon.awssdk:s3`) | 2.59.1 (DigitalOcean Spaces, AWS S3, MinIO) |
 
 ---
 
@@ -319,7 +320,7 @@ Tokens follow a lightweight, stateless format without external JWT libraries:
 
 ## 5. Environment & Sensitive Key Management (`.env`)
 
-Sensitive parameters, database credentials, and seed passwords are decoupled from code and loaded from `.env` via `spring-dotenv`.
+Sensitive parameters, database credentials, and seed passwords are decoupled from code and loaded from `.env` via `springboot4-dotenv`.
 
 | Variable | Description | Default Fallback |
 |---|---|---|
@@ -327,11 +328,11 @@ Sensitive parameters, database credentials, and seed passwords are decoupled fro
 | `DB_PORT` | Database port | `5432` |
 | `DB_NAME` | PostgreSQL database name | `sagasia_crm` |
 | `DB_USERNAME` | PostgreSQL username | `root` |
-| `DB_PASSWORD` | PostgreSQL password | `root` |
-| `APP_SECURITY_TOKEN_SECRET` | HMAC-SHA256 secret key (≥ 32 chars) | Developer key |
+| `DB_PASSWORD` | PostgreSQL password | *(required, no default)* |
+| `APP_SECURITY_TOKEN_SECRET` | HMAC-SHA256 secret key (≥ 32 chars) | *(required, no default; the app refuses to start without it)* |
 | `APP_SECURITY_TOKEN_EXPIRATION_MINUTES` | Token lifetime in minutes | `120` |
 | `APP_SECURITY_SEED_ADMIN_EMAIL` | Default seeded admin email | `admin@sagasia.com` |
-| `APP_SECURITY_SEED_ADMIN_PASSWORD` | Default seeded admin password | `Admin@123` |
+| `APP_SECURITY_SEED_ADMIN_PASSWORD` | Seeded admin password | *(required, no default)* |
 | `APP_CORS_ALLOWED_ORIGIN` | Allowed CORS origins (comma-separated) | `http://localhost:3000` |
 | `SERVER_PORT` | Embedded Tomcat port | `8080` |
 
@@ -512,14 +513,14 @@ When the server is running on `http://localhost:8080`:
    ```json
    {
      "identifier": "admin@sagasia.com",
-     "password": "Admin@123"
+     "password": "<your-admin-password>"
    }
    ```
    Or log in using the admin's **name** instead:
    ```json
    {
      "identifier": "Administrator",
-     "password": "Admin@123"
+     "password": "<your-admin-password>"
    }
    ```
 4. Click **Execute** and copy the `accessToken` from the response body.
@@ -529,9 +530,11 @@ When the server is running on `http://localhost:8080`:
 
 ---
 
-## 8. File Storage & Microsoft Azure Blob Storage Integration
+## 8. File Storage (Local, Azure Blob, DigitalOcean Spaces / S3)
 
-The CRM backend provides an enterprise, pluggable storage architecture for uploaded documents, proposals, attachments, and images via the `StorageService` abstraction. It supports both local disk storage for development and **Microsoft Azure Blob Storage** for production cloud deployments.
+The CRM backend provides an enterprise, pluggable storage architecture for uploaded documents, proposals, attachments, and images via the `StorageService` abstraction. It supports local disk storage for development, and **Microsoft Azure Blob Storage** or any **S3-compatible storage** (DigitalOcean Spaces, AWS S3, MinIO) for production.
+
+> On DigitalOcean App Platform, the local disk is wiped on every deploy, so production must use `s3` (Spaces) or `azure`.
 
 ### Storage Architecture
 
@@ -540,7 +543,7 @@ The CRM backend provides an enterprise, pluggable storage architecture for uploa
   - `Resource loadAsResource(String storagePath)`: Loads the file as a streaming Spring Resource.
   - `void deleteFile(String storagePath)`: Deletes the asset from the storage medium.
   - `String getDirectUrl(String storagePath)`: Returns direct blob URL (if applicable).
-  - `String getProviderType()`: Returns the active provider type (`"local"` or `"azure"`).
+  - `String getProviderType()`: Returns the active provider type (`"local"`, `"azure"` or `"s3"`).
 - **`LocalStorageServiceImpl`**:
   - Activated when `app.storage.provider=local` (default).
   - Persists assets into `app.upload.dir` (default: `uploads`).
@@ -549,6 +552,11 @@ The CRM backend provides an enterprise, pluggable storage architecture for uploa
   - Connects to Azure Blob Storage using `BlobServiceClient` and `BlobContainerClient`.
   - Automatically provisions the target container (e.g. `crm-files`) on startup if it does not exist.
   - Uploads blobs with proper MIME `BlobHttpHeaders` and streams content on demand without buffering entire files in heap memory.
+- **`S3StorageServiceImpl`**:
+  - Activated when `app.storage.provider=s3`.
+  - Uses the AWS SDK v2 `S3Client`, which also works with DigitalOcean Spaces and MinIO.
+  - Objects are private; downloads stream through the backend, which checks permissions first.
+  - The bucket must already exist. On startup the backend checks it and logs a warning if it can't be reached.
 
 ### Configuring Microsoft Azure Blob Storage
 
@@ -576,6 +584,27 @@ AZURE_STORAGE_BLOB_ENDPOINT=http://127.0.0.1:10000/<your_account_name>
 AZURE_STORAGE_CONTAINER_NAME=crm-files
 ```
 
+### Configuring DigitalOcean Spaces (S3)
+
+1. In the DigitalOcean control panel, create a Spaces bucket in the same region as the app (for example `sgp1`) and keep **File Listing** set to **Restricted**.
+2. Under **API → Spaces Keys**, create an access key limited to that bucket with read/write access.
+3. Set these environment variables in `backend/.env`, or as encrypted variables in App Platform:
+
+```env
+APP_STORAGE_PROVIDER=s3
+S3_ENDPOINT=https://sgp1.digitaloceanspaces.com
+S3_REGION=us-east-1
+S3_BUCKET=<your-bucket-name>
+S3_ACCESS_KEY=<your-spaces-access-key>
+S3_SECRET_KEY=<your-spaces-secret-key>
+# Optional folder inside the bucket
+S3_KEY_PREFIX=crm-files/
+```
+
+Spaces ignores the region, so `us-east-1` is fine. For AWS S3, leave `S3_ENDPOINT` empty and set the bucket's real region. For MinIO or another local S3 server, set `S3_ENDPOINT=http://127.0.0.1:9000` and `S3_PATH_STYLE_ACCESS=true`.
+
+Switching providers does not move existing files: files uploaded before the switch stay where they were stored and can't be opened until they are copied to the new bucket with the same names.
+
 ### File Endpoints
 
 - `POST /api/files/upload`: Upload single file (multipart form data). Automatically bound to authenticated user.
@@ -586,7 +615,7 @@ AZURE_STORAGE_CONTAINER_NAME=crm-files
 - `GET /api/files/{id}/view`: Preview/stream file inline with MIME headers (PDFs, images).
 - `GET /api/files/{id}/download`: Download file as attachment.
 - `PATCH /api/files/{id}`: Rename file (restricted to uploader or admin).
-- `DELETE /api/files/{id}`: Delete file from Azure/local storage and database.
+- `DELETE /api/files/{id}`: Delete file from storage (local, Azure or S3) and database.
 
 ---
 
@@ -656,7 +685,7 @@ Execute all tests anytime using:
 ## 10. How to Start the Backend
 
 ### Prerequisites
-- Java 21 JDK
+- Java 25 JDK
 - PostgreSQL service running locally (no Docker used)
 
 ### Steps
@@ -667,7 +696,7 @@ Execute all tests anytime using:
 
 2. **Verify Database and User**:
    ```bash
-   sudo -u postgres psql -c "CREATE USER root WITH PASSWORD 'root' SUPERUSER;"
+   sudo -u postgres psql -c "CREATE USER root WITH PASSWORD '<your-db-password>' SUPERUSER;"
    sudo -u postgres psql -c "CREATE DATABASE sagasia_crm OWNER root;"
    ```
 

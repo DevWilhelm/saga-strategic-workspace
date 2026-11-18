@@ -4,7 +4,7 @@ A full-stack, enterprise-grade Customer Relationship Management (CRM) system fea
 
 ## Project Structure
 
-- [`backend/`](backend/): Spring Boot 4 REST API (Java 21, PostgreSQL, Spring Security, Swagger UI).
+- [`backend/`](backend/): Spring Boot 4 REST API (Java 25 LTS, PostgreSQL, Spring Security, Swagger UI).
   - [Backend New Device Setup Guide](backend/SETUP.md)
   - [Backend Architecture & Features Documentation](backend/doc.md)
 - [`frontend/`](frontend/): React 19 + TypeScript Single Page Application (Vite, Tailwind CSS, TanStack Query).

@@ -10,13 +10,13 @@ Before you begin, ensure your machine has the following installed:
 
 | Tool | Required Version | Verification Command | Installation Link / Notes |
 |---|---|---|---|
-| **Java Development Kit (JDK)** | **Java 21 LTS** | `java -version` | [Eclipse Temurin 21](https://adoptium.net/) or `sudo apt install openjdk-21-jdk` |
+| **Java Development Kit (JDK)** | **Java 25 LTS** | `java -version` | [Eclipse Temurin 25](https://adoptium.net/temurin/releases/?version=25) or `sudo apt install openjdk-25-jdk` |
 | **PostgreSQL** | **15+ (16 recommended)** | `psql --version` | Local install or Docker container (see below) |
 | **Git** | Latest | `git --version` | Standard git package |
 | **Maven** | *(Optional)* | `./mvnw -v` | **Not required** — project includes Maven Wrapper (`./mvnw`) |
 
 > [!IMPORTANT]
-> The backend requires **Java 21**. Verify that `java -version` reports `21.x.x` and `JAVA_HOME` points to the JDK 21 directory.
+> The backend requires **Java 25**. Verify that `java -version` reports `25.x.x` and `JAVA_HOME` points to the JDK 25 directory.
 
 ---
 
@@ -49,7 +49,7 @@ The backend connects to PostgreSQL for development and production persistence. Y
    Execute the following SQL commands:
    ```sql
    -- Create role/user
-   CREATE USER root WITH PASSWORD 'root' CREATEDB SUPERUSER;
+   CREATE USER root WITH PASSWORD '<your-db-password>' CREATEDB SUPERUSER;
 
    -- Create database owned by root
    CREATE DATABASE sagasia_crm OWNER root;
@@ -63,7 +63,7 @@ The backend connects to PostgreSQL for development and production persistence. Y
 
 3. **Verify the connection:**
    ```bash
-   PGPASSWORD=root psql -h 127.0.0.1 -U root -d sagasia_crm -c "SELECT current_database(), current_user;"
+   PGPASSWORD='<your-db-password>' psql -h 127.0.0.1 -U root -d sagasia_crm -c "SELECT current_database(), current_user;"
    ```
    You should see `sagasia_crm` and `root`.
 
@@ -77,7 +77,7 @@ If you have Docker installed, you can spin up the required PostgreSQL instance w
 docker run -d \
   --name sagasia-postgres \
   -e POSTGRES_USER=root \
-  -e POSTGRES_PASSWORD=root \
+  -e POSTGRES_PASSWORD='<your-db-password>' \
   -e POSTGRES_DB=sagasia_crm \
   -p 5432:5432 \
   --restart unless-stopped \
@@ -94,7 +94,7 @@ docker start sagasia-postgres
 
 ## 3. Environment Configuration (`.env`)
 
-The backend automatically loads environment variables from a `.env` file in the `backend/` directory using `spring-dotenv`.
+The backend automatically loads environment variables from a `.env` file in the `backend/` directory using `springboot4-dotenv`. Real environment variables override `.env` values, and the test profile ignores `.env`.
 
 1. Navigate to the `backend/` directory:
    ```bash
@@ -114,15 +114,15 @@ DB_HOST=127.0.0.1
 DB_PORT=5432
 DB_NAME=sagasia_crm
 DB_USERNAME=root
-DB_PASSWORD=root
+DB_PASSWORD=<your-db-password>
 
 # Security & JWT Token Signing
-APP_SECURITY_TOKEN_SECRET=change-this-to-a-very-long-random-secret-key-at-least-32-chars-long
+APP_SECURITY_TOKEN_SECRET=<at-least-32-random-characters>
 APP_SECURITY_TOKEN_EXPIRATION_MINUTES=120
 
 # Initial Admin Seed Account
 APP_SECURITY_SEED_ADMIN_EMAIL=admin@sagasia.com
-APP_SECURITY_SEED_ADMIN_PASSWORD=Admin@123
+APP_SECURITY_SEED_ADMIN_PASSWORD=<your-admin-password>
 
 # CORS Allowed Origins (Frontend Dev Servers)
 APP_CORS_ALLOWED_ORIGIN=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5173/
@@ -132,7 +132,7 @@ SERVER_PORT=8080
 ```
 
 > [!TIP]
-> The default `.env` matches the `root`/`root` database credentials and local ports. If you followed Step 2, you don't need to change anything!
+> `DB_PASSWORD`, `APP_SECURITY_TOKEN_SECRET` and `APP_SECURITY_SEED_ADMIN_PASSWORD` have no defaults: the backend won't start until they are set. Use the database password you chose in Step 2, a random token secret of at least 32 characters (for example `openssl rand -base64 48`), and your own admin password. Never commit `backend/.env`.
 
 ---
 
@@ -185,7 +185,7 @@ Once the server is running on `http://localhost:8080`:
 ```bash
 curl -X POST http://localhost:8080/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@sagasia.com","password":"Admin@123"}'
+  -d '{"email":"admin@sagasia.com","password":"<your-admin-password>"}'
 ```
 
 *Expected response:*
@@ -236,11 +236,11 @@ java -jar target/sagasia-0.0.1-SNAPSHOT.jar
   ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('SUPER_ADMIN', 'ADMIN', 'MEMBER'));
   ```
 
-### Issue: `class file has wrong version 65.0, should be 61.0` or `Java version mismatch`
-- **Cause**: You are running Java 17 or older instead of Java 21.
-- **Fix**: Check `java -version`. Install JDK 21 and export `JAVA_HOME`:
+### Issue: `class file has wrong version` or `Java version mismatch`
+- **Cause**: You are running Java 24 or older instead of Java 25.
+- **Fix**: Check `java -version`. Install JDK 25 and export `JAVA_HOME`:
   ```bash
-  export JAVA_HOME=/path/to/jdk-21
+  export JAVA_HOME=/path/to/jdk-25
   export PATH=$JAVA_HOME/bin:$PATH
   ```
 
