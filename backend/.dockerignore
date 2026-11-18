@@ -1,0 +1,10 @@
+# Keep the build context small and secrets out of the image.
+target/
+uploads/
+.env
+.env.*
+!.env.example
+*.log
+.idea/
+.vscode/
+*.iml
