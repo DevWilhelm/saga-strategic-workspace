@@ -71,7 +71,7 @@ export const PipelineSummaryStrip: React.FC<PipelineSummaryStripProps> = ({ summ
       />
       <Tile
         icon={Trophy}
-        label={`Win rate · ${summary.closedWithinDays} days`}
+        label={summary.closedWithinDays == null ? 'Win rate · all time' : `Win rate · ${summary.closedWithinDays} days`}
         value={summary.winRate == null ? '—' : `${summary.winRate}%`}
         detail={
           summary.wonCount + summary.lostCount === 0

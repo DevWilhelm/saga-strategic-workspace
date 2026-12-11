@@ -109,12 +109,12 @@ describe('pipeline deal rules', () => {
     expect(lost).toMatchObject({ stage: 'LOST', lostReason: 'NO_BUDGET', closedDate: todayISO() });
   });
 
-  it('summarises open value in USD and win rate over the last 90 days', async () => {
+  it('summarises open value in USD and win rate over all time', async () => {
     const summary = await opportunitiesApi.getSummary({});
     expect(summary.openCount).toBe(7);
     expect(summary).toMatchObject({ pipelineValue: 798_000, weightedValue: 485_550 });
-    // Won: opp-008, opp-009. Lost: opp-010. opp-011 was lost 150 days ago.
-    expect(summary).toMatchObject({ wonCount: 2, lostCount: 1, winRate: 66.7, wonValue: 170_000 });
+    // Won: opp-008, opp-009. Lost: opp-010, and opp-011 150 days ago (any date counts, SPEC.md section 13).
+    expect(summary).toMatchObject({ wonCount: 2, lostCount: 2, winRate: 50, wonValue: 170_000, closedWithinDays: null });
     expect(summary.staleCount).toBe(2); // opp-004 and opp-006
   });
 });

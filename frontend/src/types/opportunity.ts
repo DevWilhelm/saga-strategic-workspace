@@ -68,8 +68,6 @@ export const LOST_REASON_LABELS: Record<LostReason, string> = {
 
 // Open and in the same stage for longer than this many days.
 export const STALE_AFTER_DAYS = 30;
-// Won/Lost deals closed within this many days show on the board and in the summary.
-export const CLOSED_WINDOW_DAYS = 90;
 
 export const OPPORTUNITY_NAME_MAX = 200;
 export const OPPORTUNITY_NOTE_MAX = 2000;
@@ -159,7 +157,7 @@ export interface PipelineSummary {
   averageDeal: number | null;
   averageCycleDays: number | null;
   staleCount: number;
-  closedWithinDays: number;
+  closedWithinDays: number | null; // null: Won/Lost deals of any date (SPEC.md, section 13)
   unpricedCount: number; // open deals with no fee or share yet
   openProjectValue: number;
 }

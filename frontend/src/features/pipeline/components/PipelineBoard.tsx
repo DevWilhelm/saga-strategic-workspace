@@ -3,7 +3,6 @@ import { DRAG_TYPE, OpportunityCard } from './OpportunityCard';
 import { STAGE_STYLES } from '../utils/stageStyles';
 import { formatMoney } from '../utils/pipelineMath';
 import {
-  CLOSED_WINDOW_DAYS,
   STAGE_LABELS,
   isOpenStage,
   stageProbability,
@@ -79,7 +78,6 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({ columns, pipeline 
                       {open && column.count > 0 && ` · weighted ${formatMoney(column.weightedValue, true)}`}
                     </>
                   )}
-                  {!open && ` · last ${CLOSED_WINDOW_DAYS} days`}
                 </p>
               </header>
               <div className="flex flex-1 flex-col gap-2.5 p-2.5">

@@ -139,7 +139,8 @@ public class OpportunityServiceImpl implements OpportunityService {
             Integer closedWithinDays,
             UserPrincipal principal
     ) {
-        int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
+        // No default limit: Won/Lost deals of any date count unless the caller asks for a window (SPEC.md, section 13).
+        Integer window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : null;
         List<Opportunity> allDeals = opportunityRepository.findAll(dealPrefilter(pipeline, ownerId, accountId, contactId, window, principal));
         List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
 
@@ -183,7 +184,8 @@ public class OpportunityServiceImpl implements OpportunityService {
             Integer closedWithinDays,
             UserPrincipal principal
     ) {
-        int window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : 90;
+        // No default limit: Won/Lost deals of any date count unless the caller asks for a window (SPEC.md, section 13).
+        Integer window = (closedWithinDays != null && closedWithinDays > 0) ? closedWithinDays : null;
         List<Opportunity> allDeals = opportunityRepository.findAll(dealPrefilter(pipeline, ownerId, accountId, contactId, window, principal));
         List<OpportunityResponse> filtered = filterDeals(allDeals, pipeline, q, ownerId, businessLineId, serviceId, accountId, contactId, window, principal);
 

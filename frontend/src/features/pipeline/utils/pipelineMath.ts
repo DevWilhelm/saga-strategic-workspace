@@ -1,5 +1,4 @@
 import {
-  CLOSED_WINDOW_DAYS,
   STALE_AFTER_DAYS,
   isOpenStage,
   stageProbability,
@@ -58,9 +57,11 @@ export const daysInStage = (deal: Pick<Dated, 'stageChangedDate'>, today: string
 export const isStale = (deal: Pick<Dated, 'stage' | 'stageChangedDate'>, today: string) =>
   isOpenStage(deal.stage) && daysInStage(deal, today) > STALE_AFTER_DAYS;
 
-// Won/Lost deals closed in the last `withinDays` days count toward win rate.
-export const closedWithin = (deal: Pick<Dated, 'closedDate'>, today: string, withinDays: number) =>
-  !!deal.closedDate && daysBetween(deal.closedDate, today) <= withinDays && deal.closedDate <= today;
+// Won/Lost deals closed in the last `withinDays` days count toward win rate; null counts every
+// closed deal, whenever it closed (the default since SPEC.md, section 13).
+export const closedWithin = (deal: Pick<Dated, 'closedDate'>, today: string, withinDays: number | null) =>
+  withinDays == null ||
+  (!!deal.closedDate && daysBetween(deal.closedDate, today) <= withinDays && deal.closedDate <= today);
 
 const round = (n: number, places = 0) => {
   const f = 10 ** places;
@@ -70,7 +71,7 @@ const round = (n: number, places = 0) => {
 export const summarize = (
   deals: Dated[],
   today: string,
-  withinDays = CLOSED_WINDOW_DAYS
+  withinDays: number | null = null
 ): PipelineSummary => {
   const open = deals.filter((d) => isOpenStage(d.stage));
   const won = deals.filter((d) => d.stage === 'WON' && closedWithin(d, today, withinDays));

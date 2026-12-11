@@ -59,7 +59,7 @@ describe('pipeline math', () => {
     expect(summary.winRate).toBeNull();
   });
 
-  it('counts win rate, deal size and cycle only for deals closed in the window', () => {
+  it('counts win rate, deal size and cycle only for deals closed in a window, when one is given', () => {
     const summary = summarize(
       [
         deal({ stage: 'WON', finalValue: 90_000, createdDate: '2026-09-01', closedDate: '2026-10-11' }),
@@ -68,8 +68,10 @@ describe('pipeline math', () => {
         deal({ stage: 'LOST', closedDate: '2026-03-01' }), // outside 90 days
         deal({ stage: 'PROPOSAL', estimatedValue: 10_000 }),
       ],
-      TODAY
+      TODAY,
+      90
     );
+    expect(summary.closedWithinDays).toBe(90);
     expect(summary.wonCount).toBe(2);
     expect(summary.lostCount).toBe(1);
     expect(summary.winRate).toBe(66.7);
@@ -77,5 +79,19 @@ describe('pipeline math', () => {
     expect(summary.averageDeal).toBe(70_000);
     expect(summary.averageCycleDays).toBe(50);
     expect(summary.pipelineValue).toBe(10_000);
+  });
+
+  it('counts every closed deal by default, whenever it closed (SPEC.md, section 13)', () => {
+    const summary = summarize(
+      [
+        deal({ stage: 'WON', finalValue: 90_000, createdDate: '2026-09-01', closedDate: '2026-10-11' }),
+        deal({ stage: 'LOST', closedDate: '2026-10-20' }),
+        deal({ stage: 'LOST', closedDate: '2025-03-01' }),
+        deal({ stage: 'WON', finalValue: 30_000, createdDate: '2024-01-01', closedDate: '2024-02-10' }),
+      ],
+      TODAY
+    );
+    expect(summary.closedWithinDays).toBeNull();
+    expect(summary).toMatchObject({ wonCount: 2, lostCount: 2, winRate: 50, wonValue: 120_000 });
   });
 });

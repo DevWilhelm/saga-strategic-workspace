@@ -22,6 +22,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
@@ -468,6 +469,48 @@ class PipelineControllerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements", is(2)))
                 .andExpect(jsonPath("$.content", hasSize(2)));
+    }
+
+    @Test
+    void winRateAndClosedColumnsCountDealsOfAnyDate() throws Exception {
+        // SPEC.md, section 13: a deal won 200 days ago and one lost 100 days ago both count.
+        for (String name : List.of("Old win", "Old loss")) {
+            mockMvc.perform(post("/api/opportunities")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(new CreateOpportunityRequest(
+                                    testContact.getId(), testService.getId(), name, Currency.USD,
+                                    new BigDecimal("100000"), LocalDate.now().plusDays(20), 20, null, null, true))))
+                    .andExpect(status().isCreated());
+        }
+        for (Opportunity o : opportunityRepository.findAll()) {
+            boolean won = o.getName().equals("Old win");
+            o.setStage(won ? OpportunityStage.WON : OpportunityStage.LOST);
+            if (won) o.setFinalValue(new BigDecimal("100000"));
+            o.setCreatedDate(LocalDate.now().minusDays(260));
+            o.setClosedDate(LocalDate.now().minusDays(won ? 200 : 100));
+            o.setStageChangedDate(o.getClosedDate());
+            opportunityRepository.save(o);
+        }
+
+        mockMvc.perform(get("/api/opportunities/summary").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.wonCount", is(1)))
+                .andExpect(jsonPath("$.lostCount", is(1)))
+                .andExpect(jsonPath("$.winRate", is(50.0)))
+                .andExpect(jsonPath("$.averageCycleDays", is(60.0)))
+                .andExpect(jsonPath("$.closedWithinDays").doesNotExist());
+        mockMvc.perform(get("/api/opportunities/board").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.columns[3].stage", is("WON")))
+                .andExpect(jsonPath("$.columns[3].count", is(1)))
+                .andExpect(jsonPath("$.columns[4].count", is(1)));
+
+        // A window can still be asked for.
+        mockMvc.perform(get("/api/opportunities/summary?closedWithinDays=150").header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$.wonCount", is(0)))
+                .andExpect(jsonPath("$.lostCount", is(1)))
+                .andExpect(jsonPath("$.closedWithinDays", is(150)));
     }
 
     @Test
