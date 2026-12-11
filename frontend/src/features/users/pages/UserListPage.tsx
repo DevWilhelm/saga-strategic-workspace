@@ -28,6 +28,7 @@ export const UserListPage: React.FC = () => {
       role: (searchParams.get('role') as UserFilters['role']) || undefined,
       status: (searchParams.get('status') as UserFilters['status']) || undefined,
       managerId: (isSuperAdmin ? searchParams.get('managerId') : undefined) || undefined,
+      access: searchParams.get('access') || undefined,
       page: searchParams.get('page') ? parseInt(searchParams.get('page')!, 10) : 0,
       size: searchParams.get('size') ? parseInt(searchParams.get('size')!, 10) : 10,
       sort: searchParams.get('sort') || 'updatedDate,desc',

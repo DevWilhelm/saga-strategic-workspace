@@ -151,7 +151,8 @@ describe('mock data', () => {
   });
 
   describe('Add deal lists', () => {
-    const activeUsers = users.filter((u) => u.status === 'ACTIVE');
+    // Leave-only users (SPEC.md, section 10) can't add deals, so they need no contacts.
+    const activeUsers = users.filter((u) => u.status === 'ACTIVE' && u.crmAccess !== false);
 
     it.each(activeUsers.map((u) => [u.name, u.id]))('give %s plenty of contacts to test with', (_name, userId) => {
       const list = addDealContacts(userId);

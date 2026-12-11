@@ -12,6 +12,9 @@ import { contactHandlers } from './handlers/contacts';
 import { businessLineHandlers } from './handlers/businessLines';
 import { fileHandlers } from './handlers/files';
 import { opportunityHandlers } from './handlers/opportunities';
+import { leaveHandlers } from './handlers/leave';
+import { documentHandlers } from './handlers/documents';
+import { workHandlers } from './handlers/work';
 import type {
   Account,
   Contact,
@@ -39,6 +42,9 @@ export const handlers = [
   ...businessLineHandlers,
   ...fileHandlers,
   ...opportunityHandlers,
+  ...leaveHandlers,
+  ...documentHandlers,
+  ...workHandlers,
   // --- ACCOUNTS ENDPOINTS (/api/v1/accounts) ---
 
   // GET /api/v1/accounts (paginated list with search)

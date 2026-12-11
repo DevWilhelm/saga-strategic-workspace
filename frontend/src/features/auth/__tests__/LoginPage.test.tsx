@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { HomeRedirect } from '../../../components/common/CrmOnlyRoute';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '../../../context/AuthContext';
 import { LoginPage } from '../pages/LoginPage';
@@ -21,6 +22,8 @@ const renderLogin = () =>
         <MemoryRouter initialEntries={['/login']}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            {/* As in App.tsx: "/" picks the home page (Dashboard, or My Leave for leave-only users). */}
+            <Route path="/" element={<HomeRedirect />} />
             <Route path="/dashboard" element={<p>Dashboard home</p>} />
           </Routes>
         </MemoryRouter>

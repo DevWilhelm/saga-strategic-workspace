@@ -8,6 +8,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import com.rin.sagasia.enums.EmploymentType;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Schema(description = "Request payload for creating a new user (Admin only)")
@@ -51,7 +53,15 @@ public record CreateUserRequest(
         UUID managerId,
 
         @Schema(description = "Assigned granular permissions", nullable = true)
-        List<String> permissions
+        List<String> permissions,
+        @Schema(description = "EMPLOYEE or INTERN; empty until an admin sets it", nullable = true)
+        EmploymentType employmentType,
+        @Schema(description = "First working day", example = "2026-01-05", nullable = true)
+        LocalDate startDate,
+        @Schema(description = "Last day of probation; empty when there is none", example = "2026-04-04", nullable = true)
+        LocalDate probationEndDate,
+        @Schema(description = "false = Leave only (SPEC.md, section 10)", nullable = true)
+        Boolean crmAccess
 ) {
     public CreateUserRequest(
             String name,
@@ -63,7 +73,15 @@ public record CreateUserRequest(
             Role role,
             UserStatus status
     ) {
-        this(name, code, displayName, null, email, phoneNo, phoneNo, password, role, status, null, null);
+        this(name, code, displayName, null, email, phoneNo, phoneNo, password, role, status, null, null, null, null, null, null);
+    }
+
+    /** The shape before employment details existed; they stay empty. */
+    public CreateUserRequest(String name, String code, String displayName, String username, String email,
+                             String phone, String phoneNo, String password, Role role, UserStatus status,
+                             UUID managerId, List<String> permissions) {
+        this(name, code, displayName, username, email, phone, phoneNo, password, role, status, managerId, permissions,
+                null, null, null, null);
     }
 
     public String effectivePhone() {

@@ -67,6 +67,34 @@ class PostgresMigrationTests {
     }
 
     @Autowired
+    private com.rin.sagasia.repository.LeaveRequestRepository leaveRequestRepository;
+
+    @Autowired
+    private com.rin.sagasia.repository.UserRepository userRepository;
+
+    /**
+     * V4 replaces V3's status check so leave can wait for final approval. PostgreSQL enforces the check
+     * (H2 in the other tests builds its own), so every status is saved here.
+     */
+    @Test
+    void everyLeaveStatusCanBeSavedOnPostgres() {
+        com.rin.sagasia.entity.User user = userRepository.findAll().get(0);
+        for (com.rin.sagasia.enums.LeaveStatus status : com.rin.sagasia.enums.LeaveStatus.values()) {
+            com.rin.sagasia.entity.LeaveRequest saved = leaveRequestRepository.saveAndFlush(
+                    com.rin.sagasia.entity.LeaveRequest.builder()
+                            .user(user)
+                            .leaveType(com.rin.sagasia.enums.LeaveType.PERSONAL)
+                            .startDate(java.time.LocalDate.of(2027, 3, 15))
+                            .endDate(java.time.LocalDate.of(2027, 3, 15))
+                            .workingDays(new java.math.BigDecimal("1.0"))
+                            .status(status)
+                            .build());
+            assertThat(saved.getId()).isNotNull();
+            leaveRequestRepository.delete(saved);
+        }
+    }
+
+    @Autowired
     private DashboardService dashboardService;
 
     /** The dashboard filters run in SQL now, so every widget's query must run here too. */

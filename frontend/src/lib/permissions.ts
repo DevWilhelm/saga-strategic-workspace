@@ -45,6 +45,8 @@ export function can(
   user?: CurrentUser | null
 ): boolean {
   if (!user || !user.role) return false;
+  // Leave-only users (SPEC.md, section 10) have no CRM permissions at all.
+  if (user.crmAccess === false && !action.startsWith('leave.')) return false;
 
   // 1. Role preset permission check
   const rolePermissions = ROLE_PRESET_PERMISSIONS[user.role] || [];

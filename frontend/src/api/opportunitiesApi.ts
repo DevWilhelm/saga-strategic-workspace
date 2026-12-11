@@ -39,7 +39,7 @@ export const opportunitiesApi = {
     return response.data;
   },
 
-  // GET /api/opportunities/board (every stage; Won/Lost closed in the last 90 days)
+  // GET /api/opportunities/board (every stage; Won/Lost of any date unless closedWithinDays is given)
   getBoard: async (filters: OpportunityFilters): Promise<PipelineBoard> => {
     const response = await apiClient.get<PipelineBoard>('/opportunities/board', { params: filterParams(filters) });
     return response.data;

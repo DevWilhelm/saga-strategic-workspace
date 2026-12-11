@@ -5,6 +5,8 @@ import com.rin.sagasia.enums.UserStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
+import com.rin.sagasia.enums.EmploymentType;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Schema(description = "User profile response")
@@ -64,7 +66,15 @@ public record UserResponse(
         String createdDate,
 
         @Schema(description = "Date user was last updated (YYYY-MM-DD)", example = "2026-10-24")
-        String updatedDate
+        String updatedDate,
+        @Schema(description = "EMPLOYEE or INTERN; empty until an admin sets it", nullable = true)
+        EmploymentType employmentType,
+        @Schema(description = "First working day", example = "2026-01-05", nullable = true)
+        LocalDate startDate,
+        @Schema(description = "Last day of probation; empty when there is none", example = "2026-04-04", nullable = true)
+        LocalDate probationEndDate,
+        @Schema(description = "false = Leave only (SPEC.md, section 10)", nullable = true)
+        Boolean crmAccess
 ) {
     public UserResponse(
             UUID id,
@@ -82,6 +92,6 @@ public record UserResponse(
             List<String> permissions,
             List<String> authorities
     ) {
-        this(id, name, code, displayName, username, email, phone, phoneNo, null, role, status, managerId, managerName, permissions, authorities, 0, 0, null, null);
+        this(id, name, code, displayName, username, email, phone, phoneNo, null, role, status, managerId, managerName, permissions, authorities, 0, 0, null, null, null, null, null, true);
     }
 }

@@ -25,6 +25,8 @@ public class UserPrincipal implements UserDetails {
     private final String email;
     private final String password;
     private final Role role;
+    /** false for leave-only users (SPEC.md, section 10); checked on every request by CrmAccessFilter. */
+    private final boolean crmAccess;
     private final List<GrantedAuthority> authorities;
 
     public static UserPrincipal fromUser(User user) {
@@ -37,6 +39,7 @@ public class UserPrincipal implements UserDetails {
                 user.getEmail(),
                 user.getPassword(),
                 user.getRole(),
+                user.hasCrmAccess(),
                 authorities
         );
     }

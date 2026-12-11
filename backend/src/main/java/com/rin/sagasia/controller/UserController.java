@@ -39,8 +39,9 @@ public class UserController {
     @GetMapping("/options")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get user options", description = "Returns active users for dropdowns.")
-    public ResponseEntity<List<UserOptionResponse>> getUserOptions() {
-        return ResponseEntity.ok(userService.getUserOptions());
+    public ResponseEntity<List<UserOptionResponse>> getUserOptions(
+            @RequestParam(defaultValue = "false") boolean includeLeaveOnly) {
+        return ResponseEntity.ok(userService.getUserOptions(includeLeaveOnly));
     }
 
     @PatchMapping("/{id}/status")
@@ -89,10 +90,11 @@ public class UserController {
             @RequestParam(required = false) Role role,
             @RequestParam(required = false) UserStatus status,
             @RequestParam(required = false) UUID managerId,
+            @RequestParam(required = false) Boolean crmAccess,
             @Parameter(description = "Pagination parameters (e.g. page=0, size=20, sort=createdAt,desc)")
             @PageableDefault(size = 20) Pageable pageable,
             @AuthenticationPrincipal UserPrincipal principal) {
-        return ResponseEntity.ok(userService.getAllUsers(q, role, status, managerId, pageable, principal));
+        return ResponseEntity.ok(userService.getAllUsers(q, role, status, managerId, crmAccess, pageable, principal));
     }
 
     @GetMapping("/{id}")

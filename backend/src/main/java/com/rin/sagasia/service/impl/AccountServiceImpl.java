@@ -226,8 +226,10 @@ public class AccountServiceImpl implements AccountService {
             selfMap.put("photoUrl", null);
             owners = List.of(selfMap);
         } else {
+            // Leave-only users (SPEC.md, section 10) can't own CRM records.
             owners = userRepository.findByStatusOrderByNameAsc(UserStatus.ACTIVE)
                     .stream()
+                    .filter(User::hasCrmAccess)
                     .map(u -> {
                         Map<String, Object> map = new HashMap<>();
                         map.put("id", u.getId().toString());
@@ -863,6 +865,7 @@ public class AccountServiceImpl implements AccountService {
                 .collect(Collectors.toMap(b -> b.getName().trim().toLowerCase(), b -> b, (e, r) -> e));
 
         Map<String, UUID> userMap = userRepository.findAll().stream()
+                .filter(User::hasCrmAccess)   // leave-only users can't own imported accounts
                 .collect(Collectors.toMap(
                         u -> (u.getUsername() != null ? u.getUsername().trim().toLowerCase() : u.getName().trim().toLowerCase()),
                         User::getId,

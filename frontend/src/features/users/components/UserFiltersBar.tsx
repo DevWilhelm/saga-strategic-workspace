@@ -38,7 +38,7 @@ export const UserFiltersBar: React.FC<UserFiltersBarProps> = ({
   }
 
   const hasActiveFilters = Boolean(
-    filters.q || filters.role || filters.status || filters.managerId
+    filters.q || filters.role || filters.status || filters.managerId || filters.access
   );
 
   return (
@@ -130,6 +130,25 @@ export const UserFiltersBar: React.FC<UserFiltersBarProps> = ({
             <option value="">All Statuses</option>
             <option value="ACTIVE">ACTIVE</option>
             <option value="INACTIVE">INACTIVE</option>
+          </select>
+        </div>
+
+        {/* Access Filter (SPEC.md, section 10) */}
+        <div className="w-full md:w-40">
+          <select
+            value={filters.access || ''}
+            onChange={(e) => onFilterChange({ access: e.target.value || undefined, page: 0 })}
+            style={{
+              backgroundColor: 'var(--background)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+            }}
+            className="w-full px-3 py-2 text-sm rounded-lg border outline-none cursor-pointer focus:border-[var(--btn-primary)]"
+            aria-label="Filter by access"
+          >
+            <option value="">All Access</option>
+            <option value="CRM">CRM and Leave</option>
+            <option value="LEAVE_ONLY">Leave only</option>
           </select>
         </div>
 

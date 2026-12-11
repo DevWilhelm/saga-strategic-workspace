@@ -16,9 +16,10 @@ import java.util.UUID;
 public interface UserService {
     UserResponse createUser(CreateUserRequest request, UserPrincipal actor);
     Page<UserResponse> getAllUsers(Pageable pageable);
-    Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Pageable pageable, UserPrincipal actor);
+    Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Boolean crmAccess, Pageable pageable, UserPrincipal actor);
     List<UserResponse> getAllUsers();
-    List<UserOptionResponse> getUserOptions();
+    /** Active users. Leave-only users are left out unless includeLeaveOnly (CRM owner lists vs. leave approver pickers). */
+    List<UserOptionResponse> getUserOptions(boolean includeLeaveOnly);
     UserResponse getUserById(UUID id);
     UserResponse updateUser(UUID id, UpdateUserRequest request, UserPrincipal actor);
     UserResponse updateUserStatus(UUID id, UserStatus status, UserPrincipal actor);

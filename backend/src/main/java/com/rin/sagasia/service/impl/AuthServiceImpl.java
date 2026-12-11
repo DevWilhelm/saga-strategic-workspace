@@ -132,7 +132,11 @@ public class AuthServiceImpl implements AuthService {
                 0,
                 0,
                 createdDate,
-                updatedDate
+                updatedDate,
+                user.getEmploymentType(),
+                user.getStartDate(),
+                user.getProbationEndDate(),
+                user.hasCrmAccess()
         );
     }
 }

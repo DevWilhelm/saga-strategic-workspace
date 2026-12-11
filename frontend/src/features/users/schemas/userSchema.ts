@@ -61,6 +61,12 @@ export const userSchema = z.object({
   managerId: z.string().nullable().optional(),
   password: z.string().optional(),
   confirmPassword: z.string().optional(),
+  // Employment details for leave (SPEC.md). Optional here; a person can't apply for leave until they're set.
+  employmentType: z.enum(['', 'EMPLOYEE', 'INTERN']).optional(),
+  // SPEC.md, section 10: CRM and Leave, or Leave only (always a Member).
+  access: z.enum(['CRM', 'LEAVE_ONLY']),
+  startDate: z.string().optional(),
+  probationEndDate: z.string().optional(),
 });
 
 export type UserFormValues = z.infer<typeof userSchema>;

@@ -235,11 +235,15 @@ This runs the tests too; add `-DskipTests` only if CI is already green for this 
 **3.2 Frontend (app)**
 
 Pass the settings on the command line. Your `frontend/.env.local` says `VITE_USE_MOCK=true`, and a plain `npm run build` would ship a site full of **fake data**.
+
+`MSYS_NO_PATHCONV=1` is required in Git Bash. Without it, Git Bash turns `/api` into `C:/Program Files/Git/api` before Vite sees it. The site then loads, but every sign-in fails with "Can't reach the CRM server" (this happened on the first deploy, 2026-11-19).
 ```bash
 cd frontend
 npm ci
-VITE_USE_MOCK=false VITE_API_BASE_URL=/api npm run build
-grep -rl "localhost:8080" dist && echo "STOP: wrong API address in build" || echo "build OK"
+MSYS_NO_PATHCONV=1 VITE_USE_MOCK=false VITE_API_BASE_URL=/api npm run build
+grep -l 'baseURL' dist/assets/*.js | xargs grep -l '`/api`' >/dev/null \
+  && ! grep -rlE "localhost:8080|Program Files" dist \
+  && echo "build OK" || echo "STOP: wrong API address in build"
 tar -czf ../frontend-dist.tgz -C dist .
 cd ..
 ```

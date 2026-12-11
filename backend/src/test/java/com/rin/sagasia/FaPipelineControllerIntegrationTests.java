@@ -24,6 +24,7 @@ import com.rin.sagasia.repository.AccountRepository;
 import com.rin.sagasia.repository.BusinessLineRepository;
 import com.rin.sagasia.repository.CategoryRepository;
 import com.rin.sagasia.repository.ContactRepository;
+import com.rin.sagasia.repository.FollowUpRepository;
 import com.rin.sagasia.repository.OpportunityRepository;
 import com.rin.sagasia.repository.OpportunityStageHistoryRepository;
 import com.rin.sagasia.repository.ServiceRepository;
@@ -70,6 +71,9 @@ class FaPipelineControllerIntegrationTests {
     private OpportunityRepository opportunityRepository;
 
     @Autowired
+    private FollowUpRepository followUpRepository;
+
+    @Autowired
     private OpportunityStageHistoryRepository opportunityStageHistoryRepository;
 
     @Autowired
@@ -113,6 +117,7 @@ class FaPipelineControllerIntegrationTests {
                 .apply(springSecurity())
                 .build();
 
+        followUpRepository.deleteAll();   // other test classes may leave follow-ups on contacts in a shared context
         opportunityStageHistoryRepository.deleteAll();
         opportunityRepository.deleteAll();
         contactRepository.deleteAll();

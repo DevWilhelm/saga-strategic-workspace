@@ -71,6 +71,7 @@ export const userHandlers = [
       photoUrl: current.photoUrl ?? null,
       managerId: current.managerId ?? null,
       managerName: current.managerName ?? null,
+      crmAccess: current.crmAccess !== false,
       permissions: current.permissions,
     };
     return HttpResponse.json(me);
@@ -274,10 +275,12 @@ export const userHandlers = [
 
   // 3. GET /api/users/options (Active Users for Dropdowns / Lookups - id, name, code, photoUrl ONLY)
   // Must be placed before /api/users/:id to avoid route collision
-  http.get('*/api/users/options', async () => {
+  http.get('*/api/users/options', async ({ request }) => {
     await delay(80);
+    // Leave-only users aren't CRM owners; leave approver pickers ask for them (SPEC.md, section 10).
+    const includeLeaveOnly = new URL(request.url).searchParams.get('includeLeaveOnly') === 'true';
     const options: UserOption[] = mockStore.users
-      .filter((u) => u.status === 'ACTIVE')
+      .filter((u) => u.status === 'ACTIVE' && (includeLeaveOnly || u.crmAccess !== false))
       .map((u) => ({
         id: u.id,
         name: u.name,
@@ -309,6 +312,7 @@ export const userHandlers = [
     const role = url.searchParams.get('role');
     const status = url.searchParams.get('status');
     const managerIdParam = url.searchParams.get('managerId');
+    const crmAccessParam = url.searchParams.get('crmAccess');
     const page = Math.max(0, parseInt(url.searchParams.get('page') || '0', 10));
     const size = Math.min(100, Math.max(1, parseInt(url.searchParams.get('size') || '10', 10)));
     const sortParam = url.searchParams.get('sort') || 'name,asc';
@@ -358,6 +362,7 @@ export const userHandlers = [
       }
       if (role && user.role !== role) return false;
       if (status && user.status !== status) return false;
+      if (crmAccessParam && (user.crmAccess !== false) !== (crmAccessParam === 'true')) return false;
       return true;
     });
 
@@ -457,6 +462,12 @@ export const userHandlers = [
 
     const body = (await request.json()) as CreateUserDTO;
     const errors: FieldValidationError[] = [];
+    if (body.crmAccess === false && body.role !== 'MEMBER') {
+      errors.push({ field: 'crmAccess', message: 'Leave-only users are always Members. Choose CRM and Leave for an Admin.' });
+    }
+    if (body.probationEndDate && body.startDate && body.probationEndDate < body.startDate) {
+      errors.push({ field: 'probationEndDate', message: "Probation can't end before the start date." });
+    }
 
     // Role creation rules:
     // Super Admin cannot be created via API
@@ -620,6 +631,10 @@ export const userHandlers = [
       permissions,
       createdDate: todayStr,
       updatedDate: todayStr,
+      employmentType: body.employmentType ?? null,
+      startDate: body.startDate ?? null,
+      probationEndDate: body.probationEndDate ?? null,
+      crmAccess: body.crmAccess !== false,
     };
 
     // Simulate password storage in private store
@@ -706,6 +721,12 @@ export const userHandlers = [
     }
 
     const errors: FieldValidationError[] = [];
+    if (body.crmAccess === false && body.role !== 'MEMBER') {
+      errors.push({ field: 'crmAccess', message: 'Leave-only users are always Members. Choose CRM and Leave for an Admin.' });
+    }
+    if (body.probationEndDate && body.startDate && body.probationEndDate < body.startDate) {
+      errors.push({ field: 'probationEndDate', message: "Probation can't end before the start date." });
+    }
 
     if (!body.name || !body.name.trim()) {
       errors.push({ field: 'name', message: 'Name is required' });
@@ -819,6 +840,15 @@ export const userHandlers = [
       managerName: assignedManagerName,
       permissions: [...ROLE_PRESET_PERMISSIONS[body.role]],
       updatedDate: todayStr,
+      crmAccess: body.crmAccess !== undefined ? body.crmAccess : existing.crmAccess,
+      // Employment details (leave) are saved together whenever the form sends a type, like the backend.
+      ...(body.employmentType
+        ? {
+            employmentType: body.employmentType,
+            startDate: body.startDate ?? null,
+            probationEndDate: body.probationEndDate ?? null,
+          }
+        : {}),
     };
 
     mockStore.users[index] = updatedUser;

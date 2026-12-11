@@ -14,7 +14,8 @@ public record PipelineSummaryResponse(
         Double averageDeal,
         Double averageCycleDays,
         long staleCount,
-        int closedWithinDays,
+        @Schema(description = "Days back that Won/Lost deals count; null means all time")
+        Integer closedWithinDays,
         long unpricedCount,
         double openProjectValue
 ) {
@@ -29,7 +30,7 @@ public record PipelineSummaryResponse(
             Double averageDeal,
             Double averageCycleDays,
             long staleCount,
-            int closedWithinDays
+            Integer closedWithinDays
     ) {
         this(openCount, pipelineValue, weightedValue, wonCount, lostCount, winRate, wonValue, averageDeal, averageCycleDays, staleCount, closedWithinDays, 0L, 0.0);
     }

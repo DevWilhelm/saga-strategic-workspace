@@ -65,6 +65,10 @@ public class UserServiceImpl implements UserService {
             managerId = actor.getId();
         }
 
+        assertEmploymentDates(request.startDate(), request.probationEndDate());
+        boolean crmAccess = request.crmAccess() == null || request.crmAccess();
+        assertLeaveOnlyIsMember(crmAccess, role);
+
         User user = User.builder()
                 .name(request.name().trim())
                 .code(request.code())
@@ -77,6 +81,10 @@ public class UserServiceImpl implements UserService {
                 .password(passwordEncoder.encode(request.password()))
                 .role(role)
                 .status(request.status() != null ? request.status() : UserStatus.ACTIVE)
+                .employmentType(request.employmentType())
+                .startDate(request.startDate())
+                .probationEndDate(request.probationEndDate())
+                .crmAccess(crmAccess)
                 .build();
 
         User saved = userRepository.save(user);
@@ -91,7 +99,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Pageable pageable, UserPrincipal actor) {
+    public Page<UserResponse> getAllUsers(String q, Role role, UserStatus status, UUID managerId, Boolean crmAccess, Pageable pageable, UserPrincipal actor) {
         List<User> all = userRepository.findAll();
         // Admins see themselves and their own team; only Super Admins see everyone.
         boolean teamOnly = actor != null && actor.getRole() == Role.ADMIN;
@@ -101,6 +109,7 @@ public class UserServiceImpl implements UserService {
                     if (role != null && u.getRole() != role) return false;
                     if (status != null && u.getStatus() != status) return false;
                     if (managerId != null && !managerId.equals(u.getManagerId())) return false;
+                    if (crmAccess != null && u.hasCrmAccess() != crmAccess) return false;
                     if (q != null && !q.isBlank()) {
                         String query = q.toLowerCase();
                         boolean nameMatch = u.getName() != null && u.getName().toLowerCase().contains(query);
@@ -130,9 +139,10 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UserOptionResponse> getUserOptions() {
+    public List<UserOptionResponse> getUserOptions(boolean includeLeaveOnly) {
         return userRepository.findByStatusOrderByNameAsc(UserStatus.ACTIVE)
                 .stream()
+                .filter(u -> includeLeaveOnly || u.hasCrmAccess())
                 .map(u -> new UserOptionResponse(
                         u.getId().toString(),
                         u.getName(),
@@ -231,6 +241,14 @@ public class UserServiceImpl implements UserService {
         if (request.managerId() != null) {
             user.setManagerId(request.managerId());
         }
+        // The three employment fields are saved together whenever the form sends an employment type,
+        // so a probation date can be cleared by sending it empty.
+        if (request.employmentType() != null) {
+            assertEmploymentDates(request.startDate(), request.probationEndDate());
+            user.setEmploymentType(request.employmentType());
+            user.setStartDate(request.startDate());
+            user.setProbationEndDate(request.probationEndDate());
+        }
 
         if (user.getRole() == Role.SUPER_ADMIN) {
             if (request.role() != null && request.role() != Role.SUPER_ADMIN) {
@@ -240,6 +258,14 @@ public class UserServiceImpl implements UserService {
                 throw new BusinessConflictException("The Super Admin account cannot be deactivated.");
             }
         }
+
+        // Section 10: leave-only users are always Members (D3) and own no CRM records (D9).
+        boolean crmAfter = request.crmAccess() != null ? request.crmAccess() : user.hasCrmAccess();
+        assertLeaveOnlyIsMember(crmAfter, request.role() != null ? request.role() : user.getRole());
+        if (!crmAfter && user.hasCrmAccess()) {
+            assertOwnsNoCrmRecords(user);
+        }
+        user.setCrmAccess(crmAfter);
 
         if (request.role() != null) {
             user.setRole(request.role());
@@ -384,7 +410,38 @@ public class UserServiceImpl implements UserService {
                 accountCount,
                 contactCount,
                 createdDate,
-                updatedDate
+                updatedDate,
+                user.getEmploymentType(),
+                user.getStartDate(),
+                user.getProbationEndDate(),
+                user.hasCrmAccess()
         );
+    }
+
+    /** D3: Admin and Super Admin powers are CRM administration, so leave-only users are always Members. */
+    private static void assertLeaveOnlyIsMember(boolean crmAccess, Role role) {
+        if (!crmAccess && role != Role.MEMBER) {
+            throw new FieldValidationException("crmAccess", "Leave-only users are always Members. Choose CRM and Leave for an Admin.");
+        }
+    }
+
+    /** D9: someone who still owns accounts, contacts or deals can't become leave-only. */
+    private void assertOwnsNoCrmRecords(User user) {
+        long accounts = accountRepository.countByOwnerId(user.getId());
+        long contacts = contactRepository.countByOwnerId(user.getId());
+        long deals = opportunityRepository.countByOwnerId(user.getId());
+        if (accounts + contacts + deals > 0) {
+            throw new BusinessConflictException("crmAccess", user.getName() + " still owns " + accounts + " accounts, "
+                    + contacts + " contacts and " + deals + " deals. Reassign them first.");
+        }
+    }
+
+    private static void assertEmploymentDates(java.time.LocalDate startDate, java.time.LocalDate probationEndDate) {
+        if (probationEndDate != null && startDate == null) {
+            throw new FieldValidationException("startDate", "Enter the start date as well as the probation end date.");
+        }
+        if (probationEndDate != null && probationEndDate.isBefore(startDate)) {
+            throw new FieldValidationException("probationEndDate", "Probation can't end before the start date.");
+        }
     }
 }

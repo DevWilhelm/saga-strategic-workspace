@@ -15,10 +15,24 @@ import {
   Network,
   FolderOpen,
   Landmark,
+  CalendarDays,
+  ClipboardCheck,
+  CalendarRange,
+  BarChart3,
+  Settings2,
+  FolderSearch,
+  Sun,
+  Users2,
+  ListTodo,
+  FolderKanban,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { APP_NAME, APP_TAGLINE } from '../../constants/app';
 import { usePermissions } from '../../auth/permissions';
+import { useAuth } from '../../context/AuthContext';
 import type { PermissionAction } from '../../constants/users';
+import { useLeaveApproverStatus } from '../../features/leave/hooks/useLeave';
+import { useTaskCount } from '../../features/work/hooks/useWork';
 
 interface SidebarProps {
   isOpen: boolean;
@@ -54,13 +68,48 @@ const baseNavItems: NavItem[] = [
   { name: 'Industries', to: '/settings/industries', icon: Handshake, requiredAction: 'lookup.manage' },
 ];
 
+// Leave requests (SPEC.md), shown as their own group under the CRM items.
+const leaveNavItems: NavItem[] = [
+  { name: 'My Leave', to: '/leave', icon: CalendarDays, requiredAction: 'leave.apply' },
+  // Shown only to the two leave approvers (section 9); see `visibleLeave` below.
+  { name: 'Leave Approvals', to: '/leave/approvals', icon: ClipboardCheck, requiredAction: 'leave.apply' },
+  { name: 'Team Calendar', to: '/leave/calendar', icon: CalendarRange, requiredAction: 'leave.apply' },
+  { name: 'Leave Report', to: '/leave/report', icon: BarChart3, requiredAction: 'leave.report' },
+  { name: 'Leave Settings', to: '/leave/settings', icon: Settings2, requiredAction: 'leave.settings' },
+];
+
+// Work Plan (SPEC.md, section 12): for everyone, leave-only users included. Settings is for Super Admins.
+const workNavItems: NavItem[] = [
+  { name: 'My Day', to: '/work', icon: Sun },
+  { name: 'Daily Call', to: '/work/call', icon: Users2 },
+  { name: 'Tasks', to: '/work/tasks', icon: ListTodo },
+  { name: 'Projects', to: '/work/projects', icon: FolderKanban },
+  { name: 'Work Plan Settings', to: '/work/settings', icon: SlidersHorizontal },
+];
+
+// Documents (SPEC.md, section 11): for everyone, leave-only users included.
+const documentNavItems: NavItem[] = [{ name: 'Documents', to: '/documents', icon: FolderSearch }];
+
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
   const { can } = usePermissions();
+  const { user } = useAuth();
 
-  const navItems = baseNavItems.filter((item) => {
-    if (!item.requiredAction) return true;
-    return can(item.requiredAction);
-  });
+  const visible = (item: NavItem) => !item.requiredAction || can(item.requiredAction);
+  // Every item above the Leave group is CRM: none for leave-only users (SPEC.md, section 10).
+  const navItems = baseNavItems.filter(visible).filter(() => user?.crmAccess !== false);
+  const approver = useLeaveApproverStatus(can('leave.apply'));
+  const leaveItems = leaveNavItems.filter(
+    (item) => visible(item) && (item.to !== '/leave/approvals' || !!approver.data?.approverStep)
+  );
+  const workItems = workNavItems.filter((item) => item.to !== '/work/settings' || user?.role === 'SUPER_ADMIN');
+  const taskCount = useTaskCount(!!user);
+  const badgeFor = (item: NavItem) =>
+    item.to === '/leave/approvals' ? approver.data?.pending ?? 0 : item.to === '/work/tasks' ? taskCount.data?.overdue ?? 0 : 0;
+  // Group headings, by the index of each group's first item.
+  const headings = new Map<number, string>();
+  if (leaveItems.length) headings.set(navItems.length, 'Leave');
+  headings.set(navItems.length + leaveItems.length, 'Work Plan');
+  headings.set(navItems.length + leaveItems.length + workItems.length, 'Documents');
   return (
     <>
       {/* Mobile backdrop */}
@@ -111,13 +160,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         </div>
 
         {/* Navigation list */}
-        <nav className="flex-1 space-y-1.5 px-3 py-6" aria-label="Main Navigation">
-          {navItems.map((item) => {
+        <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-6" aria-label="Main Navigation">
+          {[...navItems, ...leaveItems, ...workItems, ...documentNavItems].map((item, index) => {
             const Icon = item.icon;
+            const badge = badgeFor(item);
             return (
+              <React.Fragment key={item.to}>
+              {headings.has(index) && (
+                <p className="px-3.5 pt-4 pb-1 text-[10px] font-semibold tracking-widest uppercase text-[var(--sidebar-text)] opacity-50">
+                  {headings.get(index)}
+                </p>
+              )}
               <NavLink
                 key={item.to}
                 to={item.to}
+                end={item.to === '/work'}
                 onClick={() => {
                   if (window.innerWidth < 768) {
                     onClose();
@@ -135,9 +192,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
                   <>
                     <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-[var(--sidebar-selected)]' : 'text-current'}`} />
                     <span>{item.name}</span>
+                    {badge > 0 && (
+                      <span
+                        className="ml-auto rounded-full bg-[var(--sidebar-selected)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sidebar)]"
+                        aria-label={item.to === '/work/tasks' ? `${badge} overdue` : `${badge} waiting`}
+                      >
+                        {badge}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>
+              </React.Fragment>
             );
           })}
         </nav>

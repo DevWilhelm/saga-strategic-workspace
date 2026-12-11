@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { DashboardLayout } from './components/layout/DashboardLayout';
 import { PermissionRoute } from './components/common/PermissionRoute';
+import { CrmOnlyRoute, HomeRedirect } from './components/common/CrmOnlyRoute';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { FilterProvider } from './features/dashboard/context/FilterContext';
 import { ProtectedRoute } from './features/auth/components/ProtectedRoute';
@@ -28,6 +29,18 @@ const SubCategoryListPage = lazy(() => import('./features/sub-categories/pages/S
 const ServiceListPage = lazy(() => import('./features/services/pages/ServiceListPage').then((m) => ({ default: m.ServiceListPage })));
 const FollowUpListPage = lazy(() => import('./features/follow-ups/pages/FollowUpListPage').then((m) => ({ default: m.FollowUpListPage })));
 const PipelinePage = lazy(() => import('./features/pipeline/pages/PipelinePage').then((m) => ({ default: m.PipelinePage })));
+const MyLeavePage = lazy(() => import('./features/leave/pages/MyLeavePage').then((m) => ({ default: m.MyLeavePage })));
+const LeaveApprovalsPage = lazy(() => import('./features/leave/pages/LeaveApprovalsPage').then((m) => ({ default: m.LeaveApprovalsPage })));
+const TeamCalendarPage = lazy(() => import('./features/leave/pages/TeamCalendarPage').then((m) => ({ default: m.TeamCalendarPage })));
+const LeaveReportPage = lazy(() => import('./features/leave/pages/LeaveReportPage').then((m) => ({ default: m.LeaveReportPage })));
+const LeaveSettingsPage = lazy(() => import('./features/leave/pages/LeaveSettingsPage').then((m) => ({ default: m.LeaveSettingsPage })));
+const MyDayPage = lazy(() => import('./features/work/pages/MyDayPage').then((m) => ({ default: m.MyDayPage })));
+const DailyCallPage = lazy(() => import('./features/work/pages/DailyCallPage').then((m) => ({ default: m.DailyCallPage })));
+const TasksPage = lazy(() => import('./features/work/pages/TasksPage').then((m) => ({ default: m.TasksPage })));
+const ProjectsPage = lazy(() => import('./features/work/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const ProjectDetailPage = lazy(() => import('./features/work/pages/ProjectDetailPage').then((m) => ({ default: m.ProjectDetailPage })));
+const WorkSettingsPage = lazy(() => import('./features/work/pages/WorkSettingsPage').then((m) => ({ default: m.WorkSettingsPage })));
+const DocumentsPage = lazy(() => import('./features/documents/pages/DocumentsPage').then((m) => ({ default: m.DocumentsPage })));
 const FileListPage = lazy(() => import('./features/files/pages/FileListPage').then((m) => ({ default: m.FileListPage })));
 
 const queryClient = new QueryClient({
@@ -48,7 +61,9 @@ export const App: React.FC = () => {
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<DashboardLayout />}>
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                {/* CRM pages: not for leave-only users (SPEC.md, section 10). */}
+                <Route path="/" element={<HomeRedirect />} />
+                <Route element={<CrmOnlyRoute />}>
                 <Route
                   path="/dashboard"
                   element={
@@ -111,7 +126,6 @@ export const App: React.FC = () => {
                     </PermissionRoute>
                   }
                 />
-                <Route path="/profile" element={<ProfilePage />} />
                 <Route
                   path="/settings/categories"
                   element={
@@ -147,6 +161,59 @@ export const App: React.FC = () => {
                 />
                 <Route path="/follow-ups" element={<FollowUpListPage />} />
                 <Route path="/files" element={<FileListPage />} />
+                </Route>
+                {/* For everyone, leave-only users included. */}
+                <Route path="/profile" element={<ProfilePage />} />
+                {/* Work Plan (SPEC.md, section 12) */}
+                <Route path="/work" element={<MyDayPage />} />
+                <Route path="/work/call" element={<DailyCallPage />} />
+                <Route path="/work/tasks" element={<TasksPage />} />
+                <Route path="/work/projects" element={<ProjectsPage />} />
+                <Route path="/work/projects/:id" element={<ProjectDetailPage />} />
+                <Route path="/work/settings" element={<WorkSettingsPage />} />
+                {/* Documents (SPEC.md, section 11) */}
+                <Route path="/documents" element={<DocumentsPage />} />
+                {/* Leave requests (SPEC.md) */}
+                <Route
+                  path="/leave"
+                  element={
+                    <PermissionRoute action="leave.apply">
+                      <MyLeavePage />
+                    </PermissionRoute>
+                  }
+                />
+                <Route
+                  path="/leave/approvals"
+                  element={
+                    <PermissionRoute action="leave.apply">
+                      <LeaveApprovalsPage />
+                    </PermissionRoute>
+                  }
+                />
+                <Route
+                  path="/leave/calendar"
+                  element={
+                    <PermissionRoute action="leave.apply">
+                      <TeamCalendarPage />
+                    </PermissionRoute>
+                  }
+                />
+                <Route
+                  path="/leave/report"
+                  element={
+                    <PermissionRoute action="leave.report">
+                      <LeaveReportPage />
+                    </PermissionRoute>
+                  }
+                />
+                <Route
+                  path="/leave/settings"
+                  element={
+                    <PermissionRoute action="leave.settings">
+                      <LeaveSettingsPage />
+                    </PermissionRoute>
+                  }
+                />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

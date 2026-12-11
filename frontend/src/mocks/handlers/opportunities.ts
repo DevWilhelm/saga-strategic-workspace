@@ -14,7 +14,6 @@ import {
   weightedValue,
 } from '../../features/pipeline/utils/pipelineMath';
 import {
-  CLOSED_WINDOW_DAYS,
   LOST_REASONS,
   OPPORTUNITY_NAME_MAX,
   OPPORTUNITY_NOTE_MAX,
@@ -307,9 +306,10 @@ const filtered = (url: URL, today: string) => {
     );
 };
 
-const closedWindow = (url: URL) => {
+// Days back that Won/Lost deals count; null (no parameter) means all time, as in the backend.
+const closedWindow = (url: URL): number | null => {
   const n = parseInt(url.searchParams.get('closedWithinDays') || '', 10);
-  return Number.isFinite(n) && n > 0 ? n : CLOSED_WINDOW_DAYS;
+  return Number.isFinite(n) && n > 0 ? n : null;
 };
 
 const validateFields = (
@@ -416,7 +416,7 @@ export const opportunityHandlers = [
     const today = todayISO();
     const url = new URL(request.url);
     const stage = url.searchParams.get('stage');
-    const within = url.searchParams.get('closedWithinDays') ? closedWindow(url) : null;
+    const within = closedWindow(url);
     const sort = parseSort(
       url,
       ['expectedCloseDate', 'estimatedValue', 'name', 'stageChangedDate', 'updatedDate', 'value'],

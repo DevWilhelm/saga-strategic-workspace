@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -61,10 +61,12 @@ describe('PipelinePage', () => {
     expect(column(/^Proposal: 2 deals/)).toBeInTheDocument();
     expect(column(/^Negotiation: 2 deals/)).toBeInTheDocument();
     expect(column(/^Won: 2 deals/)).toBeInTheDocument();
-    // Lost 150 days ago, so only one recent loss shows.
-    expect(column(/^Lost: 1 deal$/)).toBeInTheDocument();
+    // Closed deals of any date show (SPEC.md, section 13): one was lost 150 days ago.
+    expect(column(/^Lost: 2 deals/)).toBeInTheDocument();
 
-    expect(await screen.findByText('66.7%', {}, { timeout: 3000 })).toBeInTheDocument();
+    const winRate = (await screen.findByText('Win rate · all time', {}, { timeout: 3000 })).parentElement!.parentElement!;
+    await waitFor(() => expect(winRate).toHaveTextContent('50%'));
+    expect(winRate).toHaveTextContent('2 won ($170K) · 2 lost');
     expect(screen.getByText('Weighted forecast')).toBeInTheDocument();
   });
 
