@@ -726,6 +726,7 @@ public class ContactServiceImpl implements ContactService {
                 .collect(Collectors.toMap(a -> a.getName().trim().toLowerCase(), Account::getId, (e, r) -> e));
 
         Map<String, UUID> userMap = userRepository.findAll().stream()
+                .filter(User::hasCrmAccess)   // leave-only users can't own imported contacts
                 .collect(Collectors.toMap(
                         u -> (u.getUsername() != null ? u.getUsername().trim().toLowerCase() : u.getName().trim().toLowerCase()),
                         User::getId,

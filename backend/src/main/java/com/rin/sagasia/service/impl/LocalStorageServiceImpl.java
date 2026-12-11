@@ -45,7 +45,12 @@ public class LocalStorageServiceImpl implements StorageService {
     @Override
     public String storeFile(MultipartFile file, String storedFileName) {
         try {
-            Path targetLocation = this.uploadPath.resolve(storedFileName);
+            Path targetLocation = this.uploadPath.resolve(storedFileName).normalize();
+            // Stored names may include a folder (e.g. "documents/…"); it must stay inside the upload folder.
+            if (!targetLocation.startsWith(this.uploadPath)) {
+                throw new IllegalArgumentException("Invalid storage path: " + storedFileName);
+            }
+            Files.createDirectories(targetLocation.getParent());
             Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
             log.debug("Stored file locally at: {}", targetLocation);
             return storedFileName;

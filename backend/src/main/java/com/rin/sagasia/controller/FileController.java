@@ -118,8 +118,9 @@ public class FileController {
 
     @GetMapping("/{id}/download")
     @Operation(summary = "Download file", description = "Download the raw file as an attachment.")
-    public ResponseEntity<Resource> downloadFile(@PathVariable UUID id) {
+    public ResponseEntity<Resource> downloadFile(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
         FileEntity entity = fileService.getFileEntity(id);
+        requireOwnFileForLeaveOnly(entity, principal);
         Resource resource = fileService.loadFileAsResource(id);
 
         String contentType = entity.getContentType() != null ? entity.getContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
@@ -133,8 +134,9 @@ public class FileController {
 
     @GetMapping("/{id}/view")
     @Operation(summary = "Preview / view file inline", description = "Stream file for inline browser viewing (e.g. images, PDFs).")
-    public ResponseEntity<Resource> viewFile(@PathVariable UUID id) {
+    public ResponseEntity<Resource> viewFile(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal principal) {
         FileEntity entity = fileService.getFileEntity(id);
+        requireOwnFileForLeaveOnly(entity, principal);
         Resource resource = fileService.loadFileAsResource(id);
 
         String contentType = entity.getContentType() != null ? entity.getContentType() : MediaType.APPLICATION_OCTET_STREAM_VALUE;
@@ -181,5 +183,21 @@ public class FileController {
                 .filename(fileName, StandardCharsets.UTF_8)
                 .build()
                 .toString();
+    }
+
+    /** Leave-only users (SPEC.md, section 10, D7) may open only the files they uploaded, i.e. their leave attachments. */
+    private static void requireOwnFileForLeaveOnly(FileEntity entity, UserPrincipal principal) {
+        if (principal != null && !principal.isCrmAccess() && !principal.getId().equals(uploaderId(entity))) {
+            throw new org.springframework.security.access.AccessDeniedException("Your account has Leave access only.");
+        }
+    }
+
+    /** The uploader's id, read without loading the lazy user (this runs outside a transaction). */
+    private static UUID uploaderId(FileEntity entity) {
+        Object user = entity.getUser();
+        if (user instanceof org.hibernate.proxy.HibernateProxy proxy) {
+            return (UUID) proxy.getHibernateLazyInitializer().getIdentifier();
+        }
+        return user != null ? ((com.rin.sagasia.entity.User) user).getId() : null;
     }
 }

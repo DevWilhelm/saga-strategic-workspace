@@ -63,10 +63,10 @@ export const useUserDetail = (id: string) => {
   });
 };
 
-export const useUserOptions = () => {
+export const useUserOptions = (includeLeaveOnly = false) => {
   return useQuery<UserOption[], Error>({
-    queryKey: userKeys.options(),
-    queryFn: () => usersApi.getUserOptions(),
+    queryKey: includeLeaveOnly ? [...userKeys.options(), 'with-leave-only'] : userKeys.options(),
+    queryFn: () => usersApi.getUserOptions(includeLeaveOnly),
     staleTime: 5 * 60 * 1000,
   });
 };

@@ -36,6 +36,7 @@ export const usersApi = {
     if (filters.role) params.set('role', filters.role);
     if (filters.status) params.set('status', filters.status);
     if (filters.managerId) params.set('managerId', filters.managerId);
+    if (filters.access) params.set('crmAccess', filters.access === 'CRM' ? 'true' : 'false');
     if (filters.page !== undefined) params.set('page', String(filters.page));
     if (filters.size !== undefined) params.set('size', String(filters.size));
     if (filters.sort) params.set('sort', filters.sort);
@@ -55,8 +56,11 @@ export const usersApi = {
   },
 
   // 3. GET /api/users/options (Active Users for Owner Dropdowns)
-  getUserOptions: async (): Promise<UserOption[]> => {
-    const response = await apiClient.get<UserOption[]>('/users/options');
+  // Leave-only users are left out unless includeLeaveOnly (leave approver pickers).
+  getUserOptions: async (includeLeaveOnly = false): Promise<UserOption[]> => {
+    const response = await apiClient.get<UserOption[]>('/users/options', {
+      params: includeLeaveOnly ? { includeLeaveOnly: true } : undefined,
+    });
     return response.data;
   },
 

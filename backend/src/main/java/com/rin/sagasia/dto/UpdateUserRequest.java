@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import com.rin.sagasia.enums.EmploymentType;
+import java.time.LocalDate;
 import java.util.UUID;
 
 @Schema(description = "Request payload for updating an existing user (Admin only)")
@@ -43,7 +45,15 @@ public record UpdateUserRequest(
         UserStatus status,
 
         @Schema(description = "Manager user UUID", example = "b2b3c4d5-e6f7-8a9b-0c1d-2e3f4a5b6c7d", nullable = true)
-        UUID managerId
+        UUID managerId,
+        @Schema(description = "EMPLOYEE or INTERN; empty until an admin sets it", nullable = true)
+        EmploymentType employmentType,
+        @Schema(description = "First working day", example = "2026-01-05", nullable = true)
+        LocalDate startDate,
+        @Schema(description = "Last day of probation; empty when there is none", example = "2026-04-04", nullable = true)
+        LocalDate probationEndDate,
+        @Schema(description = "false = Leave only (SPEC.md, section 10)", nullable = true)
+        Boolean crmAccess
 ) {
     public UpdateUserRequest(
             String name,
@@ -54,7 +64,15 @@ public record UpdateUserRequest(
             Role role,
             UserStatus status
     ) {
-        this(name, code, displayName, null, null, phoneNo, phoneNo, password, role, status, null);
+        this(name, code, displayName, null, null, phoneNo, phoneNo, password, role, status, null, null, null, null, null);
+    }
+
+    /** The shape before employment details existed; they are left unchanged. */
+    public UpdateUserRequest(String name, String code, String displayName, String username, String email,
+                             String phone, String phoneNo, String password, Role role, UserStatus status,
+                             UUID managerId) {
+        this(name, code, displayName, username, email, phone, phoneNo, password, role, status, managerId,
+                null, null, null, null);
     }
 
     public String effectivePhone() {

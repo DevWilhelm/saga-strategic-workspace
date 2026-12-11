@@ -39,7 +39,8 @@ export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: Location } | null)?.from;
-  const destination = from && from.pathname !== '/login' ? `${from.pathname}${from.search}` : '/dashboard';
+  // '/' sends leave-only users to My Leave and everyone else to the Dashboard (HomeRedirect).
+  const destination = from && from.pathname !== '/login' ? `${from.pathname}${from.search}` : '/';
 
   if (status === 'authenticated') {
     return <Navigate to={destination} replace />;

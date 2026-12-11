@@ -1,4 +1,5 @@
 import type { UserRole, UserStatus, PermissionAction } from '../constants/users';
+import type { EmploymentType } from './leave';
 
 /**
  * SECURITY RULES:
@@ -22,6 +23,12 @@ export interface User {
   permissions: PermissionAction[];
   createdDate: string; // YYYY-MM-DD
   updatedDate: string; // YYYY-MM-DD
+  /** false = Leave only: no CRM pages (SPEC.md, section 10). */
+  crmAccess?: boolean;
+  // Employment details for leave (SPEC.md). Empty until an admin sets them.
+  employmentType?: EmploymentType | null;
+  startDate?: string | null; // YYYY-MM-DD
+  probationEndDate?: string | null; // YYYY-MM-DD
 }
 
 export interface UserListItem extends User {
@@ -37,6 +44,8 @@ export interface UserOption {
 }
 
 export interface CurrentUser {
+  /** false = Leave only (SPEC.md, section 10). */
+  crmAccess?: boolean;
   id: string;
   name: string;
   code: string;
@@ -56,6 +65,8 @@ export interface UserFilters {
   role?: string;
   status?: string;
   managerId?: string;
+  /** 'CRM' or 'LEAVE_ONLY' (SPEC.md, section 10). */
+  access?: string;
   page?: number;
   size?: number;
   sort?: string;
@@ -81,6 +92,10 @@ export interface CreateUserDTO {
   phone?: string | null;
   managerId: string | null;
   permissions: PermissionAction[];
+  employmentType?: EmploymentType | null;
+  startDate?: string | null;
+  probationEndDate?: string | null;
+  crmAccess?: boolean;
 }
 
 export interface UpdateUserDTO {
@@ -92,6 +107,11 @@ export interface UpdateUserDTO {
   email: string;
   phone?: string | null;
   managerId?: string | null;
+  // Sent together: the backend saves all three whenever employmentType is present.
+  employmentType?: EmploymentType | null;
+  startDate?: string | null;
+  probationEndDate?: string | null;
+  crmAccess?: boolean;
 }
 
 /**

@@ -184,6 +184,7 @@ export const UserTable: React.FC<UserTableProps> = ({
 
               {/* Status - NON-SORTABLE */}
               <th scope="col" className="py-3 px-3 text-center">Status</th>
+              <th scope="col" className="py-3 px-3 text-center">Access</th>
 
               {/* Accounts Count - NON-SORTABLE */}
               <th scope="col" className="py-3 px-3 text-center">Accounts</th>
@@ -284,6 +285,17 @@ export const UserTable: React.FC<UserTableProps> = ({
                   {/* Status Column */}
                   <td className="py-3.5 px-3 text-center whitespace-nowrap">
                     <UserStatusBadge status={usr.status} />
+                  </td>
+
+                  {/* Access Column (SPEC.md, section 10) */}
+                  <td className="py-3.5 px-3 text-center whitespace-nowrap text-xs">
+                    {usr.crmAccess === false ? (
+                      <span className="rounded-full bg-[var(--status-info-bg)] px-2 py-0.5 font-semibold text-[var(--status-info-text)]">
+                        Leave only
+                      </span>
+                    ) : (
+                      <span className="text-[var(--text)]">CRM and Leave</span>
+                    )}
                   </td>
 
                   {/* Accounts Count Column */}

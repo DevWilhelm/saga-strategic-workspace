@@ -33,13 +33,19 @@ export const PERMISSION_ACTIONS = [
   'businessLine.delete',
   'pipeline.view',
   'opportunity.manage',
+  // Leave requests (SPEC.md): everyone applies; Super Admins run the rest. Approving isn't a role permission:
+  // it belongs to the two people chosen as approvers on Leave Settings (section 9).
+  'leave.apply',
+  'leave.viewAll',
+  'leave.report',
+  'leave.settings',
 ] as const;
 
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
 
 export interface PermissionDefinition {
   action: PermissionAction;
-  category: 'Analytics' | 'Accounts' | 'Contacts' | 'Pipeline' | 'Metadata' | 'Administration';
+  category: 'Analytics' | 'Accounts' | 'Contacts' | 'Pipeline' | 'Metadata' | 'Administration' | 'Leave';
   label: string;
   description: string;
 }
@@ -213,6 +219,30 @@ export const PERMISSION_DEFINITIONS: PermissionDefinition[] = [
     label: 'Manage Users & Permissions',
     description: 'Create, update, activate/deactivate users, reset passwords, and manage team members.',
   },
+  {
+    action: 'leave.apply',
+    category: 'Leave',
+    label: 'Apply for Leave',
+    description: 'Apply for Personal and Annual Leave, record Sick Leave, and see your own balance.',
+  },
+  {
+    action: 'leave.viewAll',
+    category: 'Leave',
+    label: "View Everyone's Leave",
+    description: 'See every leave request and the whole company on the team calendar.',
+  },
+  {
+    action: 'leave.report',
+    category: 'Leave',
+    label: 'Leave Report',
+    description: 'See and export leave taken and remaining per person and year.',
+  },
+  {
+    action: 'leave.settings',
+    category: 'Leave',
+    label: 'Leave Settings',
+    description: 'Change entitlement days and notice, and manage public holidays.',
+  },
 ];
 
 export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
@@ -245,6 +275,10 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'pipeline.view',
     'opportunity.manage',
     'user.manage',
+    'leave.apply',
+    'leave.viewAll',
+    'leave.report',
+    'leave.settings',
   ],
   ADMIN: [
     'dashboard.view',
@@ -275,6 +309,7 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'pipeline.view',
     'opportunity.manage',
     'user.manage',
+    'leave.apply',
   ],
   MEMBER: [
     'dashboard.view',
@@ -294,5 +329,6 @@ export const ROLE_PRESET_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     'followup.manage',
     'pipeline.view',
     'opportunity.manage',
+    'leave.apply',
   ],
 };

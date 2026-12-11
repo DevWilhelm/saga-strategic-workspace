@@ -274,7 +274,7 @@ public class DashboardServiceImpl implements DashboardService {
         activeServiceNames().forEach(businessLinesSet::add);
 
         List<OwnerOptionResponse> owners = userRepository.findAll().stream()
-                .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                .filter(u -> u.getStatus() == UserStatus.ACTIVE && u.hasCrmAccess())   // not leave-only users
                 .sorted(Comparator.comparing(User::getName))
                 .map(u -> new OwnerOptionResponse(u.getId().toString(), u.getName()))
                 .collect(Collectors.toList());
@@ -399,7 +399,7 @@ public class DashboardServiceImpl implements DashboardService {
             }
         } else {
             ownersInScope = userRepository.findAll().stream()
-                    .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                    .filter(u -> u.getStatus() == UserStatus.ACTIVE && u.hasCrmAccess())   // not leave-only users
                     .sorted(Comparator.comparing(User::getName))
                     .collect(Collectors.toList());
         }

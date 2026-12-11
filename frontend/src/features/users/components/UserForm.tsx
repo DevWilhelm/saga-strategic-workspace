@@ -74,6 +74,15 @@ export const UserForm: React.FC<UserFormProps> = ({
           });
         }
       }
+      if (data.employmentType && !data.startDate) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter the start date.', path: ['startDate'] });
+      }
+      if (data.probationEndDate && !data.employmentType) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Choose Employee or Intern as well.', path: ['employmentType'] });
+      }
+      if (data.probationEndDate && data.startDate && data.probationEndDate < data.startDate) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Probation can't end before the start date.", path: ['probationEndDate'] });
+      }
       if (isSuperAdmin && data.role === 'MEMBER' && !data.managerId) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -103,10 +112,19 @@ export const UserForm: React.FC<UserFormProps> = ({
       managerId: initialData?.managerId || '',
       password: '',
       confirmPassword: '',
+      employmentType: initialData?.employmentType ?? '',
+      startDate: initialData?.startDate ?? '',
+      probationEndDate: initialData?.probationEndDate ?? '',
+      access: initialData?.crmAccess === false ? 'LEAVE_ONLY' : 'CRM',
     },
   });
 
   const selectedRole = watch('role');
+  const selectedAccess = watch('access');
+  // D3: leave-only users are always Members; an Admin always has CRM access.
+  useEffect(() => {
+    if (selectedAccess === 'LEAVE_ONLY' && selectedRole !== 'MEMBER') setValue('role', 'MEMBER', { shouldDirty: true });
+  }, [selectedAccess, selectedRole, setValue]);
 
   // Prevent accidental loss of unsaved changes
   useEffect(() => {
@@ -121,6 +139,14 @@ export const UserForm: React.FC<UserFormProps> = ({
 
   const onSubmit = async (values: UserFormValues) => {
     setServerErrors({});
+    const crmAccess = values.access !== 'LEAVE_ONLY';
+    const employment = values.employmentType
+      ? {
+          employmentType: values.employmentType,
+          startDate: values.startDate || null,
+          probationEndDate: values.probationEndDate || null,
+        }
+      : {};
 
     const assignedManagerId =
       values.role === 'ADMIN'
@@ -142,6 +168,8 @@ export const UserForm: React.FC<UserFormProps> = ({
             email: values.email.trim().toLowerCase(),
             phone: values.phone && values.phone.trim() ? values.phone.trim() : null,
             managerId: assignedManagerId,
+            crmAccess,
+            ...employment,
           },
         });
       } else {
@@ -157,6 +185,8 @@ export const UserForm: React.FC<UserFormProps> = ({
             phone: values.phone && values.phone.trim() ? values.phone.trim() : null,
             managerId: assignedManagerId,
             permissions: [],
+            crmAccess,
+            ...employment,
           },
         });
       }
@@ -542,6 +572,37 @@ export const UserForm: React.FC<UserFormProps> = ({
           Permissions are determined strictly by the assigned role according to the system RBAC policy.
         </p>
 
+        {/* Access (SPEC.md, section 10) */}
+        <fieldset className="space-y-2 pt-1">
+          <legend style={{ color: 'var(--text)' }} className="text-xs font-semibold uppercase mb-1">
+            Access
+          </legend>
+          {([
+            { value: 'CRM', label: 'CRM and Leave', text: 'The CRM (accounts, contacts, pipeline…) and Leave.' },
+            { value: 'LEAVE_ONLY', label: 'Leave only', text: 'Leave and their own profile only. Always a Member.' },
+          ] as const).map((option) => (
+            <label
+              key={option.value}
+              style={{
+                borderColor: selectedAccess === option.value ? 'var(--btn-primary)' : 'var(--border)',
+                backgroundColor: selectedAccess === option.value ? 'var(--tag-bg)' : 'var(--background)',
+              }}
+              className="flex items-start gap-3 p-3 rounded-xl border cursor-pointer hover:border-[var(--btn-primary)]"
+            >
+              <input type="radio" value={option.value} {...register('access')} className="mt-0.5 text-[var(--btn-primary)]" />
+              <span>
+                <span className="block text-sm font-bold text-[var(--text)]">{option.label}</span>
+                <span className="block text-xs text-[var(--text-secondary)]">{option.text}</span>
+              </span>
+            </label>
+          ))}
+          {serverErrors.crmAccess && (
+            <p style={{ color: 'var(--status-overdue-text)' }} className="text-xs mt-1">
+              {serverErrors.crmAccess}
+            </p>
+          )}
+        </fieldset>
+
         {/* Role Selection with Plain Text One-Line Descriptions */}
         <div className="space-y-3 pt-1">
           {availableRoles.map((roleKey) => {
@@ -558,6 +619,7 @@ export const UserForm: React.FC<UserFormProps> = ({
                 <input
                   type="radio"
                   value={roleKey}
+                  disabled={selectedAccess === 'LEAVE_ONLY' && roleKey !== 'MEMBER'}
                   {...register('role')}
                   className="mt-0.5 text-[var(--btn-primary)] focus:ring-[var(--btn-primary)]"
                 />
@@ -617,6 +679,67 @@ export const UserForm: React.FC<UserFormProps> = ({
             )}
           </div>
         )}
+
+        {/* Employment details, used by leave requests (SPEC.md) */}
+        <fieldset className="pt-4 border-t border-[var(--border)]">
+          <legend style={{ color: 'var(--text)' }} className="text-xs font-semibold uppercase">
+            Employment (for leave)
+          </legend>
+          <p style={{ color: 'var(--text-secondary)' }} className="text-xs mt-1 mb-3">
+            Needed before this person can apply for leave. Annual Leave starts 6 months after probation ends; interns get none.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {([
+              { name: 'employmentType', label: 'Employment type' },
+              { name: 'startDate', label: 'Start date' },
+              { name: 'probationEndDate', label: 'Probation ends' },
+            ] as const).map(({ name, label }) => {
+              const message = errors[name]?.message || serverErrors[name];
+              const style = {
+                borderColor: message ? 'var(--status-overdue-text)' : 'var(--border)',
+                backgroundColor: 'var(--background)',
+                color: 'var(--text)',
+              };
+              return (
+                <div key={name}>
+                  <label htmlFor={`user-${name}`} style={{ color: 'var(--text)' }} className="block text-xs font-semibold uppercase mb-1">
+                    {label}
+                  </label>
+                  {name === 'employmentType' ? (
+                    <select
+                      id={`user-${name}`}
+                      {...register('employmentType')}
+                      style={style}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none focus:border-[var(--btn-primary)] cursor-pointer"
+                    >
+                      <option value="">Not set</option>
+                      <option value="EMPLOYEE">Employee</option>
+                      <option value="INTERN">Intern</option>
+                    </select>
+                  ) : (
+                    <input
+                      id={`user-${name}`}
+                      type="date"
+                      {...register(name)}
+                      style={style}
+                      className="w-full px-3.5 py-2 text-sm rounded-lg border outline-none focus:border-[var(--btn-primary)]"
+                    />
+                  )}
+                  {name === 'probationEndDate' && !message && (
+                    <p style={{ color: 'var(--text-secondary)' }} className="text-[11px] mt-1">
+                      Leave empty if there is no probation.
+                    </p>
+                  )}
+                  {message && (
+                    <p style={{ color: 'var(--status-overdue-text)' }} className="text-xs mt-1">
+                      {message}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
 
         {/* Account Status */}
         <div className="pt-4 border-t border-[var(--border)]">
